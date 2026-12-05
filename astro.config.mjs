@@ -1,0 +1,51 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+// Рабочее название бренда. Меняется здесь и в src/consts.ts.
+const BRAND = 'primeson fx';
+
+export default defineConfig({
+	// TODO: заменить на боевой домен, когда он будет куплен.
+	site: 'https://trading-wiki.example.com',
+	trailingSlash: 'always',
+	integrations: [
+		starlight({
+			title: BRAND,
+			description: 'Вики по трейдингу на русском и честный путь трейдера с нуля, у всех на виду.',
+			defaultLocale: 'root',
+			locales: {
+				// RU в корне сайта. EN добавится как `en: { label: 'English', lang: 'en' }`.
+				root: { label: 'Русский', lang: 'ru' },
+			},
+			lastUpdated: true,
+			customCss: ['./src/styles/custom.css'],
+			components: {
+				Footer: './src/components/Footer.astro',
+			},
+			sidebar: [
+				{ label: 'Начни здесь', link: '/start/' },
+				{
+					label: 'Вики',
+					items: [
+						{ label: 'Основы рынка', items: [{ autogenerate: { directory: 'wiki/basics' } }] },
+						{ label: 'Ордера', items: [{ autogenerate: { directory: 'wiki/orders' } }] },
+						{ label: 'Риск-менеджмент', items: [{ autogenerate: { directory: 'wiki/risk' } }] },
+						{ label: 'Анализ', items: [{ autogenerate: { directory: 'wiki/analysis' } }] },
+						{ label: 'Психология', items: [{ autogenerate: { directory: 'wiki/psychology' } }] },
+						{ label: 'Проп-трейдинг', items: [{ autogenerate: { directory: 'wiki/prop' } }] },
+					],
+				},
+				{ label: 'Мой путь', link: '/track/' },
+				{
+					label: 'О проекте',
+					items: [
+						{ label: 'Об авторе', link: '/about/' },
+						{ label: 'Дисклеймер', link: '/disclaimer/' },
+						{ label: 'Конфиденциальность', link: '/privacy/' },
+					],
+				},
+			],
+		}),
+	],
+});

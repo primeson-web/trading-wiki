@@ -1,0 +1,9 @@
+---
+interface Props { title?: string }
+const { title = 'Пример' } = Astro.props;
+---
+
+<div class="pfx-box pfx-example">
+	<div class="pfx-box-title">{title}</div>
+	<slot />
+</div>

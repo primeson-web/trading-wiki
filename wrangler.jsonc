@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers static assets. Деплой: `npm run build && npx wrangler deploy`.
+  "name": "trading-wiki",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

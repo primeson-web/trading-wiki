@@ -1,0 +1,23 @@
+/* Цвета бренда временные: поменяем после айдентики. */
+:root {
+	--sl-color-accent-low: #0b2e24;
+	--sl-color-accent: #14b886;
+	--sl-color-accent-high: #b8f0dc;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #c9f2e2;
+	--sl-color-accent: #0a8a63;
+	--sl-color-accent-high: #063d2c;
+}
+.pfx-box {
+	border-inline-start: 4px solid var(--pfx-color, var(--sl-color-accent));
+	background: var(--sl-color-gray-6);
+	padding: 0.75rem 1rem;
+	margin-block: 1rem;
+	border-radius: 0.25rem;
+}
+.pfx-box > :first-child { margin-top: 0; }
+.pfx-box-title { font-weight: 600; margin-bottom: 0.25rem; }
+.pfx-mistake { --pfx-color: #e5484d; }
+.pfx-example { --pfx-color: #3e9df5; }
+.pfx-disclaimer { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }

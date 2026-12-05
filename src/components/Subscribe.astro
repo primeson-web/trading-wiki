@@ -1,0 +1,10 @@
+---
+import { TELEGRAM_URL } from '../consts';
+---
+
+<div class="pfx-box">
+	<div class="pfx-box-title">Следить за путём</div>
+	{TELEGRAM_URL
+		? <p>Ежемесячные отчёты, новые статьи и разборы сделок: <a href={TELEGRAM_URL}>Telegram-канал</a>.</p>
+		: <p>Telegram-канал скоро появится. Пока следи за соцсетями.</p>}
+</div>
