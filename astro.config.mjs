@@ -23,6 +23,7 @@ export default defineConfig({
 			customCss: ['@fontsource-variable/unbounded', '@fontsource-variable/manrope', './src/styles/custom.css'],
 			components: {
 				Footer: './src/components/Footer.astro',
+				PageTitle: './src/components/PageTitle.astro',
 			},
 			sidebar: [
 				{ label: 'Начни здесь', link: '/start/' },
@@ -37,6 +38,7 @@ export default defineConfig({
 						{ label: 'Проп-трейдинг', items: [{ autogenerate: { directory: 'wiki/prop' } }] },
 					],
 				},
+				{ label: 'Инструменты', items: [{ autogenerate: { directory: 'tools' } }] },
 				{ label: 'Глоссарий', link: '/glossary/' },
 				{ label: 'Мой путь', link: '/track/' },
 				{

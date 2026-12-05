@@ -9,6 +9,15 @@ faq:
     a: "Доллары зависят от размера счёта и объёма. R показывает качество сделок и сравнимо между месяцами, счетами и трейдерами."
   - q: "Может ли убыток быть больше −1R?"
     a: "Да, при проскальзывании или гэпе. Такие сделки записывай как есть, например −1.3R."
+quiz:
+  - q: "Риск в сделке $50, прибыль $125. Сколько это в R?"
+    options: ["+1.25R", "+2.5R", "+0.4R"]
+    answer: 1
+    why: "125 / 50 = 2.5."
+  - q: "Пять сделок: −1R, −1R, +3R, −1R, +2R. Ожидание?"
+    options: ["+0.4R", "+2R", "−0.2R"]
+    answer: 0
+    why: "Сумма +2R, делим на 5 сделок."
 sidebar:
   order: 2
 ---
@@ -17,6 +26,8 @@ import Mistake from '../../../../components/Mistake.astro';
 import Faq from '../../../../components/Faq.astro';
 import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import SimTool from '../../../../components/SimTool.astro';
 
 **R** это сумма, которой ты рискуешь в сделке, то есть убыток при срабатывании стопа. Результат любой сделки можно выразить в R:
 
@@ -53,6 +64,12 @@ import Disclaimer from '../../../../components/Disclaimer.astro';
 <Mistake title="Не записывать «мелкие» убытки">
 Закрытые руками −0.3R тоже результат. Без них ожидание выглядит лучше реального.
 </Mistake>
+
+## Как это выглядит на 500 трейдерах
+
+<SimTool />
+
+<Quiz />
 
 <Faq />
 

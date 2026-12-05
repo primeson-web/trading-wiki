@@ -9,6 +9,15 @@ faq:
     a: "Зависит от стратегии и риска на сделку. Важно знать свою историческую просадку и заранее решить, при какой просадке ты останавливаешься и пересматриваешь систему."
   - q: "Как проп-фирмы считают просадку?"
     a: "По-разному: от баланса или средств, от начального уровня или от максимума (трейлинг). Читай правила конкретной фирмы."
+quiz:
+  - q: "Счёт упал на 25%. Сколько нужно, чтобы вернуться?"
+    options: ["+25%", "+33.3%", "+50%"]
+    answer: 1
+    why: "0.25 / 0.75 = 33.3%."
+  - q: "Пик $12 000, затем минимум $10 800. Какая просадка?"
+    options: ["10%", "12%", "1 200%"]
+    answer: 0
+    why: "(12 000 − 10 800) / 12 000 = 10%."
 sidebar:
   order: 5
 ---
@@ -17,6 +26,8 @@ import Mistake from '../../../../components/Mistake.astro';
 import Faq from '../../../../components/Faq.astro';
 import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import DrawdownCalc from '../../../../components/DrawdownCalc.astro';
 
 **Просадка** (drawdown) это снижение счёта от предыдущего максимума. Обычно её считают в процентах.
 
@@ -49,6 +60,12 @@ import Disclaimer from '../../../../components/Disclaimer.astro';
 <Mistake title="Не иметь правила остановки">
 Заранее реши: при какой дневной и общей просадке ты прекращаешь торговать и разбираешь журнал.
 </Mistake>
+
+## Посчитай свою просадку
+
+<DrawdownCalc />
+
+<Quiz />
 
 <Faq />
 

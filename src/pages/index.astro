@@ -50,7 +50,7 @@ const start = startData.slice(0, 8);
 			<nav>
 				<a href="/start/">Начни здесь</a>
 				<a href="/wiki/basics/">Вики</a>
-				<a href="/glossary/">Глоссарий</a>
+				<a href="/tools/monte-carlo/">Инструменты</a>
 				<a href="/track/">Мой путь</a>
 			</nav>
 		</header>
@@ -97,6 +97,43 @@ const start = startData.slice(0, 8);
 			</div>
 		</section>
 
+		<section id="lab" class="lab">
+			<div class="lab-sticky">
+				<canvas aria-hidden="true"></canvas>
+				<div class="lab-panel">
+					<p class="kicker">Лаборатория</p>
+					<h2>100 трейдеров. Одна система.</h2>
+					<p class="lab-lead">
+						Каждая линия это 200 сделок одного трейдера. Правила у всех одинаковые, разница только в удаче.
+						Двигай параметры и смотри, что на самом деле решает риск на сделку.
+					</p>
+					<div class="presets" role="group" aria-label="Готовые сценарии">
+						<button type="button" data-preset="40,1.6,1">Небольшое преимущество, риск 1%</button>
+						<button type="button" data-preset="40,1.6,5">То же, риск 5%</button>
+						<button type="button" data-preset="40,1.5,1">Без преимущества</button>
+						<button type="button" data-preset="70,0.4,1">Винрейт 70%, плохой RR</button>
+					</div>
+					<label class="ctl"><span>Винрейт <b data-out="winrate"></b></span><input name="winrate" type="range" min="20" max="80" step="1" value="40" /></label>
+					<label class="ctl"><span>Риск/прибыль <b data-out="rr"></b></span><input name="rr" type="range" min="0.3" max="4" step="0.1" value="1.6" /></label>
+					<label class="ctl"><span>Риск на сделку <b data-out="risk"></b></span><input name="risk" type="range" min="0.25" max="10" step="0.25" value="1" /></label>
+					<dl class="stats">
+						<div><dt>В плюсе</dt><dd data-stat="profitable"></dd></div>
+						<div><dt>Медианный итог</dt><dd data-stat="median"></dd></div>
+						<div><dt>Медианная просадка</dt><dd data-stat="dd"></dd></div>
+						<div><dt>Теряли половину счёта</dt><dd data-stat="ruined"></dd></div>
+						<div><dt>Ожидание</dt><dd data-stat="exp"></dd></div>
+						<div><dt>Убытков подряд (медиана)</dt><dd data-stat="streak"></dd></div>
+					</dl>
+					<p class="verdict" data-stat="verdict"></p>
+					<div class="lab-foot">
+						<button type="button" class="link" data-act="reseed">Другие 100 трейдеров ↻</button>
+						<a href="/tools/monte-carlo/">Полный симулятор →</a>
+					</div>
+					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Золотая линия это медиана.</p>
+				</div>
+			</div>
+		</section>
+
 		<section id="path" class="path" style={`--phases:${phases.length}`}>
 			<div class="path-sticky">
 				<canvas id="path-canvas" aria-hidden="true"></canvas>
@@ -112,6 +149,16 @@ const start = startData.slice(0, 8);
 						<span class="pt">{p.text}</span>
 					</div>
 				))}
+			</div>
+		</section>
+
+		<section class="block">
+			<h2>Инструменты</h2>
+			<p class="sub">Считают за тебя то, на чём чаще всего ошибаются. Работают прямо в браузере, ничего не отправляют.</p>
+			<div class="cards">
+				<a class="card" href="/tools/position-size/"><span class="tag">Калькулятор</span><h3>Размер позиции</h3><p>Баланс, риск в процентах и стоп в пипсах → объём в лотах, округлённый вниз.</p><span class="more">Посчитать →</span></a>
+				<a class="card" href="/tools/monte-carlo/"><span class="tag gold">Симулятор</span><h3>Серии сделок</h3><p>Что твоя система сделает за 100–500 сделок: разброс итогов, просадки, серии убытков.</p><span class="more">Запустить →</span></a>
+				<a class="card" href="/tools/drawdown/"><span class="tag">Калькулятор</span><h3>Просадка и восстановление</h3><p>Сколько нужно заработать после минуса и сколько убытков подряд выдержит твой лимит.</p><span class="more">Посчитать →</span></a>
 			</div>
 		</section>
 
@@ -174,17 +221,23 @@ const start = startData.slice(0, 8);
 			}
 			if (hasWebGL()) {
 				const hero = document.getElementById('hero-canvas') as HTMLCanvasElement;
-				import('../scripts/hero').then(({ initHero }) => initHero(hero));
+				const idle = (window as any).requestIdleCallback || ((f: () => void) => setTimeout(f, 1));
+				idle(() => import('../scripts/hero').then(({ initHero }) => initHero(hero)), { timeout: 600 });
 				const section = document.getElementById('path') as HTMLElement;
 				const canvas = document.getElementById('path-canvas') as HTMLCanvasElement;
 				const labels = Array.from(section.querySelectorAll<HTMLElement>('.phase-label'));
 				const current = labels.findIndex((l) => l.classList.contains('now'));
-				const io = new IntersectionObserver(([e]) => {
-					if (!e.isIntersecting) return;
-					io.disconnect();
-					import('../scripts/path').then(({ initPath }) => initPath(section, canvas, labels, current));
-				}, { rootMargin: '400px' });
-				io.observe(section);
+				const lazy = (el: Element, load: () => void) => {
+					const io = new IntersectionObserver(([e]) => {
+						if (!e.isIntersecting) return;
+						io.disconnect();
+						load();
+					}, { rootMargin: '600px' });
+					io.observe(el);
+				};
+				lazy(section, () => import('../scripts/path').then(({ initPath }) => initPath(section, canvas, labels, current)));
+				const lab = document.getElementById('lab') as HTMLElement;
+				lazy(lab, () => import('../scripts/lab').then(({ initLab }) => initLab(lab)));
 			} else {
 				document.documentElement.classList.add('no-webgl');
 			}
@@ -275,6 +328,49 @@ const start = startData.slice(0, 8);
 	.no-webgl .path-head { position: static; }
 	.no-webgl .phase-label { position: static; opacity: 1; margin-top: 12px; transform: none !important; }
 
+
+	.lab { position: relative; height: 280vh; }
+	.lab-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+	.lab canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.lab-panel { position: absolute; z-index: 2; left: clamp(16px, 4vw, 56px); top: 50%; transform: translateY(-50%); width: min(430px, 92vw); max-height: calc(100svh - 110px); overflow: auto; padding: 24px; border: 1px solid #1c2a3c; border-radius: 22px; background: #060a10e6; backdrop-filter: blur(10px); scrollbar-width: thin; }
+	.kicker { margin: 0 0 6px; color: var(--gold); font-weight: 600; font-size: 14px; }
+	.lab-panel h2 { font-size: clamp(24px, 2.6vw, 32px); margin-bottom: 10px; }
+	.lab-lead { color: var(--mute); font-size: 15px; margin: 0 0 14px; }
+	.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+	.presets button, .link { font: inherit; font-size: 13px; color: var(--ink); background: #0e1622; border: 1px solid #22324a; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+	.presets button:hover, .link:hover { border-color: var(--cyan); }
+	.ctl { display: grid; gap: 2px; margin-block: 8px; font-size: 14px; color: var(--mute); }
+	.ctl span { display: flex; justify-content: space-between; }
+	.ctl b { color: var(--ink); font-variant-numeric: tabular-nums; }
+	.ctl input { width: 100%; accent-color: var(--bull); height: 28px; }
+	.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 14px 0 10px; background: #1a2636; border: 1px solid #1a2636; border-radius: 14px; overflow: hidden; }
+	.stats div { background: #070b11; padding: 10px; }
+	.stats dt { font-size: 11.5px; color: var(--mute); line-height: 1.25; min-height: 2.5em; }
+	.stats dd { margin: 4px 0 0; font-family: var(--h); font-size: 18px; font-variant-numeric: tabular-nums; }
+	.verdict { font-size: 14.5px; margin: 0 0 10px; color: #d6deea; min-height: 3em; }
+	.lab-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+	.lab-foot a { color: var(--bull); text-decoration: none; font-weight: 600; }
+	.note { font-size: 12px; color: #5f6b7c; margin: 12px 0 0; }
+	@media (max-width: 760px) {
+		.lab { height: 240vh; }
+		.lab canvas { top: 52px; height: calc(42% - 40px); }
+		.lab-panel { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 60%; border-radius: 20px 20px 0 0; padding: 16px; }
+		.lab-lead, .note { display: none; }
+		.stats dd { font-size: 15px; }
+		.presets button { font-size: 12px; padding: 5px 10px; }
+	}
+	@media (min-width: 761px) and (max-height: 920px) {
+		.lab-panel { padding: 18px 20px; }
+		.lab-lead { font-size: 14px; margin-bottom: 10px; }
+		.note { display: none; }
+		.ctl { margin-block: 4px; }
+		.stats { margin: 10px 0 8px; }
+		.stats div { padding: 8px; }
+		.stats dd { font-size: 16px; }
+	}
+	.no-webgl .lab { height: auto; }
+	.no-webgl .lab-sticky { position: static; height: auto; }
+	.no-webgl .lab-panel { position: static; transform: none; margin: 40px auto; max-height: none; }
 	.start { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
 	.start a { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; transition: border-color .2s, background .2s; }
 	.start a:hover { border-color: #22543f; background: #0a1210; }
@@ -295,7 +391,7 @@ const start = startData.slice(0, 8);
 	.copy { margin: 0; }
 
 	@media (max-width: 640px) {
-		.nav nav a:first-child, .nav nav a:nth-child(3) { display: none; }
+		.nav nav a:first-child, .nav nav a:nth-child(3), .nav nav a:nth-child(4) { display: none; }
 		.hero-copy { transform: translateY(-40%); }
 		.hero-note { left: 16px; right: auto; bottom: 70px; }
 		.hero-shade { background: linear-gradient(#05070b55, #05070bcc 45%, #05070bee 70%, var(--bg)); }

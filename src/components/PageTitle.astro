@@ -1,0 +1,23 @@
+---
+// Заголовок страницы + для статей вики: уровень, время чтения, раздел. И полоса прогресса чтения.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const d = entry.data;
+const LEVEL: Record<string, string> = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
+const SECTION: Record<string, string> = { basics: 'Основы рынка', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', psychology: 'Психология', prop: 'Проп-трейдинг' };
+// Время чтения: тело без разметки, ~170 слов в минуту
+const words = (entry.body ?? '').replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+const minutes = Math.max(2, Math.round(words / 170));
+---
+
+<div class="pfx-progress" aria-hidden="true"></div>
+<Default />
+{d.section && (
+	<div class="pfx-meta">
+		<a href={`/wiki/${d.section}/`}>{SECTION[d.section]}</a>
+		{d.level && <span class:list={['pfx-level', d.level]}>{LEVEL[d.level]}</span>}
+		<span>{minutes} мин чтения</span>
+		{d.quiz.length > 0 && <a href="#quiz">Проверь себя: {d.quiz.length} вопроса</a>}
+	</div>
+)}

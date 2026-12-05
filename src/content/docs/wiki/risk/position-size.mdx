@@ -9,6 +9,15 @@ faq:
     a: "Округляй вниз до шага объёма брокера, например до 0.43. Так риск не превысит план."
   - q: "Как быть с золотом и индексами?"
     a: "Принцип тот же, но стоимость пункта берётся из спецификации инструмента у брокера."
+quiz:
+  - q: "Расчёт дал 0.437 лота при шаге 0.01. Что выбрать?"
+    options: ["0.44", "0.43", "0.5"]
+    answer: 1
+    why: "Округляй вниз, иначе риск превысит план."
+  - q: "Что определяется первым?"
+    options: ["Объём, потом стоп", "Стоп по логике сделки, потом объём", "Тейк-профит, потом стоп"]
+    answer: 1
+    why: "Стоп задаёт рынок, объём подстраивается под стоп и риск."
 sidebar:
   order: 3
 ---
@@ -17,6 +26,8 @@ import Mistake from '../../../../components/Mistake.astro';
 import Faq from '../../../../components/Faq.astro';
 import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import PositionCalc from '../../../../components/PositionCalc.astro';
 
 Размер позиции считают **от риска и стопа**, а не на глаз. Четыре шага:
 
@@ -48,6 +59,12 @@ import Disclaimer from '../../../../components/Disclaimer.astro';
 <Mistake title="Округлять вверх">
 Округление вверх незаметно повышает риск. Всегда округляй вниз.
 </Mistake>
+
+## Посчитай сам
+
+<PositionCalc />
+
+<Quiz />
 
 <Faq />
 

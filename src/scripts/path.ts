@@ -5,14 +5,18 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { initialTier, maxDpr, fpsGuard } from './quality';
 
 export function initPath(section: HTMLElement, canvas: HTMLCanvasElement, labels: HTMLElement[], current: number) {
 	const small = window.matchMedia('(max-width: 768px)').matches;
 	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	const head = section.querySelector<HTMLElement>('.path-head')!;
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: !small });
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.25 : 2));
+	const tier = initialTier();
+	let useBloom = true; // дорога без свечения выглядит плоско; на слабых устройствах выключит fpsGuard
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: tier === 'high' });
+	renderer.setPixelRatio(maxDpr(tier));
+	const guard = fpsGuard(() => { useBloom = false; renderer.setPixelRatio(1); });
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 	const scene = new THREE.Scene();
@@ -223,7 +227,8 @@ export function initPath(section: HTMLElement, canvas: HTMLCanvasElement, labels
 		});
 		nodes.forEach((n, i) => (n.rotation.y = t * (i === current ? 1.2 : 0.4)));
 		stars.rotation.y = t * 0.008;
-		composer.render();
+		guard(dt);
+		if (useBloom) composer.render(); else renderer.render(scene, camera);
 		updateLabels();
 	}
 

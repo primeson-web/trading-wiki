@@ -10,6 +10,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from articles_a import A  # noqa: E402
 from articles_b import B  # noqa: E402
+from quizzes import Q  # noqa: E402
+
+# Интерактивные инструменты, встроенные в статьи (вставляются перед FAQ)
+EMBED = {
+    'position-size': ('PositionCalc', '## Посчитай сам'),
+    'risk-per-trade': ('PositionCalc', '## Посчитай сам'),
+    'r-multiple': ('SimTool', '## Как это выглядит на 500 трейдерах'),
+    'risk-reward-winrate': ('SimTool', '## Проверь свою связку RR и винрейта'),
+    'drawdown': ('DrawdownCalc', '## Посчитай свою просадку'),
+}
 
 DOCS = os.path.join(ROOT, 'src', 'content', 'docs')
 ARTS = A + B
@@ -60,6 +70,12 @@ for a in ARTS:
     ]
     for qq, aa in a['faq']:
         fm += [f'  - q: {q(qq)}', f'    a: {q(aa)}']
+    quiz = Q.get(a['slug'], [])
+    if quiz:
+        fm.append('quiz:')
+        for qq, opts, ans, why in quiz:
+            assert 0 <= ans < len(opts), (a['slug'], qq)
+            fm += [f'  - q: {q(qq)}', f'    options: {q(opts)}', f'    answer: {ans}', f'    why: {q(why)}']
     fm += ['sidebar:', f"  order: {a['order']}", '---', '']
     imports = (
         "import Example from '../../../../components/Example.astro';\n"
@@ -67,9 +83,15 @@ for a in ARTS:
         "import Faq from '../../../../components/Faq.astro';\n"
         "import Related from '../../../../components/Related.astro';\n"
         "import Disclaimer from '../../../../components/Disclaimer.astro';\n"
+        "import Quiz from '../../../../components/Quiz.astro';\n"
     )
+    emb = ''
+    if a['slug'] in EMBED:
+        comp, head = EMBED[a['slug']]
+        imports += f"import {comp} from '../../../../components/{comp}.astro';\n"
+        emb = f'\n\n{head}\n\n<{comp} />'
     body = a['body'].strip()
-    text = '\n'.join(fm) + imports + '\n' + body + '\n\n<Faq />\n\n<Related />\n\n<Disclaimer />\n'
+    text = '\n'.join(fm) + imports + '\n' + body + emb + '\n\n<Quiz />\n\n<Faq />\n\n<Related />\n\n<Disclaimer />\n'
     with open(os.path.join(d, a['slug'] + '.mdx'), 'w', encoding='utf-8') as f:
         f.write(text)
 

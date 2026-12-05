@@ -1,0 +1,125 @@
+---
+// Симулятор серий сделок (Монте-Карло) с веером результатов.
+interface Props { winrate?: number; rr?: number; risk?: number }
+const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
+---
+
+<div class="pfx-tool not-content" data-simtool>
+	<div class="pfx-tool-head">Симулятор серий сделок</div>
+	<div class="pfx-grid">
+		<label>Винрейт, %<input name="w" type="range" min="10" max="90" step="1" value={winrate} /><output data-o="w"></output></label>
+		<label>Риск/прибыль 1:<input name="rr" type="range" min="0.2" max="5" step="0.1" value={rr} /><output data-o="rr"></output></label>
+		<label>Риск на сделку, %<input name="risk" type="range" min="0.25" max="10" step="0.25" value={risk} /><output data-o="risk"></output></label>
+		<label>Сделок<input name="n" type="range" min="50" max="500" step="50" value="200" /><output data-o="n"></output></label>
+	</div>
+	<div class="pfx-fan"><canvas aria-label="Веер кривых капитала 500 трейдеров"></canvas></div>
+	<div class="pfx-legend"><span class="b90">5–95% трейдеров</span><span class="b50">25–75%</span><span class="med">медиана</span><span class="start">старт</span></div>
+	<div class="pfx-result">
+		<div><span>Ожидание на сделку</span><b data-o="exp">—</b></div>
+		<div><span>Безубыточный винрейт</span><b data-o="be">—</b></div>
+		<div><span>В плюсе из 500</span><b data-o="prof">—</b></div>
+		<div><span>Медианный итог</span><b data-o="med">—</b></div>
+		<div><span>Худшие 5% закончили на</span><b data-o="p5">—</b></div>
+		<div><span>Медианная макс. просадка</span><b data-o="dd">—</b></div>
+		<div><span>Теряли половину счёта</span><b data-o="ruin">—</b></div>
+		<div><span>Убытков подряд (медиана)</span><b data-o="streak">—</b></div>
+	</div>
+	<div class="pfx-tool-foot"><button type="button" data-act="reseed">Новая выборка ↻</button></div>
+	<p class="pfx-tool-note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда, комиссий и проскальзывания, риск от текущего баланса. Реальные результаты обычно хуже из-за расходов и ошибок исполнения. Это иллюстрация статистики, а не прогноз.</p>
+</div>
+
+<script>
+	import { simulate, pct, signedPct } from '../lib/sim';
+	const f = (n: number, d = 1) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: d });
+	document.querySelectorAll<HTMLElement>('[data-simtool]').forEach((root) => {
+		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
+		const v = (n: string) => +(root.querySelector(`[name=${n}]`) as HTMLInputElement).value;
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		let seed = 1;
+		let last: ReturnType<typeof simulate> | null = null;
+		let lastN = 200;
+
+		function draw() {
+			if (!last) return;
+			const dpr = Math.min(devicePixelRatio || 1, 2);
+			const W = canvas.clientWidth, H = canvas.clientHeight;
+			canvas.width = W * dpr; canvas.height = H * dpr;
+			const c = canvas.getContext('2d')!;
+			c.setTransform(dpr, 0, 0, dpr, 0, 0);
+			c.clearRect(0, 0, W, H);
+			const cs = getComputedStyle(root);
+			const ink = cs.getPropertyValue('--sl-color-gray-3') || '#888';
+			const n = lastN, paths = last.paths;
+			const qs = [0.05, 0.25, 0.5, 0.75, 0.95];
+			const bands = qs.map(() => new Float32Array(n + 1));
+			const col = new Float32Array(paths.length);
+			for (let t = 0; t <= n; t++) {
+				for (let i = 0; i < paths.length; i++) col[i] = paths[i][t];
+				col.sort();
+				qs.forEach((qq, k) => (bands[k][t] = Math.log(col[Math.round(qq * (paths.length - 1))])));
+			}
+			let lo = Math.min(0, ...bands[0]), hi = Math.max(0, ...bands[4]);
+			const pad = (hi - lo) * 0.08 || 0.1; lo -= pad; hi += pad;
+			const L = 44, R = 8, T = 10, B = 22;
+			const x = (t: number) => L + (t / n) * (W - L - R);
+			const y = (val: number) => T + (1 - (val - lo) / (hi - lo)) * (H - T - B);
+			// подписи оси Y: множители капитала
+			c.font = '11px system-ui, sans-serif'; c.fillStyle = ink; c.strokeStyle = 'rgba(128,128,128,.18)'; c.lineWidth = 1;
+			const ticks = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10, 20].filter((m) => Math.log(m) > lo && Math.log(m) < hi);
+			for (const m of ticks) {
+				const yy = y(Math.log(m));
+				c.beginPath(); c.moveTo(L, yy); c.lineTo(W - R, yy); c.stroke();
+				const lbl = m === 1 ? 'старт' : `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+				c.fillText(lbl, 2, yy + 4);
+			}
+			c.fillText('0', L, H - 6); c.fillText(`${n} сделок`, W - R - 62, H - 6);
+			const band = (a: Float32Array, b: Float32Array, fill: string) => {
+				c.beginPath();
+				for (let t = 0; t <= n; t++) c.lineTo(x(t), y(a[t]));
+				for (let t = n; t >= 0; t--) c.lineTo(x(t), y(b[t]));
+				c.closePath(); c.fillStyle = fill; c.fill();
+			};
+			band(bands[0], bands[4], 'rgba(25,211,143,.14)');
+			band(bands[1], bands[3], 'rgba(25,211,143,.28)');
+			// старт
+			c.strokeStyle = 'rgba(127,233,255,.7)'; c.setLineDash([4, 4]);
+			c.beginPath(); c.moveTo(L, y(0)); c.lineTo(W - R, y(0)); c.stroke(); c.setLineDash([]);
+			// несколько отдельных трейдеров тонко
+			c.lineWidth = 1;
+			for (let i = 0; i < 6; i++) {
+				const p = paths[i * 37];
+				c.strokeStyle = p[n] > 1 ? 'rgba(25,211,143,.45)' : 'rgba(255,77,94,.5)';
+				c.beginPath();
+				for (let t = 0; t <= n; t++) c.lineTo(x(t), y(Math.log(p[t])));
+				c.stroke();
+			}
+			c.strokeStyle = '#e0a326'; c.lineWidth = 2.5;
+			c.beginPath();
+			for (let t = 0; t <= n; t++) c.lineTo(x(t), y(bands[2][t]));
+			c.stroke();
+		}
+
+		function run() {
+			const w = v('w') / 100, rr = v('rr'), risk = v('risk') / 100, n = v('n');
+			o('w').textContent = `${v('w')}%`; o('rr').textContent = f(rr); o('risk').textContent = `${f(v('risk'), 2).replace(/,?0+$/, '')}%`; o('n').textContent = `${n}`;
+			lastN = n;
+			last = simulate({ winrate: w, rr, risk, trades: n, traders: 500, seed, ruin: 0.5 });
+			const s = last.stats;
+			o('exp').textContent = `${s.expectancyR >= 0 ? '+' : '−'}${f(Math.abs(s.expectancyR), 2)}R`;
+			o('exp').dataset.sign = s.expectancyR > 0 ? 'pos' : 'neg';
+			o('be').textContent = `${f(100 / (1 + rr))}%`;
+			o('prof').textContent = `${Math.round(s.profitable * 500)}`;
+			o('med').textContent = signedPct(s.median);
+			o('p5').textContent = signedPct(s.p5);
+			o('dd').textContent = `−${pct(s.medianDD)}`;
+			o('ruin').textContent = pct(s.ruined);
+			o('streak').textContent = `${s.maxLosingStreakMedian}`;
+			draw();
+		}
+		let raf = 0;
+		root.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); });
+		root.querySelector('[data-act=reseed]')!.addEventListener('click', () => { seed++; run(); });
+		new ResizeObserver(draw).observe(canvas);
+		run();
+	});
+</script>

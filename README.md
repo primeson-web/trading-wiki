@@ -39,3 +39,10 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Правила риска и статус трека на `/track/`.
 - Фаза проекта на главной: `CURRENT` в `src/pages/index.astro`.
 - Дисклеймер и политика конфиденциальности: показать юристу.
+
+## v0.4: интерактив
+- Главная: «Лаборатория» (`src/scripts/lab.ts`): 100 трейдеров × 200 сделок в 3D, ползунки винрейт/RR/риск, пресеты. Модель: `src/lib/sim.ts`.
+- Инструменты (`src/content/docs/tools/`): размер позиции (`PositionCalc`), Монте-Карло (`SimTool`), просадка (`DrawdownCalc`). Встраиваются в статьи через `EMBED` в `tools/gen_articles.py`.
+- «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
+- Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
+- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).

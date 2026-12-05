@@ -1,0 +1,57 @@
+---
+// Калькулятор размера позиции. Считает в браузере, ничего никуда не отправляет.
+---
+
+<div class="pfx-tool not-content" data-poscalc>
+	<div class="pfx-tool-head">Калькулятор размера позиции</div>
+	<div class="pfx-grid">
+		<label>Баланс счёта, $<input name="bal" type="number" inputmode="decimal" min="0" step="100" value="10000" /></label>
+		<label>Риск на сделку, %<input name="risk" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="1" /></label>
+		<label>Стоп, пипсов<input name="stop" type="number" inputmode="decimal" min="0.1" step="0.1" value="25" /></label>
+		<label>Инструмент
+			<select name="inst">
+				<option value="usdq" selected>Котируемая валюта USD (EUR/USD, GBP/USD, AUD/USD…)</option>
+				<option value="jpy">Пара с иеной (USD/JPY, EUR/JPY…)</option>
+				<option value="custom">Своя стоимость пипса</option>
+			</select>
+		</label>
+		<label data-show="jpy" hidden>Курс USD/JPY<input name="jpy" type="number" inputmode="decimal" min="1" step="0.01" value="150" /></label>
+		<label data-show="custom" hidden>Стоимость пипса на 1 лот, $<input name="pv" type="number" inputmode="decimal" min="0" step="0.01" value="10" /></label>
+		<label>Шаг объёма у брокера, лот<input name="step" type="number" inputmode="decimal" min="0.001" step="0.01" value="0.01" /></label>
+	</div>
+	<div class="pfx-result">
+		<div><span>Объём</span><b data-o="lots">—</b></div>
+		<div><span>Сумма риска</span><b data-o="riskusd">—</b></div>
+		<div><span>Фактический риск</span><b data-o="real">—</b></div>
+		<div><span>Стоимость пипса</span><b data-o="pip">—</b></div>
+	</div>
+	<p class="pfx-tool-note">Округление всегда вниз, чтобы не превысить план. Стоимость пипса для пар с иеной считается через курс USD/JPY для счёта в долларах. Для металлов, индексов и других валют счёта бери стоимость пункта из спецификации брокера («Своя стоимость пипса»).</p>
+</div>
+
+<script>
+	const fmt = (n: number, d = 2) => n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+	document.querySelectorAll<HTMLElement>('[data-poscalc]').forEach((root) => {
+		const v = (n: string) => parseFloat((root.querySelector(`[name=${n}]`) as HTMLInputElement).value.replace(',', '.'));
+		const inst = root.querySelector('[name=inst]') as HTMLSelectElement;
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		function calc() {
+			root.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = el.dataset.show !== inst.value));
+			const bal = v('bal'), risk = v('risk') / 100, stop = v('stop'), step = v('step') || 0.01;
+			const pip = inst.value === 'usdq' ? 10 : inst.value === 'jpy' ? 1000 / v('jpy') : v('pv');
+			const riskUsd = bal * risk;
+			if (!(bal > 0 && risk > 0 && stop > 0 && pip > 0)) {
+				['lots', 'riskusd', 'real', 'pip'].forEach((k) => (o(k).textContent = '—'));
+				return;
+			}
+			const raw = riskUsd / (stop * pip);
+			const lots = Math.floor(raw / step + 1e-9) * step;
+			const decimals = Math.max(0, -Math.floor(Math.log10(step)));
+			o('lots').textContent = lots > 0 ? `${fmt(lots, decimals)} лота` : 'меньше шага';
+			o('riskusd').textContent = `$${fmt(riskUsd)}`;
+			o('real').textContent = lots > 0 ? `$${fmt(lots * stop * pip)} (${fmt((lots * stop * pip / bal) * 100)}%)` : '—';
+			o('pip').textContent = `$${fmt(pip)} / лот`;
+		}
+		root.addEventListener('input', calc);
+		calc();
+	});
+</script>

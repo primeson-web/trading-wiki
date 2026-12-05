@@ -1,0 +1,49 @@
+---
+// «Проверь себя» из frontmatter `quiz`. Ответы проверяются в браузере.
+const { quiz } = Astro.locals.starlightRoute.entry.data;
+---
+
+{quiz.length > 0 && (
+	<section class="pfx-quiz not-content" data-quiz aria-labelledby="quiz">
+		<h2 id="quiz">Проверь себя</h2>
+		{quiz.map((item: { q: string; options: string[]; answer: number; why: string }, i: number) => (
+			<fieldset class="pfx-q" data-answer={item.answer}>
+				<legend><span>{i + 1}/{quiz.length}</span> {item.q}</legend>
+				<div class="pfx-opts">
+					{item.options.map((opt, k) => (
+						<button type="button" data-k={k}>{opt}</button>
+					))}
+				</div>
+				<p class="pfx-why" hidden>{item.why}</p>
+			</fieldset>
+		))}
+		<p class="pfx-score" aria-live="polite"></p>
+	</section>
+)}
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-quiz]').forEach((root) => {
+		const qs = [...root.querySelectorAll<HTMLElement>('.pfx-q')];
+		const score = root.querySelector('.pfx-score') as HTMLElement;
+		let done = 0, right = 0;
+		qs.forEach((q) => {
+			const ans = +q.dataset.answer!;
+			q.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+				b.addEventListener('click', () => {
+					if (q.dataset.done) return;
+					q.dataset.done = '1';
+					const k = +b.dataset.k!;
+					const ok = k === ans;
+					b.classList.add(ok ? 'ok' : 'bad');
+					q.querySelectorAll<HTMLButtonElement>('button')[ans].classList.add('ok');
+					q.querySelectorAll<HTMLButtonElement>('button').forEach((x) => (x.disabled = true));
+					const why = q.querySelector('.pfx-why') as HTMLElement;
+					why.hidden = false;
+					why.textContent = (ok ? 'Верно. ' : 'Не совсем. ') + why.textContent;
+					done++; if (ok) right++;
+					if (done === qs.length) score.textContent = `Результат: ${right} из ${qs.length}. ${right === qs.length ? 'Отлично, можно дальше.' : 'Перечитай раздел с ошибкой, это пригодится в реальной сделке.'}`;
+				}),
+			);
+		});
+	});
+</script>

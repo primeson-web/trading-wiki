@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { initialTier, maxDpr, fpsGuard } from './quality';
 
 const BULL = new THREE.Color('#19d38f');
 const BEAR = new THREE.Color('#ff4d5e');
@@ -22,9 +23,11 @@ function price(t: number, seed: number) {
 export function initHero(canvas: HTMLCanvasElement) {
 	const small = window.matchMedia('(max-width: 768px)').matches;
 	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const tier = initialTier();
+	let useBloom = tier === 'high';
 
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, alpha: false, powerPreference: 'high-performance' });
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.25 : 2));
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: tier === 'high', alpha: false, powerPreference: 'high-performance' });
+	renderer.setPixelRatio(maxDpr(tier));
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.05;
 
@@ -60,7 +63,7 @@ export function initHero(canvas: HTMLCanvasElement) {
 	// Свечение тел: отдельный «призрак» с аддитивным смешиванием даёт bloom мягкий ореол.
 	const glow = new THREE.InstancedMesh(
 		bodyGeo,
-		new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+		new THREE.MeshBasicMaterial({ transparent: true, opacity: tier === 'high' ? 0.55 : 0.8, blending: THREE.AdditiveBlending, depthWrite: false }),
 		N,
 	);
 	glow.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -122,6 +125,7 @@ export function initHero(canvas: HTMLCanvasElement) {
 	const col = new THREE.Color();
 	const x0 = -((COLS - 1) * SPX) / 2;
 
+	let px = 999; // X курсора в мире сцены (передний ряд)
 	function update(time: number) {
 		const flow = time * 1.6; // свечей в секунду
 		const shift = flow % 1;
@@ -149,6 +153,8 @@ export function initHero(canvas: HTMLCanvasElement) {
 				s.set(sc, h * sc, sc);
 				m.compose(p, q, s);
 				bodies.setMatrixAt(k, m);
+				s.set(sc * 1.3, h * sc + 0.05, sc * 1.3);
+				m.compose(p, q, s);
 				glow.setMatrixAt(k, m);
 				p.set(x, (hi + lo) / 2, z);
 				s.set(sc, (hi - lo) * sc, sc);
@@ -156,10 +162,12 @@ export function initHero(canvas: HTMLCanvasElement) {
 				wicks.setMatrixAt(k, m);
 
 				const fade = 1 - r / ROWS;
-				col.copy(up ? BULL : BEAR).multiplyScalar(0.35 + 0.65 * fade);
+				// Свечи рядом с курсором вспыхивают: «рынок отзывается на взгляд»
+				const near = r < 5 ? Math.max(0, 1 - Math.abs(x - px) / 2.2) * (1 - r / 5) : 0;
+				col.copy(up ? BULL : BEAR).multiplyScalar(0.35 + 0.65 * fade + near * 0.9);
 				bodies.setColorAt(k, col);
 				wicks.setColorAt(k, col);
-				col.multiplyScalar(r === 0 ? 0.9 : 0.35 * fade);
+				col.multiplyScalar(r === 0 ? 0.9 : 0.35 * fade + near * 0.6);
 				glow.setColorAt(k, col);
 				k++;
 			}
@@ -194,9 +202,11 @@ export function initHero(canvas: HTMLCanvasElement) {
 
 	// ---- Камера и мышь ----
 	const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+	let pointerActive = false;
 	window.addEventListener('pointermove', (e) => {
 		pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
 		pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
+		pointerActive = e.pointerType === 'mouse';
 	}, { passive: true });
 
 	function resize() {
@@ -227,15 +237,19 @@ export function initHero(canvas: HTMLCanvasElement) {
 		const drift = Math.sin(t * 0.07) * 1.2;
 		camera.position.set(drift + pointer.x * 1.6, 5.6 - pointer.y * 0.9 + Math.sin(t * 0.11) * 0.3, 15.5);
 		camera.lookAt(pointer.x * 0.6, 1.2, -4);
+		px = pointerActive ? pointer.x * 9.5 : 999;
 		update(t);
-		composer.render();
+		guard(dt);
+		if (useBloom) composer.render(); else renderer.render(scene, camera);
 	}
+	const guard = fpsGuard(() => { useBloom = false; renderer.setPixelRatio(1); });
 
 	if (reduced) {
 		update(12);
 		camera.lookAt(0, 1.2, -4);
-		composer.render();
-		window.addEventListener('resize', () => composer.render());
+		const draw = () => (useBloom ? composer.render() : renderer.render(scene, camera));
+		draw();
+		window.addEventListener('resize', draw);
 	} else {
 		frame();
 	}

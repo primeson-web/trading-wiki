@@ -21,6 +21,10 @@ export const collections = {
 				sources: z.array(z.object({ title: z.string(), url: z.string().url() })).default([]),
 				// Вопросы и ответы: выводятся компонентом <Faq /> и в schema.org FAQPage.
 				faq: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
+				// «Проверь себя»: answer = индекс верного варианта.
+				quiz: z
+					.array(z.object({ q: z.string(), options: z.array(z.string()).min(2), answer: z.number().int().min(0), why: z.string() }))
+					.default([]),
 			}),
 		}),
 	}),
