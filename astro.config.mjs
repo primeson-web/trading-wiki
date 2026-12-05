@@ -19,7 +19,7 @@ export default defineConfig({
 				root: { label: 'Русский', lang: 'ru' },
 			},
 			lastUpdated: true,
-			customCss: ['./src/styles/custom.css'],
+			customCss: ['@fontsource-variable/unbounded', '@fontsource-variable/manrope', './src/styles/custom.css'],
 			components: {
 				Footer: './src/components/Footer.astro',
 			},

@@ -1,8 +1,19 @@
-/* Цвета бренда временные: поменяем после айдентики. */
+/* Цвета и шрифты как на главной (src/pages/index.astro). */
 :root {
+	--sl-font: 'Manrope Variable', system-ui, sans-serif;
 	--sl-color-accent-low: #0b2e24;
-	--sl-color-accent: #14b886;
+	--sl-color-accent: #19d38f;
 	--sl-color-accent-high: #b8f0dc;
+}
+:root[data-theme='dark'] {
+	--sl-color-black: #05070b;
+	--sl-color-gray-6: #0b111a;
+	--sl-color-bg-nav: #070a10;
+	--sl-color-bg-sidebar: #070a10;
+}
+.sl-markdown-content h1, .sl-markdown-content h2, .sl-markdown-content h3, h1#_top, .site-title {
+	font-family: 'Unbounded Variable', system-ui, sans-serif;
+	letter-spacing: -0.02em;
 }
 :root[data-theme='light'] {
 	--sl-color-accent-low: #c9f2e2;
@@ -12,6 +23,7 @@
 .pfx-box {
 	border-inline-start: 4px solid var(--pfx-color, var(--sl-color-accent));
 	background: var(--sl-color-gray-6);
+	color: var(--sl-color-text);
 	padding: 0.75rem 1rem;
 	margin-block: 1rem;
 	border-radius: 0.25rem;
