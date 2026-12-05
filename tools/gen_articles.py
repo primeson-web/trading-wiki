@@ -1,0 +1,112 @@
+"""Генерирует MDX-статьи вики, страницы разделов и «Начни здесь» из tools/articles_*.py.
+
+Запуск: python3 tools/gen_articles.py
+Статьи можно дальше править прямо в src/content/docs/wiki/, но тогда не запускай генератор повторно
+(или переноси правки сюда).
+"""
+import json, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from articles_a import A  # noqa: E402
+from articles_b import B  # noqa: E402
+
+DOCS = os.path.join(ROOT, 'src', 'content', 'docs')
+ARTS = A + B
+
+SECTIONS = {
+    'basics': ('Основы рынка', 'Как устроен рынок Forex и CFD: пары, пипсы, лоты, расходы, плечо и маржа, торговые сессии.'),
+    'orders': ('Ордера', 'Как входить и выходить из сделки: типы ордеров, стоп-лосс и тейк-профит.'),
+    'risk': ('Риск-менеджмент', 'То, что держит счёт живым: риск на сделку, размер позиции, R, соотношение риск/прибыль и просадка.'),
+    'analysis': ('Анализ', 'Тренд и структура, уровни, таймфреймы и экономический календарь.'),
+    'psychology': ('Психология', 'Тильт, FOMO и журнал сделок как главный инструмент дисциплины.'),
+    'prop': ('Проп-трейдинг', 'Как устроены проп-фирмы и их оценки. Без рейтингов и реферальных ссылок.'),
+}
+
+# Маршрут «Начни здесь»: порядок чтения для новичка.
+START = ['wiki/basics/forex', 'wiki/basics/cfd', 'wiki/basics/pip', 'wiki/basics/lot', 'wiki/basics/leverage-margin',
+         'wiki/orders/stop-loss', 'wiki/risk/risk-per-trade', 'wiki/risk/r-multiple', 'wiki/psychology/trading-journal',
+         'wiki/prop/prop-firm-challenge']
+
+LEVEL = {'beginner': 'новичок', 'intermediate': 'средний', 'advanced': 'продвинутый'}
+
+
+def q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+
+def aid(a):
+    return f"wiki/{a['sec']}/{a['slug']}"
+
+
+by_id = {aid(a): a for a in ARTS}
+for a in ARTS:
+    for r in a['related']:
+        assert r in by_id, f'{aid(a)}: unknown related {r}'
+for s in START:
+    assert s in by_id, s
+
+for a in ARTS:
+    d = os.path.join(DOCS, 'wiki', a['sec'])
+    os.makedirs(d, exist_ok=True)
+    fm = [
+        '---',
+        f"title: {q(a['title'])}",
+        f"description: {q(a['desc'])}",
+        f"section: {a['sec']}",
+        f"level: {a['level']}",
+        f"related: {q(a['related'])}",
+        'faq:',
+    ]
+    for qq, aa in a['faq']:
+        fm += [f'  - q: {q(qq)}', f'    a: {q(aa)}']
+    fm += ['sidebar:', f"  order: {a['order']}", '---', '']
+    imports = (
+        "import Example from '../../../../components/Example.astro';\n"
+        "import Mistake from '../../../../components/Mistake.astro';\n"
+        "import Faq from '../../../../components/Faq.astro';\n"
+        "import Related from '../../../../components/Related.astro';\n"
+        "import Disclaimer from '../../../../components/Disclaimer.astro';\n"
+    )
+    body = a['body'].strip()
+    text = '\n'.join(fm) + imports + '\n' + body + '\n\n<Faq />\n\n<Related />\n\n<Disclaimer />\n'
+    with open(os.path.join(d, a['slug'] + '.mdx'), 'w', encoding='utf-8') as f:
+        f.write(text)
+
+# Страницы разделов
+for sec, (title, lead) in SECTIONS.items():
+    items = sorted([a for a in ARTS if a['sec'] == sec], key=lambda a: a['order'])
+    lines = [f"- [{a['title']}](/{aid(a)}/): {a['desc']}" for a in items]
+    with open(os.path.join(DOCS, 'wiki', sec, 'index.md'), 'w', encoding='utf-8') as f:
+        f.write(f'''---
+title: {q(title)}
+description: {q(lead)}
+sidebar:
+  label: Обзор раздела
+  order: 0
+---
+
+{lead}
+
+''' + '\n'.join(lines) + '\n')
+
+# «Начни здесь»
+lines = [f"{i + 1}. [{by_id[s]['title']}](/{s}/)" for i, s in enumerate(START)]
+with open(os.path.join(DOCS, 'start.md'), 'w', encoding='utf-8') as f:
+    f.write('''---
+title: Начни здесь
+description: Маршрут для новичка, 10 статей по порядку, от того, что такое Forex, до проп-челленджей.
+---
+
+Если ты только начинаешь, читай по порядку. Каждая статья занимает 5–7 минут: определение, пример в цифрах, типичные ошибки.
+
+''' + '\n'.join(lines) + '''
+
+Дальше: все термины коротко в [глоссарии](/glossary/), остальные темы в разделах вики слева.
+''')
+
+# Данные для главной
+with open(os.path.join(ROOT, 'src', 'data', 'start.json'), 'w', encoding='utf-8') as f:
+    json.dump([{'t': by_id[s]['title'], 'href': f'/{s}/', 's': SECTIONS[by_id[s]['sec']][0]} for s in START], f, ensure_ascii=False, indent=1)
+
+print(f'{len(ARTS)} articles')

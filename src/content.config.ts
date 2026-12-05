@@ -19,6 +19,8 @@ export const collections = {
 				video: z.string().url().optional(),
 				// Первоисточники.
 				sources: z.array(z.object({ title: z.string(), url: z.string().url() })).default([]),
+				// Вопросы и ответы: выводятся компонентом <Faq /> и в schema.org FAQPage.
+				faq: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
 			}),
 		}),
 	}),

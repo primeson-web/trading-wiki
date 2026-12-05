@@ -18,14 +18,8 @@ const phases = [
 	{ n: '4', name: 'Масштаб', when: 'годы 2–10', text: 'Проп-аллокации, команда трейдеров, фонд, школа.' },
 ];
 
-const start = [
-	{ t: 'Стоп-лосс', href: '/wiki/orders/stop-loss/', ready: true, s: 'Ордера' },
-	{ t: 'Риск на сделку в процентах', href: '/wiki/risk/risk-per-trade/', ready: true, s: 'Риск' },
-	{ t: 'Что такое Forex', href: '/wiki/basics/', ready: false, s: 'Основы' },
-	{ t: 'Лот и объём позиции', href: '/wiki/basics/', ready: false, s: 'Основы' },
-	{ t: 'R-мультипликатор', href: '/wiki/risk/', ready: false, s: 'Риск' },
-	{ t: 'Журнал сделок: что записывать', href: '/wiki/psychology/', ready: false, s: 'Психология' },
-];
+import startData from '../data/start.json';
+const start = startData.slice(0, 8);
 ---
 
 <!doctype html>
@@ -40,6 +34,11 @@ const start = [
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={new URL('/og/index.png', Astro.site)} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:locale" content="ru_RU" />
+		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="theme-color" content="#05070b" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="sitemap" href="/sitemap-index.xml" />
@@ -51,6 +50,7 @@ const start = [
 			<nav>
 				<a href="/start/">Начни здесь</a>
 				<a href="/wiki/basics/">Вики</a>
+				<a href="/glossary/">Глоссарий</a>
 				<a href="/track/">Мой путь</a>
 			</nav>
 		</header>
@@ -80,7 +80,7 @@ const start = [
 				<a class="card" href="/wiki/basics/">
 					<span class="tag">Вики</span>
 					<h3>База знаний без воды</h3>
-					<p>Термины, ордера, риск-менеджмент, анализ, психология и проп-трейдинг. Каждая статья: определение, пример в цифрах, типичные ошибки.</p>
+					<p>25 статей и 47 терминов: основы рынка, ордера, риск-менеджмент, анализ, психология и проп-трейдинг. В каждой статье пример в цифрах и типичные ошибки.</p>
 					<span class="more">Открыть вики →</span>
 				</a>
 				<a class="card" href="/track/">
@@ -117,19 +117,19 @@ const start = [
 
 		<section class="block">
 			<h2>Начни здесь</h2>
-			<p class="sub">Первые статьи маршрута для новичка. Остальные появляются по мере публикации.</p>
+			<p class="sub">Маршрут для новичка: по 5–7 минут на статью, с примерами в цифрах. Все термины коротко в <a href="/glossary/">глоссарии</a>.</p>
 			<ol class="start">
 				{start.map((a, i) => (
-					<li class:list={{ off: !a.ready }}>
+					<li>
 						<a href={a.href}>
 							<span class="num">{String(i + 1).padStart(2, '0')}</span>
 							<span class="st">{a.t}</span>
-							<span class="ss">{a.ready ? a.s : 'скоро'}</span>
+							<span class="ss">{a.s}</span>
 						</a>
 					</li>
 				))}
 			</ol>
-			<a class="btn ghost" href="/start/">Весь маршрут</a>
+			<div class="cta"><a class="btn ghost" href="/start/">Весь маршрут</a><a class="btn ghost" href="/glossary/">Глоссарий</a></div>
 		</section>
 
 		<section class="block rules">
@@ -155,6 +155,7 @@ const start = [
 				Торговля Forex и CFD связана с высоким риском потери капитала. Прошлые результаты не гарантируют будущих.
 			</p>
 			<nav>
+				<a href="/glossary/">Глоссарий</a>
 				<a href="/about/">Об авторе</a>
 				<a href="/disclaimer/">Дисклеймер</a>
 				<a href="/privacy/">Конфиденциальность</a>
@@ -206,7 +207,7 @@ const start = [
 	}
 	* { box-sizing: border-box; }
 	html { scroll-behavior: smooth; }
-	body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--t); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+	body { overflow-x: clip; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--t); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 	a { color: inherit; }
 	h1, h2, h3 { font-family: var(--h); letter-spacing: -0.02em; line-height: 1.1; margin: 0; }
 
@@ -289,15 +290,19 @@ const start = [
 	.sub-block .sub { margin: 0; }
 
 	.foot { border-top: 1px solid var(--line); padding: 40px clamp(16px, 4vw, 48px); color: #6b7686; font-size: 13.5px; max-width: 1120px; margin: 0 auto; }
-	.foot nav { display: flex; gap: 20px; margin: 16px 0; }
+	.foot nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; }
 	.foot a { color: var(--mute); }
 	.copy { margin: 0; }
 
 	@media (max-width: 640px) {
-		.nav nav a:first-child { display: none; }
+		.nav nav a:first-child, .nav nav a:nth-child(3) { display: none; }
 		.hero-copy { transform: translateY(-40%); }
 		.hero-note { left: 16px; right: auto; bottom: 70px; }
 		.hero-shade { background: linear-gradient(#05070b55, #05070bcc 45%, #05070bee 70%, var(--bg)); }
+		.start a { grid-template-columns: 36px 1fr; row-gap: 2px; }
+		.start .ss { grid-column: 2; }
+		.path-head { top: auto; bottom: 36px; right: 16px; }
+		.phase-label { width: min(280px, 82vw); }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		*, *::before { animation: none !important; transition: none !important; }

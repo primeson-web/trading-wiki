@@ -19,6 +19,7 @@ export default defineConfig({
 				root: { label: 'Русский', lang: 'ru' },
 			},
 			lastUpdated: true,
+			routeMiddleware: './src/route-data.ts',
 			customCss: ['@fontsource-variable/unbounded', '@fontsource-variable/manrope', './src/styles/custom.css'],
 			components: {
 				Footer: './src/components/Footer.astro',
@@ -36,6 +37,7 @@ export default defineConfig({
 						{ label: 'Проп-трейдинг', items: [{ autogenerate: { directory: 'wiki/prop' } }] },
 					],
 				},
+				{ label: 'Глоссарий', link: '/glossary/' },
 				{ label: 'Мой путь', link: '/track/' },
 				{
 					label: 'О проекте',

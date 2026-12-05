@@ -192,7 +192,10 @@ export function initPath(section: HTMLElement, canvas: HTMLCanvasElement, labels
 			const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && near > 0;
 			el.style.opacity = vis ? String(THREE.MathUtils.clamp(near * 1.4, 0, 1)) : '0';
 			void d;
-			el.style.transform = `translate(-50%, -100%) translate(${((tmp.x + 1) / 2) * w}px, ${((1 - tmp.y) / 2) * h}px)`;
+			const half = el.offsetWidth / 2 + 8;
+			const px = THREE.MathUtils.clamp(((tmp.x + 1) / 2) * w, half, w - half);
+			const py = Math.max(((1 - tmp.y) / 2) * h, el.offsetHeight + 64);
+			el.style.transform = `translate(-50%, -100%) translate(${px}px, ${py}px)`;
 		}
 	}
 

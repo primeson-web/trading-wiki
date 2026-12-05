@@ -7,7 +7,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "og": "node tools/og.mjs",
+    "gen": "python3 tools/gen_articles.py && python3 tools/glossary.py"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
@@ -18,6 +20,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@types/three": "^0.187.0"
+    "@types/three": "^0.187.0",
+    "playwright": "^1.63.0"
   }
 }
