@@ -46,3 +46,9 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
 - Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
+
+## Деплой: GitHub Pages
+- Каждый пуш в `main` собирает и публикует сайт (`.github/workflows/deploy.yml`) на https://primeson-web.github.io/trading-wiki/
+- Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).
+- Свой домен: в workflow поставить `SITE_URL=https://домен`, `BASE_PATH=/`, добавить `public/CNAME` и указать домен в Settings → Pages.
+- Превью-сборка с корня: `BASE_PATH=/ npm run build`.

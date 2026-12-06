@@ -14,9 +14,10 @@ export const onRequest = defineRouteMiddleware((context) => {
 	const route = context.locals.starlightRoute;
 	const { entry, head } = route;
 	const site = context.site ?? new URL(context.url.origin);
+	const B = import.meta.env.BASE_URL.replace(/\/$/, '');
 	const id = entry.id || 'index';
 	if (id === '404') return;
-	const og = new URL(`/og/${id.replaceAll('/', '--')}.png`, site).href;
+	const og = new URL(B + `/og/${id.replaceAll('/', '--')}.png`, site).href;
 
 	for (const prop of ['og:image', 'twitter:image']) {
 		const i = head.findIndex((h) => h.attrs?.property === prop || h.attrs?.name === prop);
@@ -43,8 +44,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 		graph.push({
 			'@type': 'BreadcrumbList',
 			itemListElement: [
-				{ '@type': 'ListItem', position: 1, name: 'Вики', item: new URL('/wiki/basics/', site).href },
-				{ '@type': 'ListItem', position: 2, name: SECTION_NAMES[entry.data.section], item: new URL(`/wiki/${entry.data.section}/`, site).href },
+				{ '@type': 'ListItem', position: 1, name: 'Вики', item: new URL(B + '/wiki/basics/', site).href },
+				{ '@type': 'ListItem', position: 2, name: SECTION_NAMES[entry.data.section], item: new URL(B + `/wiki/${entry.data.section}/`, site).href },
 				{ '@type': 'ListItem', position: 3, name: entry.data.title, item: pageUrl },
 			],
 		});

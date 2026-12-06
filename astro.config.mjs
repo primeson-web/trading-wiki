@@ -6,8 +6,10 @@ import starlight from '@astrojs/starlight';
 const BRAND = 'primeson fx';
 
 export default defineConfig({
-	// TODO: заменить на боевой домен, когда он будет куплен.
-	site: 'https://trading-wiki.example.com',
+	// GitHub Pages: https://primeson-web.github.io/trading-wiki/
+	// Свой домен: SITE_URL=https://домен BASE_PATH=/ (и файл public/CNAME).
+	site: process.env.SITE_URL ?? 'https://primeson-web.github.io',
+	base: process.env.BASE_PATH ?? '/trading-wiki',
 	trailingSlash: 'always',
 	integrations: [
 		starlight({
