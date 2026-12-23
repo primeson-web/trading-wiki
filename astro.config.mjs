@@ -33,9 +33,12 @@ export default defineConfig({
 					label: 'Вики',
 					items: [
 						{ label: 'Основы рынка', items: [{ autogenerate: { directory: 'wiki/basics' } }] },
+						{ label: 'Рынки', items: [{ autogenerate: { directory: 'wiki/markets' } }] },
 						{ label: 'Ордера', items: [{ autogenerate: { directory: 'wiki/orders' } }] },
 						{ label: 'Риск-менеджмент', items: [{ autogenerate: { directory: 'wiki/risk' } }] },
 						{ label: 'Анализ', items: [{ autogenerate: { directory: 'wiki/analysis' } }] },
+						{ label: 'Новости и экономика', items: [{ autogenerate: { directory: 'wiki/economy' } }] },
+						{ label: 'Почему так', items: [{ autogenerate: { directory: 'wiki/why' } }] },
 						{ label: 'Психология', items: [{ autogenerate: { directory: 'wiki/psychology' } }] },
 						{ label: 'Проп-трейдинг', items: [{ autogenerate: { directory: 'wiki/prop' } }] },
 					],

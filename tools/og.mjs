@@ -9,7 +9,7 @@ const DOCS = join(ROOT, 'src/content/docs');
 const OUT = join(ROOT, 'public/og');
 mkdirSync(OUT, { recursive: true });
 
-const SECTIONS = { basics: 'Основы рынка', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', psychology: 'Психология', prop: 'Проп-трейдинг' };
+const SECTIONS = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
 
 function walk(d) {
 	return readdirSync(d).flatMap((f) => {
