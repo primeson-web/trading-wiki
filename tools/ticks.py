@@ -70,7 +70,7 @@ def varint(buf, n):
     buf.append(n)
 zz = lambda n: n << 1 if n >= 0 else (-n << 1) - 1
 
-def save(pair, b, scale, spread):
+def save(pair, b, scale, spread, jump=0.05):
     """{5-минутка: [o, h, l, c] целыми} → файл инструмента и его строка в m5.json. Остальные инструменты не трогает."""
     data = pathlib.Path(__file__).parent.parent / "src/data"
     (data / "m5").mkdir(exist_ok=True)
@@ -78,7 +78,7 @@ def save(pair, b, scale, spread):
     buf, prev_t, prev_c, clean = bytearray(), ts[0] - 1, b[ts[0]][0], 0
     for t in ts:
         o, h, l, c = b[t]
-        if max(h, o) > prev_c * 1.05 or min(l, o) < prev_c * 0.95: clean += 1; continue  # сбойный тик
+        if max(h, o) > prev_c * (1 + jump) or min(l, o) < prev_c * (1 - jump): clean += 1; continue  # сбойный тик
         for v in (t - prev_t, zz(o - prev_c), h - max(o, c), min(o, c) - l, zz(c - o)): varint(buf, v)
         prev_t, prev_c = t, c
     (data / "m5" / f"{pair}.bin").write_bytes(buf)

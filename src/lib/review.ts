@@ -1,5 +1,5 @@
 // Разбор партии: что стоило денег. Чистые функции, без DOM. Проверка: tools/check-game.mjs.
-import { exitOn, resultR, type Feed, type News, type Position } from './replay.ts';
+import { exitOn, totalR, type Feed, type News, type Position } from './replay.ts';
 import { START, type Trade } from './survive.ts';
 
 export type Tag = 'tilt' | 'fast' | 'news' | 'early' | 'tight' | 'big';
@@ -20,22 +20,24 @@ export interface Review {
 	avgWin: number; avgLoss: number; long: { n: number; r: number }; short: { n: number; r: number };
 	/** Ручные закрытия: сколько R вышло и сколько было бы, если ждать стоп или цель. */
 	hand: { n: number; got: number; wait: number };
+	/** Сделки, закрытые частями: сколько R вышло и сколько было бы, если весь объём держать до того же выхода. */
+	parts: { n: number; got: number; whole: number };
 }
 
 /** Чем кончилась бы сделка, если не закрывать её рукой. null, если архив закончился раньше. */
 export function ifWaited(t: Trade, feed: Feed): { r: number; kind: 'stop' | 'target' } | null {
 	if (t.kind !== 'hand' || t.i1 === undefined) return null;
-	const p: Position = { dir: t.dir, entry: t.entry!, stop: t.stop!, target: t.target ?? null, dist: t.dist!, risk: t.risk, open: t.i0! };
+	const p: Position = { dir: t.dir, entry: t.entry!, stop: t.stop!, target: t.target ?? null, dist: t.dist!, risk: t.risk, open: t.i0!, parts: t.parts };
 	for (let i = t.i1 + 1; i < feed.n; i++) {
 		const x = exitOn(p, feed.bar(i));
-		if (x) return { r: resultR(p, x.price, feed.spread), kind: x.kind };
+		if (x) return { r: totalR(p, x.price, feed.spread), kind: x.kind };
 	}
 	return null;
 }
 
 export function review(trades: Trade[], feed: Feed, news: News[]): Review {
 	const sums = new Map<Tag, Mistake>();
-	const hand = { n: 0, got: 0, wait: 0 }, long = { n: 0, r: 0 }, short = { n: 0, r: 0 };
+	const parts = { n: 0, got: 0, whole: 0 }, hand = { n: 0, got: 0, wait: 0 }, long = { n: 0, r: 0 }, short = { n: 0, r: 0 };
 	let before = START, plus = 0, minus = 0, winR = 0, lossR = 0, wins = 0;
 	const rows = trades.map((t, i): Row => {
 		const prev = trades[i - 1], unit = before / 100, money = t.eq - before, tags: Tag[] = [];
@@ -52,6 +54,7 @@ export function review(trades: Trade[], feed: Feed, news: News[]): Review {
 			hand.n++; hand.got += t.r; hand.wait += w.r;
 			if (t.r > 0 && w.kind === 'target' && w.r > t.r) add('early', -unit * t.risk * (w.r - t.r));
 		}
+		if (t.parts?.length) { parts.n++; parts.got += t.r; parts.whole += (t.dir * (t.exit! - t.entry!) - feed.spread) / t.dist!; }
 		const side = t.dir > 0 ? long : short;
 		side.n++; side.r += t.r;
 		if (t.r > 0) { plus += money; winR += t.r; wins++; } else { minus -= money; lossR += t.r; }
@@ -60,6 +63,6 @@ export function review(trades: Trade[], feed: Feed, news: News[]): Review {
 	});
 	return {
 		rows, mistakes: [...sums.values()].sort((a, b) => a.money - b.money), clean: rows.filter((r) => !r.tags.length).length,
-		factor: minus > 0 ? plus / minus : null, avgWin: wins ? winR / wins : 0, avgLoss: trades.length > wins ? lossR / (trades.length - wins) : 0, long, short, hand,
+		factor: minus > 0 ? plus / minus : null, avgWin: wins ? winR / wins : 0, avgLoss: trades.length > wins ? lossR / (trades.length - wins) : 0, long, short, hand, parts,
 	};
 }
