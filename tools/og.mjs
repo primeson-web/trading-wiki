@@ -28,6 +28,7 @@ const pages = walk(DOCS).map((p) => {
 	return { id, title, label };
 });
 pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек' });
+pages.push({ id: 'firms', title: 'Проп-фирмы: цены и правила', label: 'Что сколько стоит и что можно потерять' });
 pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках' });
 
 const fonts = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-cyrillic-wght-normal.woff2`)).toString('base64'));

@@ -4,9 +4,9 @@
 //   npm run prop retract <id> "причина"
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { confirm, isDate, lastFullCheck, retract, validate } from './prop-rules.mjs';
+import { confirm, describe, format, isDate, oldestCheck, parse, priceSize, retract, validate } from './prop-rules.mjs';
 
-const FILE = process.env.PROP_RULES_FILE ?? new URL('../src/data/prop-watch.json', import.meta.url);
+const FILE = process.env.PROP_RULES_FILE ?? new URL('../src/data/prop-firms.json', import.meta.url);
 const data = JSON.parse(readFileSync(FILE, 'utf8'));
 const today = new Date().toISOString().slice(0, 10);
 
@@ -36,35 +36,68 @@ async function check(firmId) {
 		}
 	};
 
-	console.log(`${firm.name}. Enter: совпадает. Новое значение: изменилось. «-»: пропустить. Правила нет: напиши «нет».`);
+	console.log(`${firm.name}. Enter: совпадает. Новое значение: изменилось. «-»: пропустить. Правила нет: «нет». Этапы через «/»: 8/5.`);
 	const found = [];
-	for (const program of firm.programs) {
-		console.log(`\n${program.name}\n${program.source}`);
-		for (const rule of program.rules) {
-			const draft = rule.confirmedAt ? '' : ' [черновик]';
-			const answer = await ask(`  ${rule.label}: ${rule.value ?? 'впиши со страницы'}${draft} > `);
-			if (answer === '-' || (!answer && rule.value === null)) continue;
-			const value = answer || rule.value;
+	const askRule = async (program, rule) => {
+		const { label } = describe(rule.id);
+		const now = rule.value === null ? 'впиши со страницы' : format(rule.id, rule.value, program.currency);
+		for (;;) {
+			const answer = await ask(`  ${label}: ${now}${rule.confirmedAt ? '' : ' [черновик]'} > `);
+			if (answer === '-' || (!answer && rule.value === null)) return;
+			let value = rule.value;
+			try {
+				if (answer) value = parse(rule.id, answer);
+			} catch (e) {
+				console.log(`    ${e.message}`);
+				continue;
+			}
 			const details = {};
-			if (rule.confirmedAt && value !== rule.value) {
+			if (rule.confirmedAt && JSON.stringify(value) !== JSON.stringify(rule.value)) {
 				details.effective = await askDate('    Когда вступает в силу, ГГГГ-ММ-ДД (Enter: фирма не указала) > ');
 				details.affects = (await ask('    Кого касается (Enter: фирма не указала) > ')) || null;
 			}
 			const change = confirm(data, [firm.id, program.id, rule.id], value, today, details);
-			if (change) found.push(change);
+			if (change) found.push({ ...change, currency: program.currency });
+			return;
 		}
+	};
+	const askNewPrices = async (program) => {
+		for (;;) {
+			const answer = await ask('  Новые цены, размер=цена через пробел: 10000=59 25000=119 (Enter: нет) > ');
+			if (!answer) return;
+			try {
+				const pairs = answer.split(' ').filter(Boolean).map((pair) => {
+					const [size, price] = pair.split('=');
+					const id = `price-${size}`;
+					if (!priceSize(id) || price === undefined) throw new Error(`Не понял: ${pair}`);
+					if (program.rules.some((r) => r.id === id)) throw new Error(`Цена за ${size} уже есть, она спрашивается выше`);
+					return [id, parse(id, price)];
+				});
+				for (const [id, value] of pairs) confirm(data, [firm.id, program.id, id], value, today);
+				return;
+			} catch (e) {
+				console.log(`    ${e.message}`);
+			}
+		}
+	};
+	for (const program of firm.programs) {
+		console.log(`\n${program.name}\n${program.source}`);
+		for (const rule of program.rules.filter((r) => !priceSize(r.id))) await askRule(program, rule);
+		console.log(`  Цены (${program.currency}): ${program.priceSource ?? 'ссылка не указана, впиши priceSource в prop-firms.json'}`);
+		for (const rule of program.rules.filter((r) => priceSize(r.id))) await askRule(program, rule);
+		await askNewPrices(program);
 	}
 	rl.close();
 	save();
 	console.log(`\nСохранено. Изменений: ${found.length}.`);
-	for (const c of found) console.log(`  ${c.id}: ${c.from} → ${c.to}`);
+	for (const c of found) console.log(`  ${c.id}: ${format(c.ruleId, c.from, c.currency)} → ${format(c.ruleId, c.to, c.currency)}`);
 }
 
 function status() {
 	for (const f of data.firms) {
-		const last = lastFullCheck(f);
+		const last = oldestCheck(f);
 		const days = last && Math.round((Date.parse(today) - Date.parse(last)) / 864e5);
-		console.log(`${f.id.padEnd(20)} ${last ? `сверено ${last}, дней назад: ${days}` : 'сверена не полностью'}`);
+		console.log(`${f.id.padEnd(20)} ${last ? `самая старая сверка ${last}, дней назад: ${days}` : 'ещё не сверена'}`);
 	}
 }
 

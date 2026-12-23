@@ -20,7 +20,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 	const B = import.meta.env.BASE_URL.replace(/\/$/, '');
 	const id = entry.id || 'index';
 	if (id === '404') return;
-	const og = new URL(B + `/og/${id.replaceAll('/', '--')}.png`, site).href;
+	// У страниц фирм общая картинка.
+	const og = new URL(B + `/og/${id.startsWith('firms/') ? 'firms' : id.replaceAll('/', '--')}.png`, site).href;
 
 	for (const prop of ['og:image', 'twitter:image']) {
 		const i = head.findIndex((h) => h.attrs?.property === prop || h.attrs?.name === prop);

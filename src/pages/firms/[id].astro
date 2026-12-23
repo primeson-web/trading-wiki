@@ -1,0 +1,113 @@
+---
+// Страница фирмы: лимиты рисунком в деньгах, условия, цены, история изменений.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import FirmChanges from '../../components/FirmChanges.astro';
+import { DEMO, changes, firms } from '../../data/prop-firms';
+import { priceRules, ruDate, shortSize, sizesOf, type Firm } from '../../lib/firms';
+import { RULES } from '../../../tools/prop-rules.mjs';
+import '../../styles/firms.css';
+
+export const getStaticPaths = () => firms.map((firm) => ({ params: { id: firm.id }, props: { firm } }));
+const { firm } = Astro.props as { firm: Firm };
+const sizes = sizesOf(firm.programs);
+const mine = changes.filter((c) => c.firm === firm.id);
+const hint = (id: string) => (RULES as Record<string, { hint?: string }>)[id]?.hint;
+---
+
+<StarlightPage frontmatter={{ title: firm.name, description: `${firm.name}: цены челленджей, дневной и общий лимит, цель и условия. С датой сверки и ссылкой на источник.`, tableOfContents: false, prev: false, next: false }}>
+	<div class="firms firm not-content" data-firm data-checked={firm.oldestCheck}>
+		<p class="back"><a href="/firms/">← Все фирмы</a></p>
+		{DEMO && <p class="demo">Это превью. Фирма и цифры выдуманы, чтобы показать дизайн.</p>}
+		<p class="stale" data-stale hidden>Часть цифр не сверяли больше месяца. Проверь их на сайте фирмы.</p>
+		<div class="bar">
+			{firm.programs.length > 1 && <fieldset><legend>Программа</legend>{firm.programs.map((p) => <button type="button" data-program={p.id}>{p.name}</button>)}</fieldset>}
+			{sizes.length > 0 && <fieldset><legend>Счёт</legend>{sizes.map((s) => <button type="button" data-size={s}>{shortSize(s)}</button>)}</fieldset>}
+		</div>
+
+		<div class="board">
+			<header><div><span data-o="what"></span><b data-o="cost"></b></div><fieldset data-o="stages"></fieldset></header>
+			<div data-o="picture"></div>
+			<p data-o="plain"></p>
+			<p class="soon" data-o="soon" hidden></p>
+		</div>
+		<p class="fine">Линия счёта условная, она показывает, как лимиты ведут себя, когда счёт растёт. Дневной лимит нарисован для первого дня, потом он считается заново.</p>
+
+		{firm.programs.map((p) => (
+			<section data-for={p.id} hidden>
+				<h2>Условия</h2>
+				<dl>
+					{p.rules.filter((r) => !r.id.startsWith('price-')).map((r) => (
+						<div><dt>{r.label}{hint(r.id) && <small>{hint(r.id)}</small>}</dt><dd>{r.text}{r.upcoming && <small class="soon">с {ruDate(r.upcoming.date)}, до этого {r.upcoming.was}</small>}<small>сверено {ruDate(r.confirmedAt)}</small></dd></div>
+					))}
+				</dl>
+				<p><a class="src" href={p.source} rel="noopener nofollow">Правила на сайте фирмы</a></p>
+				{priceRules(p).length > 0 && (
+					<>
+						<h2>Цены</h2>
+						<ol class="prices" data-prices></ol>
+						<p class="fine">Без скидок, сверено {ruDate(priceRules(p).map((r) => r.confirmedAt).sort()[0])}. <a href={priceRules(p)[0].source} rel="noopener nofollow">Цены на сайте фирмы</a></p>
+					</>
+				)}
+			</section>
+		))}
+
+		<section>
+			<h2>Что поменялось</h2>
+			{mine.length > 0 ? <FirmChanges changes={mine} /> : <p>Записанных изменений пока нет. Это не значит, что фирма ничего не меняла.</p>}
+		</section>
+		<p><a class="go" href="/tools/challenge-check/">Проверить, готов ли я к челленджу</a></p>
+		<p class="fine">Цифры сверяет человек, поэтому изменение может появиться здесь с задержкой. Главнее всего условия в твоём кабинете на сайте фирмы. Мы не связаны с {firm.name} и не получаем за неё деньги.</p>
+	</div>
+	<script type="application/json" id="firm-data" set:html={JSON.stringify(firm.programs).replaceAll('<', '\\u003c')} />
+	<script>
+		import { picture, plain, prices, soon, val, type Program } from '../../lib/firms';
+		import { money } from '../../../tools/prop-rules.mjs';
+
+		const root = document.querySelector<HTMLElement>('[data-firm]')!;
+		const programs: Program[] = JSON.parse(document.getElementById('firm-data')!.textContent!);
+		const sizes = [...root.querySelectorAll<HTMLElement>('[data-size]')].map((b) => Number(b.dataset.size));
+		const o = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
+		const q = new URLSearchParams(location.search);
+		const asked = Number(q.get('s'));
+		const state = {
+			program: programs.find((p) => p.id === q.get('p')) ?? programs[0],
+			size: sizes.includes(asked) ? asked : sizes.includes(10000) ? 10000 : sizes[0] ?? 10000,
+			stage: 0,
+		};
+		const press = (sel: string, on: (b: HTMLElement) => boolean) => root.querySelectorAll<HTMLElement>(sel).forEach((b) => b.setAttribute('aria-pressed', String(on(b))));
+		function draw() {
+			const { program: p, size } = state;
+			const stages: number[] = val(p, 'target') ?? [];
+			if (state.stage >= stages.length) state.stage = 0;
+			press('[data-program]', (b) => b.dataset.program === p.id);
+			press('[data-size]', (b) => Number(b.dataset.size) === size);
+			const cost = p.rules.find((r) => r.id === `price-${size}`);
+			o('what').textContent = `Челлендж на счёт ${money(size)}`;
+			o('cost').textContent = cost ? cost.text : 'цены нет';
+			o('stages').innerHTML = stages.length > 1 ? stages.map((_, i) => `<button type="button" data-stage="${i}" aria-pressed="${i === state.stage}">Этап ${i + 1}</button>`).join('') : '';
+			o('picture').innerHTML = picture(p, size, state.stage);
+			o('plain').textContent = plain(p, size);
+			o('soon').textContent = soon(p);
+			o('soon').hidden = !soon(p);
+			root.querySelectorAll<HTMLElement>('[data-for]').forEach((s) => {
+				s.hidden = s.dataset.for !== p.id;
+				const box = s.querySelector('[data-prices]');
+				if (!s.hidden && box) box.innerHTML = prices(p, size);
+			});
+		}
+		root.addEventListener('click', (e) => {
+			const d = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset;
+			if (d?.program) state.program = programs.find((p) => p.id === d.program)!;
+			else if (d?.size) state.size = Number(d.size);
+			else if (d?.stage) {
+				state.stage = Number(d.stage);
+				draw();
+				root.querySelector<HTMLElement>(`[data-stage="${d.stage}"]`)?.focus();
+				return;
+			} else return;
+			draw();
+		});
+		if (Date.now() - Date.parse(root.dataset.checked!) > 32 * 864e5) root.querySelector<HTMLElement>('[data-stale]')!.hidden = false;
+		draw();
+	</script>
+</StarlightPage>
