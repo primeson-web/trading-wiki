@@ -8,6 +8,8 @@ import { byId, INSTRUMENTS } from '../lib/instruments';
 import { apply, dayFloor, isDead, isPassed, limitPrice, summarize, DAILY, MAX_LEVERAGE, MODES, RISKS, START, TOTAL, type Mode, type Trade } from '../lib/survive';
 import { review, TAGS, type Review } from '../lib/review';
 import { bollinger, ema, prevDay, INDICATORS, type IndicatorId } from '../lib/indicators';
+import { restore, type Drawing } from '../lib/draw';
+import { createDraw } from './survive-draw';
 import { createOver, type Layer } from './survive-over';
 import { create2d, create3d, type Chart, type Level } from './survive-chart';
 import { drawCard, signed } from './survive-card';
@@ -24,11 +26,9 @@ interface Save { v: 2; seed: number; pair: string; mode: Mode; segment: number; 
 	out?: 'day' | 'max';
 	/** Результат друга из ссылки. */
 	rival?: Rival;
-	draw?: Line[];
+	draw?: Drawing[];
 	logged?: boolean }
 interface Rival { n: number; final: number }
-/** Уровень (b нет) или линия через две точки. */
-interface Line { a: { t: number; v: number }; b?: { t: number; v: number } }
 /** Короткая запись о прошлой партии. r: результаты сделок, их читает проверка готовности. */
 interface Log { d: string; pair: string; mode: Mode; daily?: boolean; final: number; clean: number; r: number[] }
 const KEY = 'pfx-survive', DAILY_KEY = 'pfx-survive-day', LOG = 'pfx-survive-log', IND = 'pfx-survive-ind', VIEW = 'pfx-survive-view';
@@ -96,7 +96,6 @@ export function initSurvive(root: HTMLElement) {
 	let toastTimer = 0;
 	let rev: Review | null = null, shown = -1;
 	const ind = new Set<IndicatorId>(read<IndicatorId[]>(IND, []).filter((x) => INDICATORS.some((q) => q.id === x)));
-	let pen: 'level' | 'trend' | null = null, sketch: Line | null = null;
 	const over2d = createOver($<HTMLCanvasElement>('over'));
 	let layer: Layer = { strokes: [], marks: [] };
 	/** grab: на сколько палец промахнулся мимо линии. edge: палец у края, масштаб пора раздвинуть. */
@@ -112,7 +111,7 @@ export function initSurvive(root: HTMLElement) {
 	function load(key = KEY): Save | null {
 		try {
 			const s = JSON.parse(localStorage.getItem(key) ?? 'null') as Save | null;
-			return s?.v === 2 && s.mode in MODES && m5Meta.some((m) => m.pair === s.pair && s.now >= 0 && s.now < m.n) && TFS.some((x) => x.id === s.tf) && s.trades.length <= TOTAL && s.trades.every((t) => Number.isFinite(t.eq)) ? s : null;
+			return s?.v === 2 && s.mode in MODES && m5Meta.some((m) => m.pair === s.pair && s.now >= 0 && s.now < m.n) && TFS.some((x) => x.id === s.tf) && s.trades.length <= TOTAL && s.trades.every((t) => Number.isFinite(t.eq)) ? { ...s, draw: restore(s.draw) } : null;
 		} catch { return null; }
 	}
 	function setPhase(p: typeof phase) { phase = p; root.dataset.phase = p; }
@@ -124,6 +123,8 @@ export function initSurvive(root: HTMLElement) {
 	}
 
 	// ---------- График ----------
+	/** Верхний слой: индикаторы, сделки и рисунки. */
+	const top = () => over2d(chart, layer, phase === 'play' && g && bars.length && D.busy() ? D.paint : undefined);
 	const tags = $('tags'), axis = $('axis'), dots = $('dots');
 	const onFrame = () => {
 		const h = tags.clientHeight, els = tags.children;
@@ -138,7 +139,7 @@ export function initSurvive(root: HTMLElement) {
 		}
 		marks.forEach((m, i) => ((dots.children[i] as HTMLElement).style.transform = `translateX(${chart.xOf(m.i).toFixed(1)}px) translateX(-50%)`));
 	};
-	for (const c of [c2, c3]) if (c) { c.onFrame = () => { if (c === chart) { onFrame(); over2d(chart, layer); } }; c.active = c === chart; }
+	for (const c of [c2, c3]) if (c) { c.onFrame = () => { if (c === chart) { onFrame(); top(); } }; c.active = c === chart; }
 	stage.dataset.view = flat ? '2d' : '3d';
 
 	/** Подпись времени без даты: дата выдала бы, что будет дальше. */
@@ -169,12 +170,6 @@ export function initSurvive(root: HTMLElement) {
 		if (ind.has('ema50')) curve(ema(bars, 50), color('ema50'));
 		if (ind.has('bb')) { const b = bollinger(bars); curve(b.map((x) => x.up), color('bb')); curve(b.map((x) => x.dn), color('bb')); }
 		if (ind.has('pd') && tf !== 'W' && tf !== 'MN') { const d = prevDay(feed.candles('D', g!.now), T()); if (d) for (const v of [d.hi, d.lo]) strokes.push({ color: color('pd'), dash: [2, 4], pts: [[-2, v], [slots + 2, v]] }); }
-		for (const l of [...(g!.draw ?? []), ...(sketch ? [sketch] : [])]) {
-			if (!l.b) { strokes.push({ color: '#dfe7f2', pts: [[-2, l.a.v], [slots + 2, l.a.v]] }); continue; }
-			const [a, b] = l.a.t <= l.b.t ? [l.a, l.b] : [l.b, l.a], i = slotOf(bars, a.t, tf), j = slotOf(bars, b.t, tf);
-			// вправо линия продолжается: так видно, где она окажется завтра
-			strokes.push({ color: '#dfe7f2', pts: [[i, a.v], j > i && l !== sketch ? [slots + 2, a.v + ((b.v - a.v) * (slots + 2 - i)) / (j - i)] : [j, b.v]] });
-		}
 		for (const t of g!.trades) if (t.entry !== undefined && t.t1 >= (win[0]?.t ?? 0)) tradeMarks(t, bars, tf, strokes, marks);
 		layer = { strokes, marks };
 	}
@@ -233,10 +228,45 @@ export function initSurvive(root: HTMLElement) {
 		}
 		dots.replaceChildren(...marks.map((m) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Новость: ${m.list[0].title}`); b.onclick = () => openNews(m.list); return b; }));
 
-		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap, hold: (!!drag?.line && !drag.edge) || !!sketch, flat: ind.size > 0 || !!g.draw?.length || !!pen });
+		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap, hold: (!!drag?.line && !drag.edge) || D.held(), flat: ind.size > 0 || D.flat() });
 		overlay(win, tf);
-		if (reducedMotion() || flat) over2d(chart, layer);
+		if (reducedMotion() || flat) top();
 		$('live-btn').hidden = live;
+	}
+
+	const D = createDraw({
+		root, stage,
+		scene: () => ({
+			chart, canvas: $<HTMLCanvasElement>(flat ? 'canvas2' : 'canvas'), bars, from, slots, tf: g!.tf, pip: feed.pip, price: (v) => v.toFixed(digits()),
+			when: (t) => (t <= T() ? ago(t, g!.tf) : t - T() < DAY * 5 ? `${wd(t)} ${hm(t)}` : `через ${Math.round((t - T()) / DAY)} дн.`),
+			exact(b, high) {
+				// 5-минутка, на которой внутри свечи была вершина. Только из уже прошедших
+				const k = keyOf(g!.tf, b.t);
+				let i = feed.find(b.t);
+				if (feed.bar(i)?.t !== b.t) return b.t;
+				for (; i <= g!.now && keyOf(g!.tf, feed.bar(i).t) === k; i++) if (high ? feed.bar(i).h >= b.h : feed.bar(i).l <= b.l) return feed.bar(i).t;
+				return b.t;
+			},
+		}),
+		list: () => g?.draw ?? [],
+		save(l) { g!.draw = l; if (!D.held()) store(); },
+		render: () => render(), repaint: () => { if (reducedMotion() || flat) top(); }, toast,
+		busyAt: (y) => levels.some((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(lineY(l) - y) < 14),
+		goTo(t) { off = Math.max(0, bars.length - slotOf(bars, t, g!.tf) - from - slots * 0.6); render(true); },
+		pick() { playing = false; if (draft) { draft = null; hud(); } },
+	});
+	/** Войти в сделку со стопом и целью из нарисованной позиции. Вход всегда по текущей цене. */
+	function enterDrawn() {
+		const o = D.selected();
+		if (!o || (o.kind !== 'long' && o.kind !== 'short')) return;
+		if (g!.pos) return toast('Сначала закрой открытую сделку');
+		const dir = o.kind === 'long' ? 1 : -1, px = price(), stop = o.d!, target = o.p[1].v;
+		if (dir * (px - stop) < minDist() || dir * (target - px) < minDist()) return toast('Цена уже ушла за стоп или цель. Передвинь разметку');
+		D.close(); propose(dir);
+		if (!draft) return;
+		D.conceal(o.id);
+		draft.stop = stop; draft.target = target; g!.rr = Math.abs(target - px) / Math.abs(px - stop);
+		refresh();
 	}
 
 	// ---------- Панель ----------
@@ -300,6 +330,7 @@ export function initSurvive(root: HTMLElement) {
 	function propose(dir: 1 | -1) {
 		if (over()) return;
 		if (g!.pos || busy) return;
+		D.close();
 		playing = false; off = 0;
 		$('toast').classList.remove('on');
 		// Стоп по умолчанию: полтора обычных размаха свечи выбранного таймфрейма, но не ближе восьми спредов
@@ -390,7 +421,7 @@ export function initSurvive(root: HTMLElement) {
 		g!.segment++;
 		g!.now = startOf(feed, g!.seed, g!.segment);
 		g!.starts.push(g!.now);
-		g!.draw = []; g!.day0 = undefined; newDay();
+		g!.draw = []; D.reset(); g!.day0 = undefined; newDay();
 		off = 0; store(); refresh(true);
 		toast(ended ? 'Архив закончился. Перенёс тебя в другой момент.' : 'Другой момент рынка');
 	}
@@ -415,6 +446,7 @@ export function initSurvive(root: HTMLElement) {
 
 	// ---------- Итог ----------
 	function finish() {
+		D.close();
 		playing = false; draft = null; runId++;
 		if (g!.starts.length > g!.spans.length) g!.spans.push([feed.bar(g!.starts.at(-1)!).t, T()]);
 		setPhase('end');
@@ -577,7 +609,7 @@ export function initSurvive(root: HTMLElement) {
 			news = NEWS.filter((n) => n.cur.some((c) => byId(pair)!.cur.includes(c)));
 			draft = null; off = 0; playing = false; busy = false;
 			setPhase('play');
-			pen = null; sketch = null; newDay();
+			D.reset(); newDay();
 			store(); refresh(true);
 			if (over()) finish();
 			else if (!g.trades.length && !g.pos && g.segment === 0 && g.now === g.starts[0]) toast('Листай свечи и жди своего момента. Входить не обязательно.');
@@ -640,14 +672,6 @@ export function initSurvive(root: HTMLElement) {
 	};
 	function toolsHud() {
 		root.querySelectorAll<HTMLElement>('[data-ind]').forEach((b) => b.setAttribute('aria-pressed', String(ind.has(b.dataset.ind as IndicatorId))));
-		const n = g?.draw?.length ?? 0;
-		$<HTMLButtonElement>('undo').disabled = $<HTMLButtonElement>('wipe').disabled = !n;
-	}
-	function take(k: 'level' | 'trend') {
-		pen = k; draft = null; playing = false;
-		$<HTMLDialogElement>('tools').close();
-		refresh();
-		toast(k === 'level' ? 'Нажми на график там, где нужен уровень' : 'Проведи пальцем от первой точки до второй');
 	}
 	const acts: Record<string, () => void> = {
 		buy: () => propose(1), sell: () => propose(-1), confirm: open, cancel: () => { draft = null; refresh(); }, close: closeByHand,
@@ -667,9 +691,8 @@ export function initSurvive(root: HTMLElement) {
 			requestAnimationFrame(() => render(true));
 		},
 		own: () => begin('own'), prop: () => begin('prop'), daily: playDaily,
-		tools: () => { pen = null; toolsHud(); $<HTMLDialogElement>('tools').showModal(); }, 'tools-shut': () => $<HTMLDialogElement>('tools').close(),
-		'pen-level': () => take('level'), 'pen-trend': () => take('trend'),
-		undo: () => { g!.draw?.pop(); store(); toolsHud(); refresh(); }, wipe: () => { g!.draw = []; store(); toolsHud(); refresh(); }, account,
+		tools: () => { toolsHud(); $<HTMLDialogElement>('tools').showModal(); }, 'tools-shut': () => $<HTMLDialogElement>('tools').close(),
+		'd-enter': enterDrawn, account,
 		resume: () => { const s = load(); if (s) enter(s.pair, () => s); },
 		again: () => start(g!.mode, newSeed(), g!.pair), same: () => (g!.daily ? intro() : start(g!.mode, g!.seed, g!.pair, { rival: g!.rival })),
 		menu: intro, share, save: saveCard, shut: () => $<HTMLDialogElement>('sheet').close(),
@@ -678,7 +701,8 @@ export function initSurvive(root: HTMLElement) {
 	$('view').hidden = !c3;
 	root.addEventListener('click', (e) => {
 		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-		if (!b) { if (e.target === $('sheet')) acts.shut(); if (e.target === $('tools')) acts['tools-shut'](); return; }
+		if (!b) { if (e.target === $('sheet')) acts.shut(); if (e.target === $('tools') || e.target === $('list')) (e.target as HTMLDialogElement).close(); return; }
+		if (D.click(b)) return;
 		if (b.dataset.act) acts[b.dataset.act]();
 		else if (b.dataset.tf && g) {
 			g.tf = b.dataset.tf as Tf; off = 0; store(); refresh(true);
@@ -692,12 +716,6 @@ export function initSurvive(root: HTMLElement) {
 	// Прокрутка пальцем, масштаб щипком и колесом, перетаскивание стопа и цели
 	const touches = new Map<number, PointerEvent>();
 	const gap = () => { const [a, b] = [...touches.values()]; return b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0; };
-	function pointAt(e: PointerEvent) {
-		const r = stage.getBoundingClientRect(), px = e.clientX - r.left, n = Math.min(slots, bars.length - from);
-		let best = 0;
-		for (let i = 1; i < n; i++) if (Math.abs(chart.xOf(i) - px) < Math.abs(chart.xOf(best) - px)) best = i;
-		return { t: bars[from + best].t, v: chart.valueAt(e.clientY - r.top) };
-	}
 	const lineY = (l: Level) => chart.yOf(l.v);
 	function place(line: 'stop' | 'target', v: number) {
 		const px = price(), d = draft!.dir * (v - px);
@@ -709,7 +727,7 @@ export function initSurvive(root: HTMLElement) {
 	stage.addEventListener('pointerdown', (e) => {
 		if (phase !== 'play' || (e.target as HTMLElement).closest('button')) return;
 		touches.set(e.pointerId, e); stage.setPointerCapture(e.pointerId);
-		if (pen && touches.size === 1) { const a = pointAt(e); sketch = pen === 'level' ? { a } : { a, b: a }; render(); return; }
+		if (!draft && D.down(e, touches.size)) { $('toast').classList.remove('on'); return; }
 		const y = e.clientY - stage.getBoundingClientRect().top;
 		const near = levels.filter((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(lineY(l) - y) < 26).sort((a, b) => Math.abs(lineY(a) - y) - Math.abs(lineY(b) - y))[0];
 		const line = near && touches.size === 1 && !playing && !busy && (draft || g!.pos) ? (near.kind as 'stop' | 'target') : null;
@@ -717,7 +735,7 @@ export function initSurvive(root: HTMLElement) {
 		if (line) { navigator.vibrate?.(8); render(); }
 	});
 	stage.addEventListener('pointermove', (e) => {
-		if (sketch && touches.has(e.pointerId)) { const p = pointAt(e); if (sketch.b) sketch.b = p; else sketch.a = p; render(); return; }
+		if (phase === 'play' && !draft && !drag && D.move(e)) return;
 		if (!drag || !touches.has(e.pointerId)) return;
 		touches.set(e.pointerId, e);
 		if (touches.size === 2) { if (drag.gap) zoom((drag.slots * drag.gap) / Math.max(20, gap())); return; }
@@ -740,14 +758,7 @@ export function initSurvive(root: HTMLElement) {
 	});
 	const up = (e: PointerEvent) => { 
 		if (!touches.delete(e.pointerId)) return;
-		if (sketch) {
-			const l = sketch, ok = e.type === 'pointerup' && (!l.b || l.a.t !== l.b.t);
-			sketch = null;
-			if (ok) { g!.draw = [...(g!.draw ?? []), l].slice(-12); pen = null; store(); }
-			else toast('Линия слишком короткая. Проведи подлиннее');
-			render();
-			return;
-		}
+		if (D.up(e)) return;
 		if (!drag) return;
 		const { line, moved } = drag, tap = e.type === 'pointerup' && !line && !moved && !touches.size;
 		const rest = [...touches.values()][0];
@@ -757,21 +768,23 @@ export function initSurvive(root: HTMLElement) {
 			const v = chart.valueAt(e.clientY - stage.getBoundingClientRect().top);
 			place(draft.dir * (v - price()) < 0 ? 'stop' : 'target', v);
 		}
-		if (line || (tap && draft)) { store(); refresh(); }
+		if (line || (tap && draft)) { store(); refresh(); } else if (tap && phase === 'play') D.tap(e);
 	};
 	stage.addEventListener('pointerup', up);
 	stage.addEventListener('pointercancel', up);
+	stage.addEventListener('pointerleave', D.leave);
 	stage.addEventListener('wheel', (e) => {
 		if (phase !== 'play') return;
 		e.preventDefault();
 		if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { off = Math.max(0, off - (e.deltaX || e.deltaY) / 12); render(true); } else zoom(slots * Math.exp(e.deltaY * 0.0015));
 	}, { passive: false });
 	addEventListener('keydown', (e) => {
-		if (phase !== 'play' || e.ctrlKey || e.metaKey || e.altKey || root.querySelector('dialog[open]')) return;
+		if (phase !== 'play' || root.querySelector('dialog[open]') || (e.target as HTMLElement).matches('input[type=text]')) return;
+		if (!draft && D.key(e)) return;
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
 		if (e.key === 'ArrowRight') { e.preventDefault(); acts.step(); }
 		else if (e.key === 'ArrowLeft') { e.preventDefault(); off += slots / 8; render(true); }
 		else if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); acts.play(); }
-		else if (e.key === 'Escape' && pen) { pen = null; render(); }
 		else if (e.key === 'Escape' && draft) acts.cancel();
 	});
 	document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { playing = false; hud(); } });

@@ -8,8 +8,8 @@ export interface Layer { strokes: Stroke[]; marks: Mark[] }
 export function createOver(canvas: HTMLCanvasElement) {
 	const c = canvas.getContext('2d')!;
 	let blank = true;
-	return (chart: Chart, { strokes, marks }: Layer) => {
-		if (!strokes.length && !marks.length) { if (!blank) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height); blank = true; } return; }
+	return (chart: Chart, { strokes, marks }: Layer, extra?: (c: CanvasRenderingContext2D) => void) => {
+		if (!strokes.length && !marks.length && !extra) { if (!blank) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height); blank = true; } return; }
 		const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
 		if (!w || !h) return;
 		if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
@@ -37,5 +37,6 @@ export function createOver(canvas: HTMLCanvasElement) {
 			if (m.dir) { const d = m.dir * 7; c.moveTo(x, y + d * 0.4); c.lineTo(x - 6, y + d * 2); c.lineTo(x + 6, y + d * 2); c.closePath(); } else c.arc(x, y, 4.5, 0, 7);
 			c.stroke(); c.fill();
 		}
+		extra?.(c);
 	};
 }
