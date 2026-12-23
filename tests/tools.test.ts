@@ -169,3 +169,14 @@ test('раунд сначала берёт прошлые ошибки', () => {
 		for (const id of miss) assert.ok(ids.includes(id), id);
 	}
 });
+
+test('сделки из игры: все партии, без двойного счёта и мусора', async () => {
+	const { gameResults } = await import('../src/lib/game-trades.ts');
+	const store = (o: Record<string, unknown>) => ({ getItem: (k: string) => (k in o ? (typeof o[k] === 'string' ? (o[k] as string) : JSON.stringify(o[k])) : null) });
+	const save = { v: 2, trades: [{ r: 1.804 }, { r: -1 }] };
+	assert.deepEqual(gameResults(store({})), []);
+	assert.deepEqual(gameResults(store({ 'pfx-survive': save })), [1.8, -1]);
+	assert.deepEqual(gameResults(store({ 'pfx-survive': save, 'pfx-survive-log': [{ r: [2, -1] }, { r: [1.8, -1] }] })), [2, -1, 1.8, -1]);
+	assert.deepEqual(gameResults(store({ 'pfx-survive': save, 'pfx-survive-log': [{ r: [2, 'x', null] }, null] })), [2, 1.8, -1]);
+	assert.deepEqual(gameResults(store({ 'pfx-survive': '{bad', 'pfx-survive-log': { a: 1 } })), []);
+});
