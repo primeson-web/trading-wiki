@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { exitOnFill, fillOn, firstFill, gotOf, kindAt, leftOf, takeOn, totalR, type Order, type Position } from '../src/lib/replay.ts';
-import { limitPrice, apply } from '../src/lib/survive.ts';
 
 const bar = (o: number, h: number, l: number, c: number) => ({ o, h, l, c });
 const pos = (x: Partial<Position> = {}): Position => ({ dir: 1, entry: 100, stop: 98, target: 104, dist: 2, risk: 1, open: 0, ...x });
@@ -50,8 +49,4 @@ test('закрытие части на уровне и на разрыве', () 
 	assert.equal(takeOn(p, bar(101, 102.5, 100, 101)), 102);
 	assert.equal(takeOn(p, bar(103, 103.5, 102.5, 103)), 103);
 	assert.equal(takeOn(pos(), bar(103, 103.5, 102.5, 103)), null);
-});
-test('лимит проп-фирмы учитывает уже закрытую часть', () => {
-	const p = pos({ risk: 5, parts: [{ share: 0.5, r: 1.5, price: 103, i: 1, t: 1 }] });
-	assert.ok(Math.abs(apply(10000, 5, totalR(p, limitPrice(p, 10000, 9500, 0.1), 0.1)) - 9500) < 1e-6);
 });

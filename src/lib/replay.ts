@@ -111,6 +111,9 @@ export class Feed {
 		return lo;
 	}
 
+	/** Последняя 5-минутка, которая уже открылась к моменту t. −1, если архив ещё не начался. */
+	at(t: number) { return this.find(t + 1) - 1; }
+
 	private whole(tf: Tf) {
 		let a = this.agg.get(tf);
 		if (!a) { a = group(this.bars, tf); this.agg.set(tf, a); }

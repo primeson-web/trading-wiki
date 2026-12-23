@@ -6,11 +6,12 @@ import type { Chart } from './survive-chart';
 
 /** Что происходит на графике сейчас. */
 /** hot: окно, где сейчас палец или мышь. Рисунки общие, поэтому второе окно рисует их же на своём таймфрейме. */
-export interface Scene { chart: Chart; el: HTMLElement; hot: boolean; canvas: HTMLCanvasElement; over: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; /** Ближе ко входу стоп в игре не поставить. */ min: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
+export interface Scene { /** Инструмент этого окна. mine: тот же, с которым сейчас работают. */ pair: string; mine: boolean; chart: Chart; el: HTMLElement; hot: boolean; canvas: HTMLCanvasElement; over: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; /** Ближе ко входу стоп в игре не поставить. */ min: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
 interface Host {
 	root: HTMLElement; stage: HTMLElement;
 	scene(): Scene;
-	list(): Drawing[];
+	/** Рисунки инструмента. Без параметра: того, с которым сейчас работают. */
+	list(pair?: string): Drawing[];
 	save(list: Drawing[]): void;
 	/** Полная перерисовка и только верхний слой. */
 	render(): void; repaint(): void;
@@ -39,17 +40,20 @@ export function createDraw(host: Host) {
 	let sketch: Drawing | null = null, placed = 0;
 	let ruler: Drawing | null = null, press: Press | null = null, cursor: XY | null = null, typing = false;
 	let undo: string[] = [], redo: string[] = [];
+	/** Своя отмена у каждого инструмента. */
+	let owner = '';
+	const past = new Map<string, [string[], string[]]>();
 
 	// ---------- Экран и данные ----------
 	let painting: Scene | null = null;
 	const scene = () => painting ?? host.scene();
 	const box = () => { const r = scene().el.getBoundingClientRect(); return { x: r.left, y: r.top }; };
 	const xy = (e: PointerEvent): XY => { const b = box(); return [e.clientX - b.x, e.clientY - b.y]; };
-	const axes = new Map<Tf, { bars: Bar[]; axis: TimeAxis }>();
+	const axes = new Map<string, { bars: Bar[]; axis: TimeAxis }>();
 	function axis() {
 		const s = scene();
-		let a = axes.get(s.tf);
-		if (a?.bars !== s.bars) axes.set(s.tf, (a = { bars: s.bars, axis: new TimeAxis(s.bars, s.tf) }));
+		let a = axes.get(s.pair + s.tf);
+		if (a?.bars !== s.bars) axes.set(s.pair + s.tf, (a = { bars: s.bars, axis: new TimeAxis(s.bars, s.tf) }));
 		return a!.axis;
 	}
 	function view(): View {
@@ -177,7 +181,7 @@ export function createDraw(host: Host) {
 		return false;
 	}
 	function under(at: XY, tol: number) {
-		const l = host.list().filter((x) => !x.hide).map((o, i) => ({ o, i, d: distance(shapeOf(o), at, tol) })).filter((x) => x.d < tol);
+		const l = host.list(scene().pair).filter((x) => !x.hide).map((o, i) => ({ o, i, d: distance(shapeOf(o), at, tol) })).filter((x) => x.d < tol);
 		return l.sort((a, b) => a.d - b.d || b.i - a.i)[0]?.o ?? null;
 	}
 	function move(e: PointerEvent): boolean {
@@ -263,15 +267,15 @@ export function createDraw(host: Host) {
 	const trace = (c: CanvasRenderingContext2D, pts: XY[]) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
 	/** Пока палец на экране, подсказка не закрывает график. */
 	const pressing = () => stage.classList.toggle('pressing', !!press);
-	const busy = () => !!host.list().length || !!sketch || !!ruler || !!cursor;
+	const busy = (pair?: string) => !!host.list(pair).length || !!sketch || !!ruler || !!cursor;
 	function paint(c: CanvasRenderingContext2D, s: Scene) { painting = s; try { paintAll(c, s.hot); } finally { painting = null; } }
 	function paintAll(c: CanvasRenderingContext2D, hot: boolean) {
 		pressing();
-		const V = view();
-		for (const o of host.list()) if (!o.hide) paintShape(c, o, shape(o, V), o.id === hover || (o.id === sel && (o.lock || o.kind === 'brush' || o.kind === 'text')));
-		if (ruler) paintShape(c, ruler, shape(ruler, V), false);
-		if (sketch && sketch.p.length >= (sketch.kind === 'fibext' || sketch.kind === 'brush' ? 1 : Math.min(2, toolOf(sketch.kind).n))) paintShape(c, sketch, shape(sketch, V), false);
-		const o = find(sel), dots: XY[] = o && !o.hide && !o.lock ? shape(o, V).handles : sketch && sketch.kind !== 'brush' ? sketch.p.map((p) => V.at(V.axis.slot(p.t), p.v)) : [];
+		const V = view(), { pair, mine } = scene();
+		for (const o of host.list(pair)) if (!o.hide) paintShape(c, o, shape(o, V), (hot && o.id === hover) || (mine && o.id === sel && (o.lock || o.kind === 'brush' || o.kind === 'text')));
+		if (mine && ruler) paintShape(c, ruler, shape(ruler, V), false);
+		if (mine && sketch && sketch.p.length >= (sketch.kind === 'fibext' || sketch.kind === 'brush' ? 1 : Math.min(2, toolOf(sketch.kind).n))) paintShape(c, sketch, shape(sketch, V), false);
+		const o = mine ? find(sel) : null, dots: XY[] = !mine ? [] : o && !o.hide && !o.lock ? shape(o, V).handles : sketch && sketch.kind !== 'brush' ? sketch.p.map((p) => V.at(V.axis.slot(p.t), p.v)) : [];
 		for (const [x, y] of dots) { c.beginPath(); c.arc(x, y, press ? 4 : 6, 0, 7); c.fillStyle = '#05070b'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#7fe9ff'; c.stroke(); }
 		if (!hot) return;
 		// Прицел: куда встанет точка
@@ -415,7 +419,13 @@ export function createDraw(host: Host) {
 		/** Инструмент в руке: камера стоит прямо. */
 		aiming: () => !!tool,
 		close: () => { if (on || tool || sel !== null) open(false); },
-		reset: () => { undo = []; redo = []; tool = null; sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; on = false; hud(); },
+		/** Переключили инструмент: начатое бросаем, отмена у каждого своя. */
+		use(pair: string) {
+			if (pair === owner) return;
+			past.set(owner, [undo, redo]); [undo, redo] = past.get(pair) ?? [[], []]; owner = pair;
+			sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; hover = null; hud();
+		},
+		reset: () => { past.clear(); undo = []; redo = []; tool = null; sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; on = false; hud(); },
 		selected: () => find(sel),
 		/** Разметка стала заявкой: те же линии рисовать дважды незачем. */
 		conceal: (id: number) => edit(id, { hide: true }),
