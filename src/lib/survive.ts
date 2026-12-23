@@ -1,5 +1,5 @@
-// Правила игры «Выживи 100 сделок». Чистые функции, без DOM. Лента рынка: src/lib/replay.ts.
-export const TOTAL = 100;
+// Правила игры «Выживи 30 сделок». Чистые функции, без DOM. Лента рынка: src/lib/replay.ts.
+export const TOTAL = 30;
 export const START = 10000;
 export const RISKS = [0.5, 1, 2, 5, 10, 25];
 /** Больше такого плеча объём не открыть. */

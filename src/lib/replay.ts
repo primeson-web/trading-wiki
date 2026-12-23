@@ -1,4 +1,4 @@
-// Лента рынка для игры «Выживи 100 сделок»: 5-минутные свечи, все таймфреймы из них,
+// Лента рынка для игры «Выживи 30 сделок»: 5-минутные свечи, все таймфреймы из них,
 // а левее начала архива дневные курсы ФРС. Без DOM: ту же логику гоняет tools/check-game.mjs.
 // Время: номер 5-минутки «терминального» времени (Нью-Йорк + 7 ч), день закрывается в 17:00 Нью-Йорка.
 export interface Candle { o: number; h: number; l: number; c: number }
@@ -38,6 +38,8 @@ export function fedDaily(buf: ArrayBuffer, meta: SeriesMeta[], pair: string, bef
 		}
 		return out;
 	};
+	const known = (p: string) => meta.some((m) => m.code === p);
+	if (!known(pair) && !(pair.startsWith('EUR') && known(`USD${pair.slice(3)}`))) return [];
 	let src: Map<number, number>;
 	if (meta.some((m) => m.code === pair)) src = read(pair);
 	else {
@@ -77,6 +79,8 @@ export class Feed {
 	/** Закрытые свечи по всему архиву. Наружу отдаём только то, что уже наступило. */
 	private agg = new Map<Tf, Bar[]>();
 	private old: Bar[];
+	/** Есть ли дневная история левее архива. */
+	readonly deep: boolean;
 
 	constructor(meta: PairMeta, buf: ArrayBuffer, fed: (before: number) => Bar[]) {
 		this.meta = meta;
@@ -94,6 +98,7 @@ export class Feed {
 		this.pip = 10 / meta.scale;
 		this.spread = meta.spread / meta.scale;
 		this.old = fed(Math.floor(meta.t0 / DAY) * DAY);
+		this.deep = this.old.length > 0;
 	}
 
 	bar(i: number) { return this.bars[i]; }
@@ -159,7 +164,8 @@ export function mulberry(seed: number) {
 /** Начало отрезка: 09:00 будня, слева минимум месяц 5-минуток, справа минимум два. По seed у друга те же отрезки. */
 export function startOf(feed: Feed, seed: number, segment: number) {
 	const rnd = mulberry(Math.imul(seed ^ 0x9e3779b9, 2654435761) ^ Math.imul(segment + 1, 0x85ebca6b));
-	const from = Math.floor(feed.meta.t0 / DAY) + 30, to = Math.floor(feed.bar(feed.n - 1).t / DAY) - 60;
+	// У индексов и золота нет дневных курсов до архива: начинаем позже, чтобы слева было что смотреть
+	const from = Math.floor(feed.meta.t0 / DAY) + (feed.deep ? 30 : 90), to = Math.floor(feed.bar(feed.n - 1).t / DAY) - 60;
 	for (;;) {
 		const day = from + Math.floor(rnd() * (to - from));
 		const i = feed.find(day * DAY + 108);

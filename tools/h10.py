@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собирает src/data/h10.bin + src/data/h10.json для игры «Выживи 100 сделок».
+"""Собирает src/data/h10.bin + src/data/h10.json для игры «Выживи 30 сделок».
 
 Источник: Federal Reserve Board, H.10 Foreign Exchange Rates (дневные курсы),
 через пакет https://github.com/datasets/exchange-rates (PDDL, общественное достояние).
