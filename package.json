@@ -8,6 +8,8 @@
     "build": "astro build && node tools/fix-base.mjs",
     "preview": "astro preview",
     "check": "astro check",
+    "prop": "node tools/prop-watch.mjs",
+    "test:prop": "node --test tools/prop-rules.test.mjs",
     "og": "node tools/og.mjs",
     "gen": "python3 tools/gen_articles.py && python3 tools/glossary.py"
   },

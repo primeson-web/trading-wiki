@@ -1,0 +1,94 @@
+---
+// Правила проп-фирм и их изменения. Данные: src/data/prop-rules.json, сверка: npm run prop.
+import data from '../data/prop-rules.json';
+import { publicFeed, validate } from '../../tools/prop-rules.mjs';
+
+const errors = validate(data);
+if (errors.length) throw new Error(`prop-rules.json:\n${errors.join('\n')}`);
+
+const { firms, changes } = publicFeed(data);
+const ru = (d: string) => d.split('-').reverse().join('.');
+---
+
+<div class="pfx-tool not-content" data-propwatch>
+	<div class="pfx-tool-head">Сторож правил</div>
+	<div class="pfx-grid">
+		<label>Моя фирма
+			<select name="firm">
+				{firms.map((f) => <option value={f.id}>{f.name}</option>)}
+			</select>
+		</label>
+	</div>
+
+	{firms.map((f, i) => (
+		<section data-firm={f.id} data-checked={f.lastFullCheck} hidden={i > 0}>
+			<h3>Что поменялось</h3>
+			{changes.filter((c) => c.firm === f.id).map((c) => (
+				<article class:list={['pw-change', { 'pw-retracted': c.retracted }]}>
+					<b>{c.programName}: {c.rule.toLowerCase()}</b>
+					<p class="pw-diff"><s>{c.from}</s> → <strong>{c.to}</strong></p>
+					{c.retracted && <p class="pw-warn">Отозвано {ru(c.retracted.at)}, это была наша ошибка: {c.retracted.reason}</p>}
+					{!c.retracted && <p>
+						{c.effective ? `Действует с ${ru(c.effective)}.` : 'Дату вступления в силу фирма не указала.'}
+						{c.affects && ` Касается: ${c.affects}.`}
+					</p>}
+					<p class="pfx-tool-note">Замечено {ru(c.foundAt)}, прошлая сверка {ru(c.previousCheck)}. <a href={c.source} rel="noopener nofollow">Страница фирмы</a></p>
+				</article>
+			))}
+			{!changes.some((c) => c.firm === f.id) && <p>Записанных изменений пока нет. Это не значит, что фирма ничего не меняла.</p>}
+
+			<h3>Что сейчас на странице фирмы</h3>
+			{f.programs.length === 0 && <p>Эту фирму мы ещё не сверили, поэтому цифр нет.</p>}
+			{f.programs.map((p) => (
+				<div class="pw-program">
+					<b>{p.name}</b>
+					<dl>
+						{p.rules.map((r) => <div><dt>{r.label}</dt><dd>{r.value}<small>сверено {ru(r.confirmedAt!)}</small></dd></div>)}
+					</dl>
+					<a href={p.source} rel="noopener nofollow">Страница фирмы</a>
+				</div>
+			))}
+			<p class="pw-warn" data-stale hidden>Последней полной сверке больше 7 дней. Проверь правила на сайте фирмы.</p>
+		</section>
+	))}
+	<p class="pfx-tool-note">Правила сверяет человек, а не робот, поэтому изменение может появиться здесь с задержкой. Перед покупкой и перед сделкой смотри условия своего счёта в кабинете фирмы: они главнее этой таблицы. Сайт не связан с этими фирмами.</p>
+</div>
+
+<style>
+	a { color: var(--sl-color-text-accent); }
+	h3 { font-size: var(--sl-text-base); margin: 1.25rem 0 0.5rem; }
+	p { margin: 0.35rem 0 0; font-size: var(--sl-text-sm); }
+	.pw-change, .pw-program { border: 1px solid var(--sl-color-gray-5); border-radius: 0.75rem; padding: 0.75rem 0.9rem; margin-top: 0.6rem; font-size: var(--sl-text-sm); }
+	.pw-diff { font-size: var(--sl-text-base); }
+	.pw-diff strong { color: var(--sl-color-white); }
+	.pw-retracted .pw-diff { opacity: 0.55; }
+	.pw-warn { color: var(--sl-color-orange-high, #ffc14d); }
+	dl { margin: 0.4rem 0 0.6rem; }
+	dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0.75rem; padding: 0.4rem 0; border-top: 1px solid var(--sl-color-gray-6); }
+	dt { color: var(--sl-color-gray-2); }
+	dd { margin: 0; color: var(--sl-color-white); font-weight: 600; }
+	small { display: block; font-weight: 400; color: var(--sl-color-gray-3); }
+</style>
+
+<script>
+	const KEY = 'pfx-prop-firm';
+	document.querySelectorAll<HTMLElement>('[data-propwatch]').forEach((root) => {
+		const select = root.querySelector('select')!;
+		const sections = [...root.querySelectorAll<HTMLElement>('[data-firm]')];
+		const show = () => sections.forEach((s) => (s.hidden = s.dataset.firm !== select.value));
+		// localStorage может быть закрыт настройками браузера: тогда просто не запоминаем выбор.
+		try {
+			const saved = localStorage.getItem(KEY);
+			if (sections.some((s) => s.dataset.firm === saved)) select.value = saved!;
+		} catch {}
+		select.addEventListener('change', () => {
+			show();
+			try { localStorage.setItem(KEY, select.value); } catch {}
+		});
+		for (const s of sections) {
+			const checked = s.dataset.checked;
+			if (checked && Date.now() - Date.parse(checked) > 8 * 864e5) s.querySelector<HTMLElement>('[data-stale]')!.hidden = false;
+		}
+		show();
+	});
+</script>
