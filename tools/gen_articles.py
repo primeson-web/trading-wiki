@@ -10,6 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from articles_a import A  # noqa: E402
 from articles_b import B  # noqa: E402
+from articles_c import C  # noqa: E402
 from quizzes import Q  # noqa: E402
 
 # Интерактивные инструменты, встроенные в статьи (вставляются перед FAQ)
@@ -22,13 +23,16 @@ EMBED = {
 }
 
 DOCS = os.path.join(ROOT, 'src', 'content', 'docs')
-ARTS = A + B
+ARTS = A + B + C
 
 SECTIONS = {
     'basics': ('Основы рынка', 'Как устроен рынок Forex и CFD: пары, пипсы, лоты, расходы, плечо и маржа, торговые сессии.'),
+    'markets': ('Рынки', 'Чем торгуют: основные валюты, золото, акции, индексы S&P 500 и Nasdaq-100, опционы. Простыми словами.'),
     'orders': ('Ордера', 'Как входить и выходить из сделки: типы ордеров, стоп-лосс и тейк-профит.'),
     'risk': ('Риск-менеджмент', 'То, что держит счёт живым: риск на сделку, размер позиции, R, соотношение риск/прибыль и просадка.'),
     'analysis': ('Анализ', 'Тренд и структура, уровни, таймфреймы и экономический календарь.'),
+    'economy': ('Новости и экономика', 'Что значат громкие новости: инфляция CPI и PPI, безработица, ставки, ФРС и ЕЦБ.'),
+    'why': ('Почему так', 'Короткие ответы на странные вопросы: зачем нужна корзина валют и почему в среду сделка стоит дороже.'),
     'psychology': ('Психология', 'Тильт, FOMO и журнал сделок как главный инструмент дисциплины.'),
     'prop': ('Проп-трейдинг', 'Как устроены проп-фирмы и их оценки. Без рейтингов и реферальных ссылок.'),
 }
@@ -70,6 +74,10 @@ for a in ARTS:
     ]
     for qq, aa in a['faq']:
         fm += [f'  - q: {q(qq)}', f'    a: {q(aa)}']
+    if a.get('sources'):
+        fm.append('sources:')
+        for t, u in a['sources']:
+            fm += [f'  - title: {q(t)}', f'    url: {q(u)}']
     quiz = Q.get(a['slug'], [])
     if quiz:
         fm.append('quiz:')
@@ -85,13 +93,17 @@ for a in ARTS:
         "import Disclaimer from '../../../../components/Disclaimer.astro';\n"
         "import Quiz from '../../../../components/Quiz.astro';\n"
     )
+    src = ''
+    if a.get('sources'):
+        imports += "import Sources from '../../../../components/Sources.astro';\n"
+        src = '\n\n<Sources />'
     emb = ''
     if a['slug'] in EMBED:
         comp, head = EMBED[a['slug']]
         imports += f"import {comp} from '../../../../components/{comp}.astro';\n"
         emb = f'\n\n{head}\n\n<{comp} />'
     body = a['body'].strip()
-    text = '\n'.join(fm) + imports + '\n' + body + emb + '\n\n<Quiz />\n\n<Faq />\n\n<Related />\n\n<Disclaimer />\n'
+    text = '\n'.join(fm) + imports + '\n' + body + emb + '\n\n<Quiz />\n\n<Faq />\n\n<Related />' + src + '\n\n<Disclaimer />\n'
     with open(os.path.join(d, a['slug'] + '.mdx'), 'w', encoding='utf-8') as f:
         f.write(text)
 
@@ -120,7 +132,7 @@ title: Начни здесь
 description: Маршрут для новичка, 10 статей по порядку, от того, что такое Forex, до проп-челленджей.
 ---
 
-Если ты только начинаешь, читай по порядку. Каждая статья занимает 5–7 минут: определение, пример в цифрах, типичные ошибки.
+Если ты только начинаешь, читай по порядку. На каждую статью нужно около 2 минут: определение, пример в цифрах, типичные ошибки.
 
 ''' + '\n'.join(lines) + '''
 

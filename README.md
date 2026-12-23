@@ -16,13 +16,13 @@ npm run gen   # статьи из tools/articles_*.py + глоссарий из 
 npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium: npx playwright install chromium)
 ```
 
-Статьи сейчас лежат как данные в `tools/articles_a.py` и `tools/articles_b.py`. Можно править MDX напрямую, но тогда не запускай `npm run gen`, иначе правки перезапишутся.
+Статьи сейчас лежат как данные в `tools/articles_a.py`, `tools/articles_b.py` и `tools/articles_c.py` (рынки, экономика, «почему так»). Можно править MDX напрямую, но тогда не запускай `npm run gen`, иначе правки перезапишутся.
 
 ## Как добавить статью
 
 1. Файл `src/content/docs/wiki/<раздел>/<slug>.mdx`, slug латиницей на английском (`stop-loss`).
 2. Frontmatter: `title`, `description` (до ~160 символов), `section`, `level`, `related` (id статей вида `wiki/risk/r-multiple`), `faq` (список `q`/`a`), опционально `video`, `sources`.
-3. Порядок блоков: определение → зачем знать → пример (`<Example>`) → типичные ошибки (`<Mistake>`) → `<Faq />` → `<Related />` → `<Disclaimer />`.
+3. Порядок блоков: определение → зачем знать → пример (`<Example>`) → типичные ошибки (`<Mistake>`) → `<Faq />` → `<Related />` → `<Sources />` (если есть `sources`) → `<Disclaimer />`.
 4. Добавь термин в `tools/glossary.py`, если он новый, и перегенерируй OG (`npm run og`).
 5. FAQ и статья автоматически попадают в schema.org (`src/route-data.ts`).
 
