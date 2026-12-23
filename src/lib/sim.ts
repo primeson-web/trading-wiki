@@ -1,10 +1,11 @@
 // Монте-Карло серий сделок. Упрощённая модель: сделки независимы, выигрыш ровно +RR,
-// проигрыш ровно −1R, без спреда, комиссий и проскальзывания. Риск в % от текущего баланса.
+// проигрыш ровно −1R, минус издержки cost в R на каждую сделку. Риск в % от текущего баланса.
 
 export interface SimParams {
 	winrate: number; // 0..1
 	rr: number; // средний выигрыш в R
 	risk: number; // доля счёта на сделку, 0.01 = 1%
+	cost?: number; // спред, комиссия и своп на сделку в R
 	trades: number;
 	traders: number;
 	seed?: number;
@@ -43,6 +44,7 @@ const q = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Ma
 
 export function simulate(p: SimParams): SimResult {
 	const rnd = mulberry32(p.seed ?? 42);
+	const cost = p.cost ?? 0;
 	const ruinLevel = 1 - (p.ruin ?? 0.5);
 	const paths: Float32Array[] = [];
 	const finals: number[] = [];
@@ -55,7 +57,7 @@ export function simulate(p: SimParams): SimResult {
 		path[0] = 1;
 		for (let t = 1; t <= p.trades; t++) {
 			const win = rnd() < p.winrate;
-			eq *= win ? 1 + p.risk * p.rr : 1 - p.risk;
+			eq *= 1 + p.risk * ((win ? p.rr : -1) - cost);
 			if (win) streak = 0; else maxStreak = Math.max(maxStreak, ++streak);
 			if (eq > peak) peak = eq;
 			dd = Math.max(dd, 1 - eq / peak);
@@ -78,10 +80,28 @@ export function simulate(p: SimParams): SimResult {
 			median: q(sf, 0.5), p5: q(sf, 0.05), p95: q(sf, 0.95),
 			medianDD: q(sd, 0.5), worstDD: sd[sd.length - 1],
 			ruined: ruined / p.traders,
-			expectancyR: p.winrate * p.rr - (1 - p.winrate),
+			expectancyR: p.winrate * p.rr - (1 - p.winrate) - cost,
 			maxLosingStreakMedian: q(ss, 0.5),
 		},
 	};
+}
+
+// Вероятность хотя бы одной серии из n убытков подряд за trades сделок. Точный расчёт по состояниям серии.
+export function streakChance(n: number, winrate: number, trades: number): number {
+	if (n <= 0) return 1;
+	if (n > trades) return 0;
+	let state = new Float64Array(n); // state[k]: сейчас k убытков подряд, серии из n ещё не было
+	state[0] = 1;
+	let hit = 0;
+	for (let t = 0; t < trades; t++) {
+		const next = new Float64Array(n);
+		for (let k = 0; k < n; k++) {
+			next[0] += state[k] * winrate;
+			if (k + 1 === n) hit += state[k] * (1 - winrate); else next[k + 1] += state[k] * (1 - winrate);
+		}
+		state = next;
+	}
+	return hit;
 }
 
 export const pct = (x: number, d = 0) => `${(x * 100).toFixed(d).replace('.', ',')}%`;

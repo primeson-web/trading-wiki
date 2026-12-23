@@ -1,0 +1,234 @@
+---
+// Честный проп-баланс. Записи лежат только в localStorage этого браузера.
+import { KINDS } from '../lib/prop-balance';
+---
+
+<div class="pfx-tool not-content" data-propbal>
+	<div class="pfx-tool-head">Честный проп-баланс</div>
+	<form class="pfx-grid" data-form>
+		<label>Что произошло
+			<select name="kind">{Object.entries(KINDS).map(([k, x]) => <option value={k}>{x.label}</option>)}</select>
+		</label>
+		<label>Сумма<input name="amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="99" /></label>
+		<label>Фирма<input name="firm" type="text" maxlength="60" autocomplete="off" list="pfx-firms" placeholder="Название" /></label>
+		<label>Дата<input name="date" type="date" required /></label>
+		<datalist id="pfx-firms"></datalist>
+		<button type="submit" class="pfx-primary">Добавить</button>
+	</form>
+	<p class="pfx-tool-note" data-o="msg" role="status"></p>
+
+	<div class="pfx-empty" data-empty>
+		<p>Добавь первую покупку челленджа, и здесь появится твой настоящий итог.</p>
+		<button type="button" data-act="demo">Показать на условном примере</button>
+	</div>
+
+	<div data-full hidden>
+		<div class="pfx-verdict" data-o="demo" data-level="warn" hidden><b>Это пример.</b><span>Цифры условные и не сохраняются. Добавь свою запись, и пример исчезнет.</span></div>
+		<div class="pfx-net"><span>Итог по пропам</span><b data-o="net">—</b><em data-o="line"></em></div>
+		<div class="pfx-fan pfx-balchart"><canvas role="img" aria-label="Как менялся итог по датам"></canvas></div>
+		<div class="pfx-result pfx-even" style="--cols: 3">
+			<div><span>Потрачено</span><b data-o="spent">—</b></div>
+			<div><span>Получено</span><b data-o="received">—</b></div>
+			<div><span>Вернулось с каждого 1 потраченного</span><b data-o="per">—</b></div>
+			<div><span>Куплено попыток</span><b data-o="tries">—</b></div>
+			<div><span>Выплат</span><b data-o="payouts">—</b></div>
+			<div><span>Самый глубокий минус</span><b data-o="worst">—</b></div>
+		</div>
+		<h3 class="pfx-step">По фирмам</h3>
+		<div class="pfx-scroll"><table class="pfx-table"><thead><tr><th>Фирма</th><th>Попыток</th><th>Потрачено</th><th>Получено</th><th>Итог</th></tr></thead><tbody data-o="firms"></tbody></table></div>
+		<h3 class="pfx-step">Записи</h3>
+		<ul class="pfx-entries" data-o="entries"></ul>
+	</div>
+
+	<div class="pfx-tool-foot pfx-row">
+		<label class="pfx-inline">Валюта
+			<select name="cur"><option>$</option><option>€</option><option>₴</option><option>₽</option><option>₸</option></select>
+		</label>
+		<button type="button" data-act="export">Скачать CSV</button>
+		<button type="button" data-act="import">Загрузить CSV</button>
+		<button type="button" data-act="clear">Удалить всё</button>
+		<input type="file" accept=".csv,text/csv" hidden data-file />
+	</div>
+	<p class="pfx-tool-note">Записи хранятся только в этом браузере и никуда не отправляются. Если очистить данные браузера, они пропадут, поэтому иногда скачивай CSV. Все суммы вводи в одной валюте. Налоги здесь не учтены.</p>
+</div>
+
+<script>
+	import { byDate, clean, fromCsv, KINDS, parseCents, signed, summary, toCsv, type Entry, type Kind } from '../lib/prop-balance';
+	const KEY = 'pfx-prop-balance-v1';
+	const DEMO: Entry[] = ([
+		['2026-01-12', 'Фирма А', 'challenge', 9900], ['2026-02-03', 'Фирма А', 'reset', 7900], ['2026-03-10', 'Фирма Б', 'challenge', 15500],
+		['2026-04-22', 'Фирма Б', 'challenge', 15500], ['2026-06-15', 'Фирма Б', 'refund', 15500], ['2026-06-15', 'Фирма Б', 'payout', 21000], ['2026-08-02', 'Фирма А', 'challenge', 9900],
+	] as [string, string, Kind, number][]).map(([date, firm, kind, cents], i) => ({ id: `demo${i}`, date, firm, kind, cents }));
+
+	document.querySelectorAll<HTMLElement>('[data-propbal]').forEach((root) => {
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		const form = root.querySelector('[data-form]') as HTMLFormElement;
+		const field = (n: string) => root.querySelector(`[name=${n}]`) as HTMLInputElement;
+		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
+		const file = root.querySelector('[data-file]') as HTMLInputElement;
+		let entries: Entry[] = [], cur = '$', demo = false, broken = false;
+
+		function load() {
+			try {
+				const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+				entries = Array.isArray(d?.entries) ? d.entries.map(clean).filter((e: Entry | null): e is Entry => !!e) : [];
+				if (['$', '€', '₴', '₽', '₸'].includes(d?.cur)) cur = d.cur;
+			} catch { broken = true; }
+			field('cur').value = cur;
+		}
+		function save() {
+			try { localStorage.setItem(KEY, JSON.stringify({ entries, cur })); return true; } catch { return false; }
+		}
+		const say = (t: string) => (o('msg').textContent = t);
+		const NOSAVE = 'Браузер не даёт сохранить данные. Скачай CSV, иначе записи пропадут после закрытия страницы.';
+
+		const money = (c: number, plus = false) => {
+			const s = (Math.abs(c) / 100).toLocaleString('ru-RU', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+			return `${c < 0 ? '−' : plus && c > 0 ? '+' : ''}${cur}${s}`;
+		};
+		const nice = (d: string) => d.split('-').reverse().join('.');
+		const cell = (t: string, sign?: number) => {
+			const td = document.createElement('td');
+			td.textContent = t;
+			if (sign) td.dataset.sign = sign > 0 ? 'pos' : 'neg';
+			return td;
+		};
+
+		function draw() {
+			const list = demo ? DEMO : entries;
+			if (!list.length || !canvas.clientWidth) return;
+			const { curve } = summary(list);
+			const dpr = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
+			canvas.width = W * dpr; canvas.height = H * dpr;
+			const c = canvas.getContext('2d')!;
+			c.setTransform(dpr, 0, 0, dpr, 0, 0);
+			const t0 = Date.parse(curve[0].date), t1 = Date.parse(curve.at(-1)!.date);
+			let lo = Math.min(0, ...curve.map((p) => p.sum)), hi = Math.max(0, ...curve.map((p) => p.sum));
+			const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+			c.font = '11px system-ui, sans-serif';
+			const labels = [...new Set([Math.max(...curve.map((p) => p.sum), 0), 0, Math.min(...curve.map((p) => p.sum), 0)])];
+			const L = Math.max(...labels.map((l) => c.measureText(money(l)).width)) + 12, R = 12, T = 8, B = 24;
+			const x = (d: string) => (t1 === t0 ? (L + W - R) / 2 : L + ((Date.parse(d) - t0) / (t1 - t0)) * (W - L - R));
+			const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+			const ink = getComputedStyle(root).getPropertyValue('--sl-color-gray-3') || '#888';
+			c.fillStyle = ink;
+			let prev = -99;
+			for (const l of labels) {
+				if (Math.abs(y(l) - prev) > 12) { c.fillText(money(l), 0, y(l) + 4); prev = y(l); }
+			}
+			c.strokeStyle = 'rgba(128,128,128,.6)'; c.setLineDash([4, 4]);
+			c.beginPath(); c.moveTo(L, y(0)); c.lineTo(W - R, y(0)); c.stroke(); c.setLineDash([]);
+			c.fillText(nice(curve[0].date), L, H - 6);
+			if (t1 !== t0) { c.textAlign = 'right'; c.fillText(nice(curve.at(-1)!.date), W - R, H - 6); c.textAlign = 'left'; }
+			// Ступеньки: между записями итог не меняется
+			const col = curve.at(-1)!.sum >= 0 ? '#19d38f' : '#ff4d5e';
+			c.strokeStyle = col; c.lineWidth = 2.5; c.lineJoin = 'round';
+			c.beginPath(); c.moveTo(x(curve[0].date), y(0));
+			curve.forEach((p, i) => { if (i) c.lineTo(x(p.date), y(curve[i - 1].sum)); c.lineTo(x(p.date), y(p.sum)); });
+			c.stroke();
+			c.fillStyle = col;
+			curve.forEach((p) => { c.beginPath(); c.arc(x(p.date), y(p.sum), 3.5, 0, 7); c.fill(); });
+		}
+
+		function render() {
+			const list = demo ? DEMO : entries;
+			(root.querySelector('[data-empty]') as HTMLElement).hidden = list.length > 0;
+			(root.querySelector('[data-full]') as HTMLElement).hidden = !list.length;
+			o('demo').hidden = !demo;
+			(root.querySelector('[data-act=export]') as HTMLButtonElement).disabled = !entries.length;
+			(root.querySelector('[data-act=clear]') as HTMLButtonElement).disabled = !entries.length;
+			root.querySelector('datalist')!.replaceChildren(...[...new Set(entries.map((e) => e.firm))].map((f) => { const op = document.createElement('option'); op.value = f; return op; }));
+			if (!list.length) return;
+			const s = summary(list);
+			o('net').textContent = money(s.net, true);
+			o('net').dataset.sign = s.net > 0 ? 'pos' : s.net < 0 ? 'neg' : '';
+			o('line').textContent = s.net < 0
+				? `До нуля не хватает ${money(-s.net)}.${s.payouts ? ' Выплаты были, но траты пока больше.' : ' Выплат ещё не было.'}`
+				: s.net > 0 ? 'Пропы пока в плюсе с учётом всех попыток.' : 'Ровно ноль: вернулось столько, сколько потрачено.';
+			o('spent').textContent = money(s.spent);
+			o('received').textContent = money(s.received);
+			o('per').textContent = s.perDollar === null ? '—' : money(Math.round(s.perDollar * 100));
+			o('tries').textContent = String(s.tries);
+			o('payouts').textContent = String(s.payouts);
+			o('worst').textContent = money(s.worst);
+			o('firms').replaceChildren(...s.firms.map((f) => {
+				const tr = document.createElement('tr'), net = f.received - f.spent;
+				tr.append(cell(f.firm), cell(String(f.tries)), cell(money(f.spent)), cell(money(f.received)), cell(money(net, true), net));
+				return tr;
+			}));
+			o('entries').replaceChildren(...[...list].sort(byDate).reverse().map((e) => {
+				const li = document.createElement('li');
+				const a = document.createElement('span'); a.textContent = nice(e.date);
+				const b = document.createElement('span'); b.textContent = `${e.firm} · ${KINDS[e.kind].label}`;
+				const m = document.createElement('b'); m.textContent = money(signed(e), true); m.dataset.sign = signed(e) > 0 ? 'pos' : 'neg';
+				li.append(a, b, m);
+				if (!demo) {
+					const del = document.createElement('button');
+					del.type = 'button'; del.textContent = '×';
+					del.setAttribute('aria-label', `Удалить: ${nice(e.date)}, ${e.firm}, ${money(signed(e), true)}`);
+					del.addEventListener('click', () => { entries = entries.filter((q) => q.id !== e.id); say(save() ? 'Запись удалена.' : NOSAVE); render(); });
+					li.append(del);
+				}
+				return li;
+			}));
+			draw();
+		}
+
+		form.addEventListener('submit', (ev) => {
+			ev.preventDefault();
+			const cents = parseCents(field('amount').value);
+			if (cents === null) { say('Сумма должна быть больше нуля, например 99 или 99,50.'); field('amount').focus(); return; }
+			const e = clean({ date: field('date').value, firm: field('firm').value, kind: field('kind').value, cents });
+			if (!e) { say('Проверь дату.'); return; }
+			demo = false;
+			entries.push(e);
+			say(save() ? 'Записано.' : NOSAVE);
+			field('amount').value = '';
+			render();
+		});
+		field('cur').addEventListener('change', () => { cur = field('cur').value; if (entries.length && !save()) say(NOSAVE); render(); });
+
+		let armed = 0;
+		const clearBtn = root.querySelector('[data-act=clear]') as HTMLButtonElement;
+		const disarm = () => { clearTimeout(armed); armed = 0; clearBtn.textContent = 'Удалить всё'; };
+		root.addEventListener('click', (ev) => {
+			const act = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+			if (act === 'demo') { demo = true; render(); }
+			if (act === 'import') file.click();
+			if (act === 'export') {
+				const a = document.createElement('a');
+				a.href = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(entries)], { type: 'text/csv;charset=utf-8' }));
+				a.download = 'prop-balance.csv'; a.click();
+				setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+			}
+			if (act === 'clear') {
+				if (!armed) { clearBtn.textContent = 'Точно удалить всё?'; armed = window.setTimeout(disarm, 5000); return; }
+				disarm(); entries = []; say(save() ? 'Все записи удалены.' : NOSAVE); render();
+			}
+		});
+		file.addEventListener('change', async () => {
+			const f = file.files?.[0];
+			file.value = '';
+			if (!f) return;
+			const r = f.size > 2e6 ? null : fromCsv(await f.text());
+			if (!r) { say('Не получилось прочитать файл. Нужен CSV, скачанный из этого инструмента.'); return; }
+			// Повторная загрузка того же файла не должна удваивать записи
+			const key = (e: Entry) => [e.date, e.firm, e.kind, e.cents].join('|');
+			const have = new Map<string, number>();
+			entries.forEach((e) => have.set(key(e), (have.get(key(e)) ?? 0) + 1));
+			const fresh = r.entries.filter((e) => { const n = have.get(key(e)) ?? 0; if (n) have.set(key(e), n - 1); return !n; });
+			entries.push(...fresh);
+			demo = false;
+			const same = r.entries.length - fresh.length;
+			say(`Добавлено записей: ${fresh.length}.${same ? ` Уже были: ${same}.` : ''}${r.skipped ? ` Пропущено строк с ошибками: ${r.skipped}.` : ''}${save() ? '' : ` ${NOSAVE}`}`);
+			render();
+		});
+
+		const now = new Date();
+		field('date').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+		load();
+		if (broken) say(NOSAVE);
+		new ResizeObserver(draw).observe(canvas);
+		render();
+	});
+</script>

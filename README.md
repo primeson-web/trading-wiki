@@ -43,6 +43,10 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 ## v0.4: интерактив
 - Главная: «Лаборатория» (`src/scripts/lab.ts`): 100 трейдеров × 200 сделок в 3D, ползунки винрейт/RR/риск, пресеты. Модель: `src/lib/sim.ts`.
 - Инструменты (`src/content/docs/tools/`): размер позиции (`PositionCalc`), Монте-Карло (`SimTool`), просадка (`DrawdownCalc`). Встраиваются в статьи через `EMBED` в `tools/gen_articles.py`.
+- Проверка готовности (`ChallengeCheck`): модель в `src/lib/challenge.ts`, правила фирм в `src/data/prop-rules.ts`. Правила меняются: при обновлении сверяй с источником и меняй `checked`, через 60 дней сайт сам предупреждает, что проверка старая.
+- Честный проп-баланс (`PropBalance`): расчёты в `src/lib/prop-balance.ts`, записи только в localStorage посетителя.
+- Тренажёр (`Trainer`): ситуации в `src/data/trainer.ts`.
+- Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
 - Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
@@ -64,3 +68,9 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).
 - Свой домен: в workflow поставить `SITE_URL=https://домен`, `BASE_PATH=/`, добавить `public/CNAME` и указать домен в Settings → Pages.
 - Превью-сборка с корня: `BASE_PATH=/ npm run build`.
+
+## Прогресс и настройки посетителя
+- Поля инструментов (`src/lib/fields.ts`) помнят последние значения в localStorage и открываются с настройками из ссылки: `/tools/monte-carlo/?w=45&rr=1.5`.
+- Результаты викторин (`src/lib/progress.ts`) отмечаются на «Начни здесь» и на главной.
+- Проверка готовности берёт сделки из игры (`src/lib/game-trades.ts`, читает `pfx-survive` версии 2 и журнал партий `pfx-survive-log`). Прямая ссылка: `/tools/challenge-check/?from=game`.
+- Инструменты калькулятора позиции: `src/lib/position.ts`.

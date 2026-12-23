@@ -8,6 +8,7 @@
     "build": "astro build && node tools/fix-base.mjs",
     "preview": "astro preview",
     "check": "astro check",
+    "test": "node --test tests/*.test.ts",
     "og": "node tools/og.mjs",
     "check:game": "node tools/check-game.mjs",
     "gen": "python3 tools/gen_articles.py && python3 tools/glossary.py"

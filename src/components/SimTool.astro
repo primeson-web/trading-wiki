@@ -10,11 +10,12 @@ const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
 		<label>Винрейт, %<input name="w" type="range" min="10" max="90" step="1" value={winrate} /><output data-o="w"></output></label>
 		<label>Риск/прибыль 1:<input name="rr" type="range" min="0.2" max="5" step="0.1" value={rr} /><output data-o="rr"></output></label>
 		<label>Риск на сделку, %<input name="risk" type="range" min="0.25" max="10" step="0.25" value={risk} /><output data-o="risk"></output></label>
+		<label>Издержки на сделку, R<input name="cost" type="range" min="0" max="0.3" step="0.01" value="0" /><output data-o="cost"></output></label>
 		<label>Сделок<input name="n" type="range" min="50" max="500" step="50" value="200" /><output data-o="n"></output></label>
 	</div>
 	<div class="pfx-fan"><canvas aria-label="Веер кривых капитала 500 трейдеров"></canvas></div>
-	<div class="pfx-legend"><span class="b90">5–95% трейдеров</span><span class="b50">25–75%</span><span class="med">медиана</span><span class="start">старт</span></div>
-	<div class="pfx-result">
+	<div class="pfx-legend"><span class="b90">5–95% трейдеров</span><span class="b50">25–75%</span><span class="med">медиана</span><span class="start">старт</span><span class="was" data-o="waslabel" hidden>было</span></div>
+	<div class="pfx-result pfx-even" style="--cols: 4">
 		<div><span>Ожидание на сделку</span><b data-o="exp">—</b></div>
 		<div><span>Безубыточный винрейт</span><b data-o="be">—</b></div>
 		<div><span>В плюсе из 500</span><b data-o="prof">—</b></div>
@@ -24,12 +25,20 @@ const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
 		<div><span>Теряли половину счёта</span><b data-o="ruin">—</b></div>
 		<div><span>Убытков подряд (медиана)</span><b data-o="streak">—</b></div>
 	</div>
-	<div class="pfx-tool-foot"><button type="button" data-act="reseed">Новая выборка ↻</button></div>
-	<p class="pfx-tool-note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда, комиссий и проскальзывания, риск от текущего баланса. Реальные результаты обычно хуже из-за расходов и ошибок исполнения. Это иллюстрация статистики, а не прогноз.</p>
+	<div class="pfx-tool-foot pfx-row">
+		<button type="button" data-act="pin" aria-pressed="false">Запомнить и сравнить</button>
+		<button type="button" data-act="reseed">Новая выборка ↻</button>
+		<button type="button" data-act="share">Скопировать ссылку</button>
+		<a class="pfx-go" data-o="go" href="/tools/challenge-check/">Проверить эту систему на челлендже →</a>
+	</div>
+	<p class="pfx-tool-note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, издержки вычитаются из каждой сделки, риск от текущего баланса. Проскальзывания нет. Реальные результаты обычно хуже из-за расходов и ошибок исполнения. Это иллюстрация статистики, а не прогноз.</p>
 </div>
 
 <script>
 	import { simulate, pct, signedPct } from '../lib/sim';
+	import { remember } from '../lib/fields';
+	const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+	const KEYS = ['exp', 'be', 'prof', 'med', 'p5', 'dd', 'ruin', 'streak'];
 	const f = (n: number, d = 1) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: d });
 	document.querySelectorAll<HTMLElement>('[data-simtool]').forEach((root) => {
 		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
@@ -38,6 +47,9 @@ const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
 		let seed = 1;
 		let last: ReturnType<typeof simulate> | null = null;
 		let lastN = 200;
+		let pinned: { median: Float32Array; stats: Record<string, string> } | null = null;
+		let median = new Float32Array(1);
+		remember(root, 'pfx-sim');
 
 		function draw() {
 			if (!last) return;
@@ -58,7 +70,8 @@ const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
 				col.sort();
 				qs.forEach((qq, k) => (bands[k][t] = Math.log(col[Math.round(qq * (paths.length - 1))])));
 			}
-			let lo = Math.min(0, ...bands[0]), hi = Math.max(0, ...bands[4]);
+			median = bands[2];
+			let lo = Math.min(0, ...bands[0], ...(pinned?.median ?? [])), hi = Math.max(0, ...bands[4], ...(pinned?.median ?? []));
 			const pad = (hi - lo) * 0.08 || 0.1; lo -= pad; hi += pad;
 			const L = 44, R = 8, T = 10, B = 22;
 			const x = (t: number) => L + (t / n) * (W - L - R);
@@ -93,29 +106,45 @@ const { winrate = 40, rr = 1.6, risk = 1 } = Astro.props;
 				for (let t = 0; t <= n; t++) c.lineTo(x(t), y(Math.log(p[t])));
 				c.stroke();
 			}
+			// Медиана одинаковых сделок дрожит от хода к ходу, поэтому рисуем её с шагом
+			const curve = (m: Float32Array) => {
+				const k = m.length - 1, s = Math.max(1, Math.round(k / 25));
+				c.beginPath();
+				for (let t = 0; t <= k; t += s) c.lineTo(x((t / k) * n), y(m[t]));
+				c.stroke();
+			};
+			if (pinned) { c.strokeStyle = '#a78bfa'; c.lineWidth = 2; c.setLineDash([7, 5]); curve(pinned.median); c.setLineDash([]); }
 			c.strokeStyle = '#e0a326'; c.lineWidth = 2.5;
-			c.beginPath();
-			for (let t = 0; t <= n; t++) c.lineTo(x(t), y(bands[2][t]));
-			c.stroke();
+			curve(bands[2]);
 		}
 
 		function run() {
-			const w = v('w') / 100, rr = v('rr'), risk = v('risk') / 100, n = v('n');
-			o('w').textContent = `${v('w')}%`; o('rr').textContent = f(rr); o('risk').textContent = `${f(v('risk'), 2).replace(/,?0+$/, '')}%`; o('n').textContent = `${n}`;
+			const w = v('w') / 100, rr = v('rr'), risk = v('risk') / 100, n = v('n'), cost = v('cost');
+			o('w').textContent = `${v('w')}%`; o('rr').textContent = f(rr); o('risk').textContent = `${f(v('risk'), 2).replace(/,?0+$/, '')}%`; o('n').textContent = `${n}`; o('cost').textContent = `${f(cost, 2)}R`;
 			lastN = n;
-			last = simulate({ winrate: w, rr, risk, trades: n, traders: 500, seed, ruin: 0.5 });
+			last = simulate({ winrate: w, rr, risk, cost, trades: n, traders: 500, seed, ruin: 0.5 });
 			const s = last.stats;
 			o('exp').textContent = `${s.expectancyR >= 0 ? '+' : '−'}${f(Math.abs(s.expectancyR), 2)}R`;
 			o('exp').dataset.sign = s.expectancyR > 0 ? 'pos' : 'neg';
-			o('be').textContent = `${f(100 / (1 + rr))}%`;
+			o('be').textContent = `${f((100 * (1 + cost)) / (1 + rr))}%`;
 			o('prof').textContent = `${Math.round(s.profitable * 500)}`;
 			o('med').textContent = signedPct(s.median);
 			o('p5').textContent = signedPct(s.p5);
 			o('dd').textContent = `−${pct(s.medianDD)}`;
 			o('ruin').textContent = pct(s.ruined);
 			o('streak').textContent = `${s.maxLosingStreakMedian}`;
+			(o('go') as HTMLAnchorElement).href = `${base}/tools/challenge-check/?${new URLSearchParams({ w: String(v('w')), rr: String(rr), risk: String(v('risk')), cost: String(cost) })}`;
+			KEYS.forEach((k) => { if (pinned) o(k).dataset.was = pinned.stats[k]; else delete o(k).dataset.was; });
+			o('waslabel').hidden = !pinned;
 			draw();
 		}
+		const pin = root.querySelector('[data-act=pin]') as HTMLButtonElement;
+		pin.addEventListener('click', () => {
+			pinned = pinned ? null : { median: median.slice(), stats: Object.fromEntries(KEYS.map((k) => [k, o(k).textContent ?? ''])) };
+			pin.setAttribute('aria-pressed', String(!!pinned));
+			pin.textContent = pinned ? 'Убрать сравнение' : 'Запомнить и сравнить';
+			run();
+		});
 		let raf = 0;
 		root.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); });
 		root.querySelector('[data-act=reseed]')!.addEventListener('click', () => { seed++; run(); });

@@ -50,7 +50,7 @@ const start = startData.slice(0, 8);
 			<nav>
 				<a href="/start/">Начни здесь</a>
 				<a href="/wiki/basics/">Вики</a>
-				<a href="/tools/monte-carlo/">Инструменты</a>
+				<a href="/tools/">Инструменты</a>
 				<a href="/track/">Мой путь</a>
 				<a href="/game/">Игра</a>
 			</nav>
@@ -119,18 +119,18 @@ const start = startData.slice(0, 8);
 					<label class="ctl"><span>Риск на сделку <b data-out="risk"></b></span><input name="risk" type="range" min="0.25" max="10" step="0.25" value="1" /></label>
 					<dl class="stats">
 						<div><dt>В плюсе</dt><dd data-stat="profitable"></dd></div>
-						<div><dt>Медианный итог</dt><dd data-stat="median"></dd></div>
-						<div><dt>Медианная просадка</dt><dd data-stat="dd"></dd></div>
-						<div><dt>Теряли половину счёта</dt><dd data-stat="ruined"></dd></div>
+						<div><dt>Обычный итог</dt><dd data-stat="median"></dd></div>
+						<div><dt>Просадка</dt><dd data-stat="dd"></dd></div>
+						<div><dt>Минус половина</dt><dd data-stat="ruined"></dd></div>
 						<div><dt>Ожидание</dt><dd data-stat="exp"></dd></div>
-						<div><dt>Убытков подряд (медиана)</dt><dd data-stat="streak"></dd></div>
+						<div><dt>Минусов подряд</dt><dd data-stat="streak"></dd></div>
 					</dl>
 					<p class="verdict" data-stat="verdict"></p>
 					<div class="lab-foot">
 						<button type="button" class="link" data-act="reseed">Другие 100 трейдеров ↻</button>
-						<a href="/tools/monte-carlo/">Полный симулятор →</a>
+						<a data-act="full" href="/tools/monte-carlo/">Полный симулятор →</a>
 					</div>
-					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Золотая линия это медиана.</p>
+					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Золотая линия и «обычный итог» это медиана: половина трейдеров выше, половина ниже. «Минус половина» показывает, сколько человек хоть раз теряли половину счёта.</p>
 				</div>
 			</div>
 		</section>
@@ -166,15 +166,19 @@ const start = startData.slice(0, 8);
 			<h2>Инструменты</h2>
 			<p class="sub">Считают за тебя то, на чём чаще всего ошибаются. Работают прямо в браузере, ничего не отправляют.</p>
 			<div class="cards">
-				<a class="card" href="/tools/position-size/"><span class="tag">Калькулятор</span><h3>Размер позиции</h3><p>Баланс, риск в процентах и стоп в пипсах → объём в лотах, округлённый вниз.</p><span class="more">Посчитать →</span></a>
+				<a class="card" href="/tools/challenge-check/"><span class="tag gold">Проверка</span><h3>Готов ли ты к челленджу</h3><p>Твоя статистика и правила фирмы → примерный шанс пройти и сколько уйдёт на попытки.</p><span class="more">Проверить →</span></a>
+				<a class="card" href="/tools/prop-balance/"><span class="tag">Учёт</span><h3>Честный проп-баланс</h3><p>Все купленные челленджи минус выплаты. Одна цифра: в плюсе ты на пропах или нет.</p><span class="more">Посчитать →</span></a>
+				<a class="card" href="/tools/trainer/"><span class="tag gold">Тренажёр</span><h3>Тренажёр для новичка</h3><p>Где стоп, какой объём, входить ли перед новостью. Десять ситуаций с разбором.</p><span class="more">Начать →</span></a>
+				<a class="card" href="/tools/position-size/"><span class="tag">Калькулятор</span><h3>Размер позиции</h3><p>Валюты, золото и индексы. Баланс, риск и стоп → объём в лотах, залог и прибыль по цели.</p><span class="more">Посчитать →</span></a>
 				<a class="card" href="/tools/monte-carlo/"><span class="tag gold">Симулятор</span><h3>Серии сделок</h3><p>Что твоя система сделает за 100–500 сделок: разброс итогов, просадки, серии убытков.</p><span class="more">Запустить →</span></a>
 				<a class="card" href="/tools/drawdown/"><span class="tag">Калькулятор</span><h3>Просадка и восстановление</h3><p>Сколько нужно заработать после минуса и сколько убытков подряд выдержит твой лимит.</p><span class="more">Посчитать →</span></a>
 			</div>
+			<p class="sub all"><a href="/tools/">Все инструменты на одной странице</a></p>
 		</section>
 
 		<section class="block">
 			<h2>Начни здесь</h2>
-			<p class="sub">Маршрут для новичка: по 5–7 минут на статью, с примерами в цифрах. Все термины коротко в <a href="/glossary/">глоссарии</a>.</p>
+			<p class="sub">Маршрут для новичка: коротко, с примерами в цифрах и вопросами в конце. Все термины коротко в <a href="/glossary/">глоссарии</a>.</p>
 			<ol class="start">
 				{start.map((a, i) => (
 					<li>
@@ -307,6 +311,7 @@ const start = startData.slice(0, 8);
 	.block { max-width: 1120px; margin: 0 auto; padding: clamp(64px, 10vw, 120px) clamp(16px, 4vw, 48px); }
 	.block h2 { font-size: clamp(28px, 4vw, 44px); margin-bottom: 28px; }
 	.sub { color: var(--mute); margin: -12px 0 28px; }
+	.sub.all { margin: 24px 0 0; }
 	.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
 	.card { position: relative; display: block; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(160deg, #0b111a, #070a10); text-decoration: none; transition: border-color .25s, transform .25s; overflow: hidden; }
 	.card::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 0%), #19d38f22, transparent 40%); opacity: 0; transition: opacity .3s; pointer-events: none; }
@@ -368,10 +373,21 @@ const start = startData.slice(0, 8);
 	@media (max-width: 760px) {
 		.lab { height: 240vh; }
 		.lab canvas { top: 52px; height: calc(42% - 40px); }
-		.lab-panel { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 60%; border-radius: 20px 20px 0 0; padding: 16px; }
+		.lab-panel { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 64%; border-radius: 20px 20px 0 0; padding: 16px; }
 		.lab-lead, .note { display: none; }
-		.stats dd { font-size: 15px; }
-		.presets button { font-size: 12px; padding: 5px 10px; }
+		.kicker { display: none; }
+		.lab-panel h2 { font-size: 17px; }
+		.presets { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+		.presets button { flex: none; font-size: 13px; padding: 6px 12px; }
+		.ctl { grid-template-columns: 7.6em 1fr 3.2em; align-items: center; gap: 8px; margin-block: 2px; }
+		.ctl span { display: contents; }
+		.ctl input { order: 1; height: 34px; }
+		.ctl b { order: 2; text-align: right; }
+		.stats { margin: 8px 0; }
+		.stats div { padding: 6px 8px; }
+		.stats dt { font-size: 11px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.stats dd { font-size: 15px; margin: 0; }
+		.verdict { font-size: 13.5px; line-height: 1.4; margin-bottom: 8px; }
 	}
 	@media (min-width: 761px) and (max-height: 920px) {
 		.lab-panel { padding: 18px 20px; }
@@ -390,6 +406,7 @@ const start = startData.slice(0, 8);
 	.start a:hover { border-color: #22543f; background: #0a1210; }
 	.start .num { font-family: var(--h); color: var(--bull); font-size: 14px; }
 	.start .ss { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+	.start a[data-done] .num::after { content: ' ✓'; color: var(--bull); }
 	.start .off { opacity: .45; }
 
 	.rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
@@ -405,15 +422,19 @@ const start = startData.slice(0, 8);
 	.copy { margin: 0; }
 
 	@media (max-width: 640px) {
-		.nav nav a:first-child, .nav nav a:nth-child(3), .nav nav a:nth-child(4) { display: none; }
+		.nav nav a:first-child, .nav nav a:nth-child(4) { display: none; }
+		.nav nav { font-size: 14px; }
+		.logo { font-size: 15px; white-space: nowrap; }
 		.hero-copy { transform: translateY(-40%); }
-		.hero-note { left: 16px; right: auto; bottom: 70px; }
+		.hero-note { left: 16px; right: 16px; bottom: 8px; font-size: 11px; text-align: center; }
+		.scroll { bottom: 34px; }
 		.hero-shade { background: linear-gradient(#05070b55, #05070bcc 45%, #05070bee 70%, var(--bg)); }
 		.start a { grid-template-columns: 36px 1fr; row-gap: 2px; }
 		.start .ss { grid-column: 2; }
 		.path-head { top: auto; bottom: 36px; right: 16px; }
 		.phase-label { width: min(280px, 82vw); }
 	}
+	@media (max-width: 640px) and (max-height: 760px) { .scroll { display: none; } }
 	@media (prefers-reduced-motion: reduce) {
 		*, *::before { animation: none !important; transition: none !important; }
 		html { scroll-behavior: auto; }
@@ -421,6 +442,8 @@ const start = startData.slice(0, 8);
 </style>
 
 <script>
+	import { markRoute } from '../lib/progress';
+	markRoute([...document.querySelectorAll<HTMLAnchorElement>('.start a')]);
 	// Подсветка карточек за курсором
 	document.querySelectorAll<HTMLElement>('a.card').forEach((c) => {
 		c.addEventListener('pointermove', (e) => {
