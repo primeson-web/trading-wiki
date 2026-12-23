@@ -39,11 +39,12 @@ export function fedDaily(buf: ArrayBuffer, meta: SeriesMeta[], pair: string, bef
 		return out;
 	};
 	const known = (p: string) => meta.some((m) => m.code === p);
-	if (!known(pair) && !(pair.startsWith('EUR') && known(`USD${pair.slice(3)}`))) return [];
+	const [base, quote] = [pair.slice(0, 3), pair.slice(3)];
+	if (!known(pair) && !(known(`${base}USD`) && known(`USD${quote}`))) return [];
 	let src: Map<number, number>;
 	if (meta.some((m) => m.code === pair)) src = read(pair);
 	else {
-		const a = read('EURUSD'), b = read(`USD${pair.slice(3)}`);
+		const a = read(`${base}USD`), b = read(`USD${quote}`);
 		src = new Map([...a].filter(([d]) => b.has(d)).map(([d, v]) => [d, v * b.get(d)!]));
 	}
 	const out: Bar[] = [];
@@ -137,7 +138,16 @@ export class Feed {
 	}
 }
 
-export interface Position { dir: 1 | -1; entry: number; stop: number; target: number | null; dist: number; risk: number; open: number }
+/** Закрытая часть сделки. share: доля от начального объёма, r: результат этой доли, если бы она была всей сделкой. */
+export interface Part { share: number; r: number; price: number; i: number; t: number }
+export interface Position { dir: 1 | -1; entry: number; stop: number; target: number | null; dist: number; risk: number; open: number;
+	parts?: Part[];
+	/** Закрыть долю остатка, когда цена дойдёт до v. */
+	take?: { v: number; share: number } | null;
+	/** Сделку открыл отложенный ордер. */
+	via?: Order['kind'] }
+/** Отложенный ордер. limit ждёт цену лучше текущей, stop ждёт пробоя. */
+export interface Order { id: number; dir: 1 | -1; kind: 'limit' | 'stop'; at: number; stop: number; target: number; risk: number }
 
 /** Закрылась ли сделка на этой 5-минутке. Если внутри свечи задеты и стоп, и цель, считаем стоп: порядок неизвестен. */
 export function exitOn(p: Position, b: Candle): { price: number; kind: 'stop' | 'target' } | null {
@@ -150,6 +160,43 @@ export function exitOn(p: Position, b: Candle): { price: number; kind: 'stop' | 
 }
 /** Результат в R вместе со спредом. */
 export const resultR = (p: Position, price: number, spread: number) => (p.dir * (price - p.entry) - spread) / p.dist;
+type Split = { parts?: Part[] };
+/** Какая доля начального объёма ещё открыта и сколько R уже принесли закрытые части. */
+export const leftOf = (p: Split) => 1 - (p.parts ?? []).reduce((a, x) => a + x.share, 0);
+export const gotOf = (p: Split) => (p.parts ?? []).reduce((a, x) => a + x.share * x.r, 0);
+/** Результат всей сделки, если остаток закрыть по этой цене. */
+export const totalR = (p: Position, price: number, spread: number) => gotOf(p) + leftOf(p) * resultR(p, price, spread);
+
+export const kindAt = (dir: 1 | -1, at: number, price: number): Order['kind'] => (dir * (at - price) < 0 ? 'limit' : 'stop');
+/** Сработал ли ордер на этой 5-минутке. Если рынок открылся за его ценой, исполняем по открытию, как на настоящем рынке. */
+export function fillOn(o: Pick<Order, 'dir' | 'kind' | 'at'>, b: Candle): { price: number; gap: boolean } | null {
+	const up = (o.kind === 'stop') === (o.dir > 0);
+	if (up ? b.o >= o.at : b.o <= o.at) return { price: b.o, gap: true };
+	if (up ? b.h >= o.at : b.l <= o.at) return { price: o.at, gap: false };
+	return null;
+}
+/** Какой из ордеров сработал первым: сначала пропущенные на открытии, потом ближний к открытию. */
+export function firstFill(orders: Order[], b: Candle) {
+	const hit = orders.flatMap((o) => { const f = fillOn(o, b); return f ? [{ o, ...f, d: Math.abs(o.at - b.o) }] : []; });
+	const gaps = hit.filter((x) => x.gap);
+	return gaps.length ? gaps.sort((a, c) => c.d - a.d)[0] : (hit.sort((a, c) => a.d - c.d)[0] ?? null);
+}
+/** Закрылась ли сделка на той же 5-минутке, где сработал ордер. Что было внутри свечи раньше входа, не считаем, а спорное считаем против игрока. */
+export function exitOnFill(p: Position, kind: Order['kind'], b: Candle): { price: number; kind: 'stop' | 'target' } | null {
+	const d = p.dir, far = d > 0 ? b.l : b.h, near = d > 0 ? b.h : b.l;
+	// Пробой начался из-за стопа: край свечи мог быть до входа, смотрим на закрытие
+	const low = kind === 'stop' && d * (b.o - p.stop) <= 0 ? b.c : far;
+	if (d * (low - p.stop) <= 0) return { price: p.stop, kind: 'stop' };
+	// Лимитный ордер: вершина могла быть до входа, цель засчитываем только по закрытию
+	if (p.target !== null && d * ((kind === 'limit' ? b.c : near) - p.target) >= 0) return { price: p.target, kind: 'target' };
+	return null;
+}
+/** Дошла ли цена до уровня частичного закрытия. */
+export function takeOn(p: Position, b: Candle): number | null {
+	if (!p.take) return null;
+	if (p.dir * (b.o - p.take.v) >= 0) return b.o;
+	return p.dir * ((p.dir > 0 ? b.h : b.l) - p.take.v) >= 0 ? p.take.v : null;
+}
 
 export function mulberry(seed: number) {
 	let a = seed >>> 0;

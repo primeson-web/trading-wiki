@@ -52,14 +52,16 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
 ## Игра «Выживи 30 сделок»
-- Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, графики `src/lib/market.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.
+- Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, лента рынка, ордера и части сделки `src/lib/replay.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.
 - Дневные курсы до начала архива: ФРС H.10 (общественное достояние, источник указываем). Пересборка: `tools/h10.py`.
 - 5-минутные свечи `src/data/m5/`: собраны из тиков [10.5281/zenodo.7411078](https://doi.org/10.5281/zenodo.7411078) (Fatouros, Tripodi, CC BY 4.0, источник указан в игре). Архивы скачать отдельно и запустить `python3 tools/ticks.py <архивы.zip>`.
-- Индексы и золото там же: минутные CFD-котировки за 2019 год из [10.5281/zenodo.3886895](https://doi.org/10.5281/zenodo.3886895) (Spring Techno, CC BY 4.0). `python3 tools/cfd.py <папка>` сам скачает нужную часть архива (720 МБ). Список инструментов: `src/lib/instruments.ts`.
+- За 2019 год там же: индексы, металлы и валюты, минутные CFD-котировки из [10.5281/zenodo.3886895](https://doi.org/10.5281/zenodo.3886895) (Spring Techno, CC BY 4.0). `python3 tools/cfd.py <папка>` сам скачает нужную часть архива (720 МБ). Список инструментов: `src/lib/instruments.ts`. У шести пар два архива: `EURUSD` (2021 и 2022) и `EURUSD19`. Новая партия берёт любой, ссылка-вызов хранит точное имя.
 - Новости `src/data/news.json`: `tools/news.py`.
 - Пересборка любых данных меняет рынок в старых ссылках-вызовах `?s=`.
 - Разбор ошибок `src/lib/review.ts`, индикаторы `src/lib/indicators.ts`, линии поверх графика `src/scripts/survive-over.ts`.
 - Рисование: геометрия и правка точек `src/lib/draw.ts` (тесты `tests/draw.test.ts`), палец, мышь и панель `src/scripts/survive-draw.ts`. Точка хранит время и цену, поэтому рисунок стоит на месте на любом таймфрейме. Рисунки лежат в `draw` внутри партии, стиль и магнит в `pfx-survive-draw`.
+- Отложенные ордера (`orders` внутри партии): вид определяет сторона цены, сработал один, остальные снимаются. Спорные случаи внутри 5-минутки решаются против игрока (`exitOnFill`), тесты `tests/orders.test.ts`. Части сделки лежат в `parts`, `trades[].r` считает всю сделку.
+- Два графика: окна `A` и `B` (`Pane`) в `survive.ts`, таймфрейм второго в `pfx-survive-two`. Второй 3D-график включается только на широком экране.
 - Вид графика (темы, цвета, угол 3D): `src/lib/look.ts`, хранится в `pfx-survive-look`.
 - В браузере игрока: `pfx-survive` (партия, v: 2), `pfx-survive-day` (график дня), `pfx-survive-log` (итоги прошлых партий), `pfx-survive-ind` (индикаторы). `trades[].r` из `pfx-survive` читает проверка готовности.
 - График дня: рынок задаёт дата (`dailyOf` в `survive.ts`). Смена порядка `main` в `instruments.ts` меняет график дня.

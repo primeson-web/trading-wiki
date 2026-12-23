@@ -3,17 +3,18 @@
 import { readFileSync } from 'node:fs';
 import { apply, limitPrice } from '../src/lib/survive.ts';
 import { review } from '../src/lib/review.ts';
-import { Feed, fedDaily, exitOn, resultR, startOf, keyOf, toDate, TFS } from '../src/lib/replay.ts';
+import { Feed, fedDaily, exitOn, exitOnFill, fillOn, leftOf, resultR, startOf, totalR, keyOf, toDate, TFS } from '../src/lib/replay.ts';
 
 const file = (f) => readFileSync(new URL(`../src/data/${f}`, import.meta.url));
 const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const json = (f) => JSON.parse(file(f).toString());
 const fed = ab(file('h10.bin')), fedMeta = json('h10.json'), news = json('news.json');
 let bad = 0;
+const pooled = { limit: [], stop: [] };
 const ok = (c, s) => { if (!c) { bad++; console.error('ОШИБКА:', s); } };
 
 for (const meta of json('m5.json')) {
-	const f = new Feed(meta, ab(file(`m5/${meta.pair}.bin`)), (before) => fedDaily(fed, fedMeta, meta.pair, before));
+	const f = new Feed(meta, ab(file(`m5/${meta.pair}.bin`)), (before) => fedDaily(fed, fedMeta, meta.pair.replace(/19$/, ''), before));
 	for (let i = 1; i < f.n; i++) {
 		const a = f.bar(i - 1), b = f.bar(i);
 		if (!(b.t > a.t && b.l <= Math.min(b.o, b.c) && b.h >= Math.max(b.o, b.c) && b.l > 0)) { ok(false, `${meta.pair}: кривая свеча ${i}`); break; }
@@ -55,17 +56,50 @@ for (const meta of json('m5.json')) {
 		rows.push(`${pipsStop}п 1:${rr} ${m.toFixed(3)}±${se.toFixed(3)}`);
 		ok(m < Math.max(0.05, 2.5 * se), `${meta.pair}: случайный вход в плюсе ${m.toFixed(3)}R`);
 	}
+	// Отложенные ордера: случайный лимитный или стоповый вход тоже не даёт преимущества
+	for (const kind of ['limit', 'stop']) {
+		let sum = 0, n = 0;
+		const weeks = new Map();
+		for (let i = 300; i < f.n - 3000; i += 45) for (const dir of [1, -1]) {
+			const dist = 20 * f.pip, at = f.bar(i).c + dir * (kind === 'stop' ? 1 : -1) * 10 * f.pip;
+			let k = i, x = null, e = null;
+			while (!e && ++k < Math.min(f.n, i + 576)) e = fillOn({ dir, kind, at }, f.bar(k));
+			if (!e) continue;
+			const p = { dir, entry: e.price, stop: at - dir * dist, target: at + dir * dist * 2, dist, risk: 1, open: k };
+			x = e.gap ? exitOn(p, f.bar(k)) : exitOnFill(p, kind, f.bar(k));
+			while (!x && ++k < f.n) x = exitOn(p, f.bar(k));
+			if (!x) continue;
+			const r = resultR(p, x.price, 0); sum += r; n++;
+			const w = Math.floor(f.bar(i).t / 288 / 28), q = weeks.get(w) ?? [0, 0]; q[0] += r; q[1]++; weeks.set(w, q);
+		}
+		const m = sum / n, se = Math.sqrt([...weeks.values()].reduce((a, [x, k]) => a + (x - m * k) ** 2, 0)) / n;
+		rows.push(`${kind} ${m.toFixed(3)}±${se.toFixed(3)}`);
+		// Инструментов много, и один случайно выделится. Поэтому порог для каждого мягче, зато ниже проверяем все вместе
+		ok(m < Math.max(0.05, 3.5 * se), `${meta.pair}: случайный ${kind} в плюсе ${m.toFixed(3)}R`);
+		pooled[kind].push(m);
+	}
 	console.log(meta.pair, meta.n, 'свечей', toDate(meta.t0).toISOString().slice(0, 10), 'стык', `${(gap * 100).toFixed(2)}%`, '| средний R до спреда:', rows.join('  '));
 	// Время: в первые 5 минут после Nonfarm размах должен быть больше, чем за полчаса до него
 	const near = (o) => { const v = news.filter((n) => n.kind === 'nfp').map((n) => f.find(n.t + o)).filter((i) => i > 0 && i < f.n).map((i) => (f.bar(i).h - f.bar(i).l) / f.pip); return v.reduce((a, b) => a + b, 0) / v.length; };
 	console.log('   размах 5 минут вокруг Nonfarm, пипсы:', [-12, -6, 0, 6, 12].map((o) => `${o * 5} мин: ${near(o).toFixed(1)}`).join(', '));
 	if (!process.argv.includes('--fixture')) ok(near(0) > 1.5 * near(-6), `${meta.pair}: время новостей не совпадает с рынком`);
 }
+for (const [kind, ms] of Object.entries(pooled)) {
+	const m = ms.reduce((a, b) => a + b, 0) / ms.length, se = Math.sqrt(ms.reduce((a, x) => a + (x - m) ** 2, 0) / (ms.length - 1) / ms.length);
+	console.log(`Ордера ${kind}, все инструменты вместе: ${m.toFixed(3)}±${se.toFixed(3)}R до спреда`);
+	ok(Math.abs(m) < 0.02, `${kind}: исполнение сдвинуто на ${m.toFixed(3)}R`);
+}
 // Лимит проп-фирмы: закрытие на его цене оставляет ровно разрешённый счёт
 for (const dir of [1, -1]) {
 	const p = { dir, entry: 1.1, dist: 0.002, risk: 7, stop: 1.1 - dir * 0.002, target: null, open: 0 }, spread = 0.0001;
 	const at = limitPrice(p, 10200, 9700, spread), left = apply(10200, 7, resultR(p, at, spread));
 	ok(Math.abs(left - 9700) < 1e-6, `лимит: осталось ${left}`);
+}
+// То же после частичного закрытия: учтены и закрытая часть, и остаток
+{
+	const p = { dir: 1, entry: 1.1, dist: 0.002, risk: 7, stop: 1.098, target: null, open: 0, parts: [{ share: 0.5, r: 1.2, price: 0, i: 0, t: 0 }] };
+	const left = apply(10200, 7, totalR(p, limitPrice(p, 10200, 9700, 0.0001), 0.0001));
+	ok(Math.abs(left - 9700) < 1e-6 && leftOf(p) === 0.5, `лимит с частью: осталось ${left}`);
 }
 // Разбор на придуманной партии: отыгрыш, крупный риск и ранний выход считаются в деньгах
 {

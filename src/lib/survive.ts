@@ -1,4 +1,5 @@
 // Правила игры «Выживи 30 сделок». Чистые функции, без DOM. Лента рынка: src/lib/replay.ts.
+import { gotOf, leftOf, type Order, type Part } from './replay.ts';
 export const TOTAL = 30;
 export const START = 10000;
 export const RISKS = [0.5, 1, 2, 5, 10, 25];
@@ -16,7 +17,9 @@ export type Mode = keyof typeof MODES;
 /** t0 и t1: 5-минутки входа и выхода, kind: чем закрылась. */
 export interface Trade { dir: 1 | -1; risk: number; r: number; eq: number; t0: number; t1: number; kind: 'stop' | 'target' | 'hand' | 'rule';
 	/** Для разбора: цены и номера 5-минуток. У партий старой версии их нет. */
-	entry?: number; stop?: number; target?: number | null; dist?: number; exit?: number; i0?: number; i1?: number }
+	entry?: number; stop?: number; target?: number | null; dist?: number; exit?: number; i0?: number; i1?: number;
+	/** Закрытые раньше части и ордер, который открыл сделку. r считает всю сделку вместе с частями. */
+	parts?: Part[]; via?: Order['kind'] }
 
 /** Счёт не может уйти ниже нуля. */
 export const apply = (eq: number, risk: number, r: number) => Math.max(0, eq * (1 + (risk / 100) * r));
@@ -25,7 +28,7 @@ export const isPassed = (eq: number, mode: Mode) => !!MODES[mode].target && eq >
 /** Ниже какого счёта нельзя опускаться сегодня. dayEq: счёт на начало дня. */
 export const dayFloor = (dayEq: number, mode: Mode) => (MODES[mode].day ? dayEq - START * MODES[mode].day! : -Infinity);
 /** Цена, на которой открытая сделка опустит счёт до floor вместе со спредом. */
-export const limitPrice = (p: { dir: 1 | -1; entry: number; dist: number; risk: number }, eq: number, floor: number, spread: number) => p.entry + p.dir * (((floor / eq - 1) * 100 * p.dist) / p.risk + spread);
+export const limitPrice = (p: { dir: 1 | -1; entry: number; dist: number; risk: number; parts?: Part[] }, eq: number, floor: number, spread: number) => p.entry + p.dir * (((((floor / eq - 1) * 100) / p.risk - gotOf(p)) / leftOf(p)) * p.dist + spread);
 
 export interface Summary {
 	n: number; dead: boolean; final: number; maxDD: number; wins: number; avgR: number; lossStreak: number;
