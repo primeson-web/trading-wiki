@@ -28,6 +28,7 @@ const pages = walk(DOCS).map((p) => {
 	return { id, title, label };
 });
 pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек' });
+pages.push({ id: 'game', title: 'Выживи 100 сделок', label: 'Игра на исторических графиках' });
 
 const fonts = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-cyrillic-wght-normal.woff2`)).toString('base64'));
 const latin = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-latin-wght-normal.woff2`)).toString('base64'));

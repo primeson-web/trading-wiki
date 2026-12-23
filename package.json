@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "og": "node tools/og.mjs",
+    "check:game": "node tools/check-game.mjs",
     "gen": "python3 tools/gen_articles.py && python3 tools/glossary.py"
   },
   "dependencies": {

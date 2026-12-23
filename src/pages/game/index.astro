@@ -1,0 +1,248 @@
+---
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/manrope';
+import { BRAND } from '../../consts';
+import { RISKS, STOPS, TARGETS, MODES, TOTAL } from '../../lib/survive';
+
+const title = `Игра «Выживи 100 сделок» | ${BRAND}`;
+const description = 'Настоящий исторический график без названия и даты. Выбираешь вход, стоп и риск. Доживёт ли счёт до сотой сделки?';
+const B = import.meta.env.BASE_URL.replace(/\/$/, '');
+const canonical = new URL(`${B}/game/`, Astro.site);
+const og = new URL(`${B}/og/game.png`, Astro.site);
+const ru = (n: number) => String(n).replace('.', ',');
+---
+
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Выживи 100 сделок" />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={og} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:locale" content="ru_RU" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#05070b" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	</head>
+	<body>
+		<main class="game" data-phase="intro">
+			<header class="g-top">
+				<a class="logo" href="/">{BRAND}<span>.</span></a>
+				<div class="g-hud">
+					<span class="g-count"><b data-g="n">1</b>/{TOTAL}</span>
+					<button type="button" class="g-menu" data-act="menu">Меню</button>
+				</div>
+			</header>
+
+			<section class="g-stage" aria-label="График">
+				<canvas data-g="canvas" aria-hidden="true"></canvas>
+				<div class="g-tags" data-g="tags" aria-hidden="true"></div>
+				<div class="g-acc">
+					<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
+					<div class="g-life" data-g="life"><i></i></div>
+					<small data-g="left"></small>
+				</div>
+				<div class="g-live" data-g="live" aria-hidden="true"></div>
+				<div class="g-flash" aria-hidden="true"></div>
+			</section>
+
+			<div class="g-cells" data-g="cells" aria-hidden="true">{Array.from({ length: TOTAL }, () => <i />)}</div>
+
+			<section class="g-panel" aria-live="polite">
+				<div class="p p-intro">
+					<h1>Выживи 100&nbsp;сделок</h1>
+					<p class="lead">Перед тобой настоящий график валютной пары. Какой и за какой год, узнаешь после сделки. Решаешь, куда войти, где стоп и сколько риска взять. Задача одна: чтобы счёт дожил до сотой сделки.</p>
+					<p class="invite" data-g="invite" hidden>Тебе бросили вызов: графики будут те же, что у друга.</p>
+					<noscript><p class="invite">Для игры нужен JavaScript.</p></noscript>
+					<button type="button" class="big go" data-act="resume" data-g="resume" hidden>Продолжить</button>
+					<div class="modes">
+						<button type="button" data-act="own"><b>{MODES.own.name}</b><span>{MODES.own.rule}</span></button>
+						<button type="button" data-act="prop"><b>{MODES.prop.name}</b><span>{MODES.prop.rule}</span></button>
+					</div>
+					<details>
+						<summary>Как устроена игра</summary>
+						<p>Каждая свеча это одна неделя. Она собрана из дневных курсов ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>, 1975–2026). Источник даёт один курс в день, поэтому тени короче, чем в терминале. Цена показана в процентах от входа. Кросс-курсы посчитаны через доллар.</p>
+						<p>Сделка закрывается по первому дневному курсу за стопом или целью, а если их не было, через 20 недель. Поэтому убыток бывает больше одного R. Издержки условные: <span data-g="cost">0,02%</span> от объёма. Свопы не учтены.</p>
+						<p>Объём считается сам из риска и стопа. Деньги учебные, прошлые графики не предсказывают будущие, и результат игры не говорит о том, что ты заработаешь на рынке.</p>
+					</details>
+				</div>
+
+				<div class="p p-choose">
+					<p class="ask" data-g="nudge">Куда пойдёт цена за следующие недели?</p>
+					<div class="row"><span>Риск</span><div role="group" aria-label="Риск на сделку">{RISKS.map((r) => <button type="button" data-set={`risk:${r}`} class:list={{ hot: r >= 5 }}>{ru(r)}%</button>)}</div></div>
+					<div class="row"><span>Стоп</span><div role="group" aria-label="Стоп">{STOPS.map((s, i) => <button type="button" data-set={`stop:${i}`}>{s.name} <small></small></button>)}</div></div>
+					<div class="row"><span>Цель</span><div role="group" aria-label="Цель">{TARGETS.map((t) => <button type="button" data-set={`rr:${t}`}>1:{t}</button>)}</div></div>
+					<p class="vol" data-g="vol"></p>
+					<div class="duo">
+						<button type="button" class="big sell" data-act="sell">Продать ↓</button>
+						<button type="button" class="big buy" data-act="buy">Купить ↑</button>
+					</div>
+					<button type="button" class="text" data-act="skip">Пропустить этот график</button>
+				</div>
+
+				<div class="p p-run"><p class="ask" data-g="status"></p></div>
+
+				<div class="p p-result">
+					<p class="r-title" data-g="r-title"></p>
+					<p class="r-sum" data-g="r-sum"></p>
+					<p class="r-r" data-g="r-r"></p>
+					<p class="r-pair">Это был <b data-g="r-pair"></b></p>
+					<p class="r-note" data-g="r-note"></p>
+					<button type="button" class="big go" data-act="next" data-g="next">Следующая сделка</button>
+				</div>
+
+				<div class="p p-end">
+					<h2 data-g="e-title"></h2>
+					<p class="r-sum" data-g="e-sum"></p>
+					<dl>
+						<div><dt>Глубже всего просел</dt><dd data-g="e-dd"></dd></div>
+						<div><dt>Прибыльных сделок</dt><dd data-g="e-win"></dd></div>
+						<div><dt>В среднем за сделку</dt><dd data-g="e-r"></dd></div>
+						<div><dt>Убытков подряд</dt><dd data-g="e-streak"></dd></div>
+					</dl>
+					<ul data-g="e-notes"></ul>
+					<button type="button" class="big go" data-act="share" data-g="share">Бросить вызов другу</button>
+					<div class="duo">
+						<button type="button" class="big line" data-act="save">Скачать карточку</button>
+						<button type="button" class="big line" data-act="again">Новая игра</button>
+					</div>
+					<button type="button" class="text" data-act="same">Сыграть ещё раз на тех же графиках</button>
+					<img data-g="e-card" alt="Карточка с результатом игры" width="1080" height="1920" />
+					<p class="more">Разобраться, почему так вышло: <a href="/wiki/risk/risk-per-trade/">риск на сделку</a>, <a href="/wiki/risk/drawdown/">просадка</a>, <a href="/tools/monte-carlo/">симулятор серий</a>.</p>
+				</div>
+				<p class="g-legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
+			</section>
+		</main>
+		<script>
+			const root = document.querySelector<HTMLElement>('.game')!;
+			import('../../scripts/survive').then(({ initSurvive }) => initSurvive(root)).catch((e) => {
+				console.error(e);
+				root.classList.add('is-ready');
+				root.querySelector('.lead')!.textContent = 'Игра не загрузилась. Обнови страницу или открой её в другом браузере.';
+			});
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	:root { --bg: #05070b; --ink: #e8edf5; --mute: #93a0b2; --line: #1a2433; --bull: #19d38f; --bear: #ff4d5e; --cyan: #7fe9ff; --gold: #ffd166; --h: 'Unbounded Variable', system-ui, sans-serif; --t: 'Manrope Variable', system-ui, sans-serif; }
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	html, body { height: 100%; }
+	body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--t); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+	a { color: inherit; }
+	p, h1, h2, dl, dd, ul { margin: 0; }
+	button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+	:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+	.game { height: 100svh; display: grid; grid-template: auto minmax(180px, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; }
+	.g-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; min-height: 52px; }
+	.logo { font-family: var(--h); font-weight: 700; font-size: 16px; text-decoration: none; }
+	.logo span { color: var(--bull); }
+	.g-hud { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; color: var(--mute); }
+	.g-count b { color: var(--ink); font-family: var(--h); font-size: 20px; }
+	.g-menu { background: none; border: 1px solid #2b3a50; border-radius: 999px; padding: 6px 14px; min-height: 36px; font-size: 14px; }
+	[data-phase=intro] .g-hud, [data-phase=intro] .g-acc, [data-phase=intro] .g-cells, [data-phase=end] .g-acc, [data-phase=end] .g-count { visibility: hidden; }
+
+	.g-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+	.g-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
+	.is-ready .g-stage canvas { opacity: 1; }
+	[data-phase=run] .g-stage { cursor: pointer; }
+	.g-tags { position: absolute; inset: 0; pointer-events: none; }
+	.g-tags span { position: absolute; right: 6px; top: 0; padding: 0 7px; border-radius: 5px; font-size: 12px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; background: #0b111aee; }
+	.g-tags .stop { background: var(--bear); color: #2a0307; }
+	.g-tags .target { background: var(--bull); color: #04140d; }
+	.g-tags .entry { background: var(--ink); color: var(--bg); }
+	.g-tags .ghost { color: #b6c1d0; border: 1px solid #33435a; }
+	.g-acc { position: absolute; left: 16px; top: 4px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
+	.g-acc b { font-family: var(--h); font-size: 21px; }
+	.g-acc small { color: var(--mute); font-size: 12.5px; }
+	[data-sign=pos] { color: var(--bull); } [data-sign=neg] { color: #ff7a87; }
+	.g-life { width: 150px; height: 5px; border-radius: 3px; background: #1a2433; overflow: hidden; margin: 5px 0 3px; }
+	.g-life i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--life, 1)); background: linear-gradient(90deg, var(--bear), var(--gold) 45%, var(--bull)); transition: transform .5s; }
+	.g-live { position: absolute; right: 16px; top: 4px; font: 700 26px/1.2 var(--h); font-variant-numeric: tabular-nums; opacity: 0; text-shadow: 0 0 10px var(--bg); }
+	[data-phase=run] .g-live { opacity: 1; }
+	.g-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+	[data-phase=result] .g-flash { animation: flash .7s ease-out; background: radial-gradient(ellipse at 60% 50%, transparent 30%, #ff4d5e66); }
+	[data-phase=result][data-win=true] .g-flash { background: radial-gradient(ellipse at 60% 50%, transparent 30%, #19d38f55); }
+	@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+
+	.g-cells { display: grid; grid-template-columns: repeat(100, 1fr); gap: 1px; padding: 6px 16px; }
+	.g-cells i { height: 6px; border-radius: 1px; background: #172130; }
+	.g-cells i[data-r=pos] { background: var(--bull); } .g-cells i[data-r=neg] { background: var(--bear); }
+
+	.g-panel { padding: 6px 16px calc(10px + env(safe-area-inset-bottom)); min-height: 0; overflow: auto; scrollbar-width: thin; }
+	.p { display: none; }
+	[data-phase=intro] .p-intro, [data-phase=choose] .p-choose, [data-phase=run] .p-run, [data-phase=result] .p-result, [data-phase=end] .p-end { display: grid; gap: 9px; }
+	/* одинаковая высота, чтобы график не прыгал между фазами */
+	:is([data-phase=choose], [data-phase=run], [data-phase=result]) .p { min-height: 318px; align-content: center; }
+	h1, h2 { font-family: var(--h); letter-spacing: -.02em; line-height: 1.12; }
+	h1 { font-size: clamp(27px, 7.6vw, 40px); }
+	h2 { font-size: 26px; }
+	.lead { color: #c3ccd9; }
+	.invite { color: var(--gold); font-weight: 600; }
+	.ask { font-weight: 600; text-align: center; }
+	.row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
+	.row > span { color: var(--mute); font-size: 14px; }
+	.row > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+	.row button { min-height: 42px; padding: 2px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 14px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+	.row small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); }
+	.row button[aria-pressed=true] { border-color: var(--bull); background: #0d2a20; }
+	.row button.hot[aria-pressed=true] { border-color: var(--bear); background: #33101a; }
+	.vol { font-size: 13px; color: var(--mute); text-align: center; font-variant-numeric: tabular-nums; }
+	.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+	.big { min-height: 54px; border: 0; border-radius: 15px; font-family: var(--h); font-weight: 600; font-size: 16px; padding: 8px 12px; transition: transform .12s, filter .15s; }
+	.big:active { transform: scale(.97); } .big:hover { filter: brightness(1.12); }
+	.buy, .go { background: var(--bull); color: #04140d; } .sell { background: var(--bear); color: #2a0307; }
+	.line { background: none; border: 1px solid #2b3a50; font-size: 14px; }
+	.text { background: none; border: 0; color: var(--mute); font-size: 14px; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+	.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+	.modes button { text-align: left; padding: 14px; border-radius: 16px; border: 1px solid #22543f; background: linear-gradient(160deg, #0d2a20, #070c12); display: grid; gap: 4px; align-content: start; transition: border-color .2s; }
+	.modes button:last-child { border-color: #5a4a1c; background: linear-gradient(160deg, #2a230e, #070c12); }
+	.modes button:hover { border-color: var(--cyan); }
+	.modes b { font-family: var(--h); font-size: 15px; line-height: 1.25; } .modes span { font-size: 13.5px; line-height: 1.35; color: #b3bfce; }
+	details { color: #b3bfce; font-size: 14px; } summary { cursor: pointer; padding: 6px 0; color: var(--ink); } details p { margin-bottom: 8px; }
+
+	.p-result, .p-end { text-align: center; }
+	.r-title { font-weight: 600; color: var(--mute); }
+	.r-sum { font: 700 32px/1.15 var(--h); font-variant-numeric: tabular-nums; color: #ff7a87; }
+	[data-win=true] .r-sum { color: var(--bull); }
+	.p-end .r-sum { font-size: 21px; }
+	.r-pair b { color: var(--gold); }
+	.r-note { font-size: 14px; color: var(--mute); }
+	.r-note:empty { display: none; }
+	.p-end dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; text-align: left; padding: 10px 0; border-block: 1px solid var(--line); }
+	.p-end dt { font-size: 13px; color: var(--mute); } .p-end dd { font: 600 18px/1.3 var(--h); font-variant-numeric: tabular-nums; }
+	.p-end ul { padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; font-size: 15px; color: #c3ccd9; }
+	.p-end img { width: min(230px, 70%); height: auto; margin: 6px auto; border-radius: 16px; border: 1px solid var(--line); }
+	.p-end .more { font-size: 14px; color: var(--mute); }
+	.g-legal { margin-top: 8px; font-size: 12px; color: #7d8a9c; text-align: center; }
+	:is([data-phase=choose], [data-phase=run], [data-phase=result]) .g-legal { display: none; }
+
+	@media (max-width: 899px) {
+		[data-phase=intro].game { grid-template-rows: auto minmax(150px, 1fr) 0 auto; }
+		[data-phase=intro] .g-cells { display: none; }
+		[data-phase=intro] .g-panel { max-height: 68svh; grid-row: 4; }
+		[data-phase=end].game { grid-template-rows: auto 30svh auto minmax(0, 1fr); }
+	}
+	@media (max-width: 899px) and (max-height: 700px) {
+		:is([data-phase=choose], [data-phase=run], [data-phase=result]) .p { min-height: 284px; gap: 6px; }
+		.row button { min-height: 38px; } .big { min-height: 48px; }
+	}
+	@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+		.game { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(320px, 32vw, 430px); }
+		.g-top { grid-column: 1 / -1; padding-inline: clamp(16px, 3vw, 36px); }
+		.g-stage { grid-area: 2 / 1; } .g-cells { grid-area: 3 / 1; padding-block: 10px 16px; }
+		.g-panel { grid-area: 2 / 2 / 4 / 3; max-height: none !important; display: grid; align-content: safe center; padding: 16px clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
+		.p { gap: 13px !important; }
+	}
+	@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>

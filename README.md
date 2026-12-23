@@ -47,6 +47,11 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
 - Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
+## Игра «Выживи 100 сделок»
+- Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, графики `src/lib/market.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.
+- Данные: курсы ФРС H.10 (общественное достояние, источник указываем). Пересборка: `tools/h10.py`. Она меняет графики в старых ссылках-вызовах `?s=`.
+- `npm run check:game` проверяет, что случайный игрок не получает преимущества ни при каких настройках.
+
 ## Деплой: GitHub Pages
 - Каждый пуш в `main` собирает и публикует сайт (`.github/workflows/deploy.yml`) на https://primeson-web.github.io/trading-wiki/
 - Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).
