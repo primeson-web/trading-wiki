@@ -1,6 +1,8 @@
 // Проверка игры: график не подглядывает в будущее, случайный игрок не получает преимущества.
 // Запуск: npm run check:game  (Node 22.18+)
 import { readFileSync } from 'node:fs';
+import { apply, limitPrice } from '../src/lib/survive.ts';
+import { review } from '../src/lib/review.ts';
 import { Feed, fedDaily, exitOn, resultR, startOf, keyOf, toDate, TFS } from '../src/lib/replay.ts';
 
 const file = (f) => readFileSync(new URL(`../src/data/${f}`, import.meta.url));
@@ -58,5 +60,19 @@ for (const meta of json('m5.json')) {
 	const near = (o) => { const v = news.filter((n) => n.kind === 'nfp').map((n) => f.find(n.t + o)).filter((i) => i > 0 && i < f.n).map((i) => (f.bar(i).h - f.bar(i).l) / f.pip); return v.reduce((a, b) => a + b, 0) / v.length; };
 	console.log('   размах 5 минут вокруг Nonfarm, пипсы:', [-12, -6, 0, 6, 12].map((o) => `${o * 5} мин: ${near(o).toFixed(1)}`).join(', '));
 	if (!process.argv.includes('--fixture')) ok(near(0) > 1.5 * near(-6), `${meta.pair}: время новостей не совпадает с рынком`);
+}
+// Лимит проп-фирмы: закрытие на его цене оставляет ровно разрешённый счёт
+for (const dir of [1, -1]) {
+	const p = { dir, entry: 1.1, dist: 0.002, risk: 7, stop: 1.1 - dir * 0.002, target: null, open: 0 }, spread = 0.0001;
+	const at = limitPrice(p, 10200, 9700, spread), left = apply(10200, 7, resultR(p, at, spread));
+	ok(Math.abs(left - 9700) < 1e-6, `лимит: осталось ${left}`);
+}
+// Разбор на придуманной партии: отыгрыш, крупный риск и ранний выход считаются в деньгах
+{
+	const bars = [100, 100, 100, 101, 103, 103], f = { n: 6, spread: 0, bar: (i) => ({ t: i, o: bars[i], h: bars[i], l: bars[i], c: bars[i] }) };
+	const t = (o) => ({ dir: 1, kind: 'stop', entry: 100, stop: 99, target: 102, dist: 1, ...o });
+	const v = review([t({ risk: 1, r: -1, eq: 9900, t0: 0, t1: 1, i0: 0, i1: 1 }), t({ risk: 5, r: 1, eq: 10395, t0: 2, t1: 3, i0: 2, i1: 3, kind: 'hand' })], f, []);
+	const m = Object.fromEntries(v.mistakes.map((x) => [x.tag, Math.round(x.money)]));
+	ok(m.tilt === 396 && m.fast === 495 && m.big === 396 && m.early === -990 && v.clean === 1, `разбор: ${JSON.stringify(m)}, без ошибок ${v.clean}`);
 }
 process.exit(bad ? 1 : 0);

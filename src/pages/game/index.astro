@@ -3,6 +3,7 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/manrope';
 import { BRAND } from '../../consts';
 import { RISKS, MODES, TOTAL } from '../../lib/survive';
+import { INDICATORS } from '../../lib/indicators';
 import { TFS } from '../../lib/replay';
 import { INSTRUMENTS } from '../../lib/instruments';
 
@@ -39,7 +40,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 			<header class="g-top">
 				<a class="logo" href="/">{BRAND}<span>.</span></a>
 				<div class="g-hud">
-					<span class="g-count"><b data-g="n">0</b>/{TOTAL}</span>
+					<span class="g-count"><b data-g="n">0</b><span data-g="of">/{TOTAL}</span></span>
 					<button type="button" class="g-menu" data-act="menu">Меню</button>
 				</div>
 			</header>
@@ -52,15 +53,18 @@ const ru = (n: number) => String(n).replace('.', ',');
 			<section class="g-stage" aria-label="График">
 				<canvas data-g="canvas" class="c3" aria-hidden="true"></canvas>
 				<canvas data-g="canvas2" class="c2" aria-hidden="true"></canvas>
+				<canvas data-g="over" class="over" aria-hidden="true"></canvas>
 				<div class="g-axis" data-g="axis" aria-hidden="true"></div>
 				<div class="g-dots" data-g="dots"></div>
 				<div class="g-tags" data-g="tags" aria-hidden="true"></div>
 				<div class="g-acc">
 					<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
 					<div class="g-life" data-g="life"><i></i></div>
-					<small data-g="left"></small>
+					<small data-g="left"></small><br /><small data-g="left2"></small>
 				</div>
 				<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
+				<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и линии"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
+				<button type="button" class="g-back" data-act="account" data-g="back" hidden></button>
 				<button type="button" class="g-livebtn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
 				<div class="g-toast" data-g="toast" role="status"></div>
 				<div class="g-flash" aria-hidden="true"></div>
@@ -71,11 +75,12 @@ const ru = (n: number) => String(n).replace('.', ',');
 			<section class="g-panel">
 				<div class="p p-intro">
 					<h1>Выживи 30&nbsp;сделок</h1>
-					<p class="lead">Ты попадаешь в случайный день настоящего рынка. Листай свечи, смотри старшие графики и новости. Входить или ждать, решаешь только ты. Задача: чтобы счёт дожил до тридцатой сделки.</p>
+					<p class="lead">Настоящий рынок, свеча за свечой. Входить или ждать, решаешь только ты. В конце увидишь, какие ошибки стоили денег.</p>
 					<p class="invite" data-g="invite" hidden>Тебе бросили вызов: рынок начнётся с того же места, что у друга.</p>
 					<p class="invite" data-g="err" hidden>Котировки не загрузились. Проверь интернет и попробуй ещё раз.</p>
 					<noscript><p class="invite">Для игры нужен JavaScript.</p></noscript>
 					<button type="button" class="big go" data-act="resume" data-g="resume" hidden>Продолжить</button>
+					<button type="button" class="day" data-act="daily"><b data-g="day-t">График дня</b><span data-g="day-s"></span><i data-g="day-run"></i></button>
 					<fieldset class="pairs"><legend>Чем торгуешь</legend>
 						{INSTRUMENTS.filter((m) => m.main).map((m, i) => <label title={m.note}><input type="radio" name="pair" value={m.id} checked={i === 0} /><span>{m.name}</span></label>)}
 						<details class="more-pairs" data-g="more"><summary>Ещё валютные пары</summary><div>{INSTRUMENTS.filter((m) => !m.main).map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
@@ -91,6 +96,8 @@ const ru = (n: number) => String(n).replace('.', ',');
 						<p>Индексы и золото: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Минутные свечи собраны в 5-минутные. Это котировки CFD, они немного отличаются от самих индексов. Истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
 						<p>SPX 500, NAS 100, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, DAX и EURO STOXX 50 и ими не одобрена.</p>
 						<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
+						<p>Проп-челлендж: цель +10%, за день можно потерять 5% от стартового счёта, всего 10%. Лимиты считаются вместе с открытой сделкой. У настоящих фирм правила разные, сверяй их у самой фирмы.</p>
+						<p>Дуэль: по ссылке у друга будет тот же рынок и твой результат рядом. График дня меняется в полночь по твоему времени. Всё хранится только в твоём браузере.</p>
 						<p>Спред условный, от 1 пункта на EUR/USD, 0,5 пункта на SPX 500, 30 центов на золоте. Свопов нет. Если внутри 5 минут цена задела и стоп, и цель, считается стоп. Деньги учебные, и результат игры не говорит о том, что ты заработаешь на рынке.</p>
 					</details>
 				</div>
@@ -129,6 +136,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 				<div class="p p-end">
 					<h2 data-g="e-title"></h2>
 					<p class="r-sum" data-g="e-sum"></p>
+					<p class="invite" data-g="e-duel" hidden></p>
 					<dl>
 						<div><dt>Глубже всего просел</dt><dd data-g="e-dd"></dd></div>
 						<div><dt>Прибыльных сделок</dt><dd data-g="e-win"></dd></div>
@@ -136,6 +144,15 @@ const ru = (n: number) => String(n).replace('.', ',');
 						<div><dt>Убытков подряд</dt><dd data-g="e-streak"></dd></div>
 					</dl>
 					<ul data-g="e-notes"></ul>
+					<section class="rev" aria-label="Разбор партии">
+						<h3>Разбор</h3>
+						<p class="rev-top"><b data-g="r-clean"></b> <span data-g="r-clean-t"></span></p>
+						<ul class="rev-list" data-g="r-list"></ul>
+						<p class="rev-p" data-g="r-hand"></p>
+						<details><summary>Журнал сделок</summary><p class="rev-p">Нажми на сделку, и она появится на графике вместе с тем, что было дальше.</p><ol data-g="r-log"></ol></details>
+						<details><summary>Вся статистика</summary><dl data-g="r-stats"></dl></details>
+						<p class="rev-p" data-g="r-all"></p>
+					</section>
 					<div class="when"><span>Это был <b data-g="e-pair"></b></span><ul data-g="e-when"></ul></div>
 					<button type="button" class="big go" data-act="share" data-g="share">Бросить вызов другу</button>
 					<div class="duo">
@@ -148,6 +165,16 @@ const ru = (n: number) => String(n).replace('.', ',');
 				</div>
 				<p class="g-legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
 			</section>
+
+			<dialog class="g-sheet" data-g="tools" aria-label="Индикаторы и линии">
+				<div>
+					<h3>Индикаторы</h3>
+					<div class="opts">{INDICATORS.map((x) => <button type="button" data-ind={x.id} style={`--c:${x.color}`}>{x.name}</button>)}</div>
+					<h3>Нарисовать</h3>
+					<div class="opts"><button type="button" data-act="pen-level">Уровень</button><button type="button" data-act="pen-trend">Линия тренда</button><button type="button" data-act="undo" data-g="undo">Убрать последнюю</button><button type="button" data-act="wipe" data-g="wipe">Убрать все</button></div>
+					<button type="button" class="big line" data-act="tools-shut">Готово</button>
+				</div>
+			</dialog>
 
 			<dialog class="g-sheet" data-g="sheet" aria-label="Новости">
 				<div>
@@ -186,7 +213,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-hud { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; color: var(--mute); }
 	.g-count b { color: var(--ink); font-family: var(--h); font-size: 20px; }
 	.g-menu { background: none; border: 1px solid #2b3a50; border-radius: 999px; padding: 6px 14px; min-height: 36px; font-size: 14px; }
-	[data-phase=intro] .g-hud, [data-phase=end] .g-count, .game:not([data-phase=play]) .g-stage :is(.g-acc, .g-when, .g-livebtn, .g-axis, .g-dots) { visibility: hidden; }
+	[data-phase=intro] .g-hud, [data-phase=end] .g-count, .game:not([data-phase=play]) .g-stage :is(.g-acc, .g-when, .g-livebtn, .g-axis, .g-dots, .g-tool) { visibility: hidden; }
 	[data-phase=intro] .g-tfs, [data-phase=end] .g-tfs, [data-phase=intro] .g-cells { display: none; }
 	.g-tfs { display: flex; gap: 3px; padding: 0 10px 6px; overflow-x: auto; scrollbar-width: none; }
 	.g-tfs button { flex: 1 0 auto; min-width: 32px; min-height: 38px; padding: 0 3px; border: 1px solid transparent; border-radius: 10px; background: #0b121c; color: #b3bfce; font-size: 13px; font-weight: 600; }
@@ -198,6 +225,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.is-ready .g-stage canvas { opacity: 1; }
 	[data-phase=play] .g-stage { cursor: grab; }
 	.g-stage[data-view='3d'] .c2, .g-stage[data-view='2d'] .c3 { visibility: hidden; }
+	.g-stage .over { pointer-events: none; }
 	.g-axis { position: absolute; inset: 0; pointer-events: none; }
 	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: #8593a6; font-variant-numeric: tabular-nums; }
 	.g-axis i.x { right: auto; left: 0; top: auto; bottom: 2px; white-space: nowrap; }
@@ -221,6 +249,20 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-when { position: absolute; right: 12px; top: 4px; text-align: right; pointer-events: none; display: grid; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
 	.g-when b { font-family: var(--h); font-size: 15px; } .g-when small { font-size: 12.5px; color: var(--mute); }
 	.g-livebtn { position: absolute; right: 12px; bottom: 40px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cyan); background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
+	.g-tool { position: absolute; left: 12px; top: 104px; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #2b3a50; border-radius: 12px; background: #0b121ccc; color: var(--cyan); }
+	.g-back { position: absolute; left: 12px; bottom: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--cyan); border-radius: 999px; background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
+	[data-pos=draft] .g-tool { display: none; }
+	.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .opts button { min-height: 46px; padding: 4px 10px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; font-size: 14.5px; font-weight: 600; } .opts button:disabled { opacity: .4; }
+	.opts [data-ind]::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: middle; background: var(--c); } .opts [aria-pressed=true] { border-color: var(--c); background: #0f2530; }
+	.day { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; text-align: left; padding: 11px 14px; border: 1px solid #2c5a68; border-radius: 16px; background: linear-gradient(120deg, #0f2a34, #070c12); }
+	.day b { font: 600 15px var(--h); } .day span { grid-column: 1; font-size: 13.5px; color: #b3bfce; } .day i { grid-area: 1 / 2 / 3; align-self: center; font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold); }
+	.modes .called { box-shadow: 0 0 0 2px var(--gold); }
+	.rev { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; text-align: left; padding-top: 12px; border-top: 1px solid var(--line); }
+	.rev h3 { margin: 0; font: 600 18px var(--h); } .rev-top b { font: 700 20px var(--h); color: var(--gold); } .rev-p { font-size: 14px; color: #b3bfce; } .p-end .rev-list { gap: 6px; }
+	.rev-list li { padding: 10px 12px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; } .rev-list div { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; } .rev-list span { font-size: 13px; color: var(--mute); }
+	.rev strong { white-space: nowrap; font-variant-numeric: tabular-nums; } .rev .neg { color: #ff7a87; } .rev .pos { color: var(--bull); }
+	.rev ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .rev ol button { width: 100%; min-height: 44px; display: grid; grid-template-columns: 22px 1fr auto; gap: 0 8px; align-items: center; text-align: left; padding: 6px 12px; border: 1px solid #1a2433; border-radius: 10px; background: #0b121c; font-size: 14px; }
+	.rev ol i { font-style: normal; color: var(--mute); } .rev ol small { grid-column: 2 / 4; color: var(--gold); font-size: 12.5px; } .rev ol [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
 	.g-toast { position: absolute; left: 50%; top: 74px; width: max-content; max-width: calc(100% - 32px); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; padding: 10px 16px; border-radius: 14px; background: #0f1824f2; border: 1px solid #2b3a50; font-weight: 700; text-align: center; }
 	.g-toast.on { opacity: 1; transform: translate(-50%, 0); }
 	.g-toast[data-kind=pos] { border-color: var(--bull); color: var(--bull); } .g-toast[data-kind=neg] { border-color: var(--bear); color: #ff8a96; }
