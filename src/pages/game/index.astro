@@ -4,6 +4,9 @@ import '@fontsource-variable/manrope';
 import { BRAND } from '../../consts';
 import { RISKS, MODES, TOTAL } from '../../lib/survive';
 import { INDICATORS } from '../../lib/indicators';
+import { COLORS, TOOLS } from '../../lib/draw';
+import { THEMES } from '../../lib/look';
+const ICON = { draw: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', undo: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', redo: 'm16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h3', magnet: 'M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4', again: 'M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3', hide: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 4l16 16', copy: 'M8 8h11v11H8zM5 15V5h10', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', back: 'M15 5l-7 7 7 7' };
 import { TFS } from '../../lib/replay';
 import { INSTRUMENTS } from '../../lib/instruments';
 
@@ -63,8 +66,12 @@ const ru = (n: number) => String(n).replace('.', ',');
 					<small data-g="left"></small><br /><small data-g="left2"></small>
 				</div>
 				<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
-				<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и линии"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
+				<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и вид графика"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
+				<button type="button" class="g-tool g-pencil" data-act="draw" aria-label="Рисовать на графике"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.draw} /></svg></button>
+				<canvas class="g-loupe" data-g="loupe" aria-hidden="true" hidden></canvas>
+				<div class="g-hint" data-g="d-hint" hidden><span data-g="d-hint-t" role="status"></span><button type="button" data-act="d-cancel" aria-label="Убрать инструмент">✕</button></div>
 				<button type="button" class="g-back" data-act="account" data-g="back" hidden></button>
+				<button type="button" class="g-livebtn g-auto" data-act="auto" data-g="auto" hidden>Автомасштаб</button>
 				<button type="button" class="g-livebtn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
 				<div class="g-toast" data-g="toast" role="status"></div>
 				<div class="g-flash" aria-hidden="true"></div>
@@ -98,6 +105,8 @@ const ru = (n: number) => String(n).replace('.', ',');
 						<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
 						<p>Проп-челлендж: цель +10%, за день можно потерять 5% от стартового счёта, всего 10%. Лимиты считаются вместе с открытой сделкой. У настоящих фирм правила разные, сверяй их у самой фирмы.</p>
 						<p>Дуэль: по ссылке у друга будет тот же рынок и твой результат рядом. График дня меняется в полночь по твоему времени. Всё хранится только в твоём браузере.</p>
+						<p>График двигается пальцем в любую сторону. Потяни шкалу цены справа, чтобы сделать свечи выше или ниже. Два раза нажми на график, и масштаб снова подберётся сам. Цвета, границы свечей и поворот 3D лежат под кнопкой слева, на компьютере сцену ещё крутит правая кнопка мыши.</p>
+						<p>Рисование: 16 инструментов под карандашом. Проведи пальцем от начала до конца или ставь точки нажатиями. Чтобы попасть точно, подержи палец, появится лупа. Рисунок остаётся на месте на всех таймфреймах. На компьютере: Ctrl+Z отменяет, Delete удаляет, Shift выравнивает по горизонтали, Alt+T, H, V, F, R, B, M берут линию, уровень, момент, Фибоначчи, зону, кисть и линейку.</p>
 						<p>Спред условный, от 1 пункта на EUR/USD, 0,5 пункта на SPX 500, 30 центов на золоте. Свопов нет. Если внутри 5 минут цена задела и стоп, и цель, считается стоп. Деньги учебные, и результат игры не говорит о том, что ты заработаешь на рынке.</p>
 					</details>
 				</div>
@@ -130,6 +139,23 @@ const ru = (n: number) => String(n).replace('.', ',');
 						<p class="pl"><span data-g="pos-t"></span> <b data-g="pl"></b></p>
 						<div class="duo"><button type="button" class="big line" data-act="be" data-g="be">Стоп в безубыток</button><button type="button" class="big shut" data-act="close">Закрыть сделку</button></div>
 						<p class="vol">Тяни линии на графике. Стоп можно только приблизить.</p>
+					</div>
+				</div>
+
+				<div class="p-draw" role="group" aria-label="Рисование">
+					<div class="d-bar">
+						{([['undo', 'Отменить'], ['redo', 'Повторить'], ['magnet', 'Прилипать к ценам свечи'], ['again', 'Рисовать несколько подряд'], ['list', 'Список рисунков']] as const).map(([k, t]) => <button type="button" data-act={`d-${k}`} data-g={`d-${k}`} aria-label={t} title={t}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k]} /></svg>{k === 'list' && <i data-g="d-count"></i>}</button>)}
+						<button type="button" class="d-done" data-act="d-done">Готово</button>
+					</div>
+					<div class="d-tools">{TOOLS.map((t) => <button type="button" data-tool={t.id}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.name}</span></button>)}</div>
+					<div class="d-props">
+						<div class="d-row"><button type="button" class="d-sq" data-act="d-back" aria-label="Снять выбор"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.back} /></svg></button><b data-g="d-name"></b><input type="text" data-g="d-text" maxlength="60" placeholder="Подпись" aria-label="Подпись" autocomplete="off" /><button type="button" class="d-enter" data-act="d-enter" data-g="d-enter">Войти с этим стопом</button><button type="button" class="d-chip" data-act="d-more" data-g="d-more">1,272 и 1,618</button></div>
+						<div class="d-colors" data-g="d-colors">{COLORS.map((c, i) => <button type="button" data-color={c} style={`--c:${c}`} aria-label={`Цвет ${i + 1}`}></button>)}</div>
+						<div class="d-row d-acts">
+							<button type="button" class="d-sq d-w" data-act="d-width" data-g="d-width"><i></i></button>
+							<button type="button" class="d-sq d-d" data-act="d-dash" data-g="d-dash" aria-label="Вид линии"><i></i></button>
+							{([['copy', 'Копия'], ['lock', 'Закрепить'], ['hide', 'Скрыть'], ['del', 'Удалить']] as const).map(([k, t]) => <button type="button" class="d-sq" data-act={`d-${k}`} data-g={`d-${k}`} aria-label={t} title={t}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k]} /></svg></button>)}
+						</div>
 					</div>
 				</div>
 
@@ -166,13 +192,48 @@ const ru = (n: number) => String(n).replace('.', ',');
 				<p class="g-legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
 			</section>
 
-			<dialog class="g-sheet" data-g="tools" aria-label="Индикаторы и линии">
+			<dialog class="g-sheet" data-g="tools" aria-label="Индикаторы">
 				<div>
 					<h3>Индикаторы</h3>
 					<div class="opts">{INDICATORS.map((x) => <button type="button" data-ind={x.id} style={`--c:${x.color}`}>{x.name}</button>)}</div>
-					<h3>Нарисовать</h3>
-					<div class="opts"><button type="button" data-act="pen-level">Уровень</button><button type="button" data-act="pen-trend">Линия тренда</button><button type="button" data-act="undo" data-g="undo">Убрать последнюю</button><button type="button" data-act="wipe" data-g="wipe">Убрать все</button></div>
+					<button type="button" class="big line" data-act="look">Цвета и вид свечей</button>
 					<button type="button" class="big line" data-act="tools-shut">Готово</button>
+				</div>
+			</dialog>
+
+			<dialog class="g-sheet g-look" data-g="look" aria-label="Вид графика">
+				<div>
+					<h3>Вид графика</h3>
+					<div class="themes">{THEMES.map(({ id, name, look: l }) => <button type="button" data-theme-id={id} title={name}><svg viewBox="0 0 48 30" aria-hidden="true"><rect width="48" height="30" fill={l.bg} />{[[8, 9, 13, 1], [20, 5, 12, 0], [32, 11, 12, 1]].map(([x, y, h, up]) => <><path d={`M${x + 4} ${y - 4}v${h + 8}`} stroke={up ? l.wickUp : l.wickDown} /><rect x={x} y={y} width="8" height={h} fill={up ? l.up : l.down} stroke={up ? l.edgeUp : l.edgeDown} /></>)}</svg><span>{name}</span></button>)}</div>
+					<div class="look-rows">
+						<div><span>Фон</span><input type="color" data-look="bg" aria-label="Цвет фона" /></div>
+						<div><span>Сетка</span><button type="button" data-act="look-grid" data-g="look-grid">Показывать</button><input type="color" data-look="grid" aria-label="Цвет сетки" /></div>
+						<div class="look-h"><span></span><small>рост</small><small>падение</small></div>
+						<div><span>Тело свечи</span><input type="color" data-look="up" aria-label="Тело, рост" /><input type="color" data-look="down" aria-label="Тело, падение" /></div>
+						<div><span>Тень</span><input type="color" data-look="wickUp" aria-label="Тень, рост" /><input type="color" data-look="wickDown" aria-label="Тень, падение" /></div>
+						<div><span>Граница</span><button type="button" data-act="look-edges" data-g="look-edges">Показывать</button></div>
+						<div data-g="edge-row"><span>Цвет границы</span><input type="color" data-look="edgeUp" aria-label="Граница, рост" /><input type="color" data-look="edgeDown" aria-label="Граница, падение" /></div>
+						<label><span>Толщина свечи</span><input type="range" data-look="body" min="0.3" max="0.95" step="0.01" /></label>
+					</div>
+					<div class="look-rows" data-g="look-3d">
+						<label><span>Поворот сцены</span><input type="range" data-look="turn" min="-45" max="45" step="1" /></label>
+						<label><span>Наклон сцены</span><input type="range" data-look="tilt" min="0" max="45" step="1" /></label>
+						<div><span>Туман будущего</span><button type="button" data-act="look-fx" data-g="look-fx">Показывать</button></div>
+						<p class="d-none">Пока открыта сделка или в руке инструмент, камера стоит прямо, чтобы линии было видно точно.</p>
+						<button type="button" class="look-b" data-act="look-cam">Вернуть камеру</button>
+					</div>
+					<div class="opts"><button type="button" data-act="view" data-g="look-view"></button><button type="button" data-act="look-reset">Сбросить всё</button></div>
+					<button type="button" class="big line" data-act="look-shut">Готово</button>
+				</div>
+			</dialog>
+
+			<dialog class="g-sheet" data-g="list" aria-label="Список рисунков">
+				<div>
+					<h3>Рисунки</h3>
+					<p class="d-none" data-g="objs-none">Здесь появится всё, что ты нарисуешь.</p>
+					<ul class="objs" data-g="objs"></ul>
+					<div class="opts" data-g="objs-all"><button type="button" data-act="d-hideall" data-g="d-hideall"></button><button type="button" data-act="d-lockall" data-g="d-lockall"></button><button type="button" class="wipe" data-act="d-wipe">Удалить все</button></div>
+					<button type="button" class="big line" data-act="d-list-shut">Готово</button>
 				</div>
 			</dialog>
 
@@ -227,7 +288,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-stage[data-view='3d'] .c2, .g-stage[data-view='2d'] .c3 { visibility: hidden; }
 	.g-stage .over { pointer-events: none; }
 	.g-axis { position: absolute; inset: 0; pointer-events: none; }
-	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: #8593a6; font-variant-numeric: tabular-nums; }
+	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: var(--axis, #8593a6); font-variant-numeric: tabular-nums; }
 	.g-axis i.x { right: auto; left: 0; top: auto; bottom: 2px; white-space: nowrap; }
 	.g-dots { position: absolute; left: 0; right: 0; bottom: 16px; height: 0; }
 	.g-dots button { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; }
@@ -250,6 +311,38 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-when b { font-family: var(--h); font-size: 15px; } .g-when small { font-size: 12.5px; color: var(--mute); }
 	.g-livebtn { position: absolute; right: 12px; bottom: 40px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cyan); background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
 	.g-tool { position: absolute; left: 12px; top: 104px; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #2b3a50; border-radius: 12px; background: #0b121ccc; color: var(--cyan); }
+	.g-auto { bottom: 84px; }
+	.g-stage[data-light='1'] { --ink: #16202c; --mute: #48566a; --axis: #48566a; color: var(--ink); } .g-stage :is(.g-toast, .g-hint, .g-livebtn, .g-back) { color: #e8edf5; }
+	.g-stage[data-light='1'] .g-life { background: #c9ced6; }
+	/* окно вида не закрывает график: цвета меняются на глазах */
+	.g-sheet.g-look { max-height: 54svh; } .g-sheet.g-look::backdrop { background: none; }
+	.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .themes button { padding: 4px 4px 6px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 11.5px; line-height: 1.15; font-weight: 600; } .themes svg { display: block; width: 100%; border-radius: 7px; margin-bottom: 4px; } .themes [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
+	.look-rows { display: grid; gap: 6px; } .look-rows > :is(div, label) { display: flex; align-items: center; gap: 8px; min-height: 42px; font-size: 14.5px; } .look-rows span { flex: 1; } .look-rows .look-h { min-height: 0; } .look-h small { width: 56px; text-align: center; color: var(--mute) !important; font-size: 12px; } .look-rows [hidden], .look-rows[hidden] { display: none; }
+	.look-rows input[type=color] { width: 56px; height: 38px; padding: 3px; border: 1px solid #2b3a50; border-radius: 10px; background: #0b121c; } .look-rows input[type=range] { flex: 1.4; height: 38px; accent-color: #7fe9ff; }
+	.look-rows button { min-height: 38px; padding: 0 12px; border: 1px solid #22324a; border-radius: 10px; background: #0b121c; font-size: 13.5px; font-weight: 600; } .look-rows [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; color: var(--cyan); }
+	.g-pencil { top: 152px; } [data-draw='1'] .g-pencil { border-color: var(--cyan); background: #0f2530; }
+	.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; } .ic path { vector-effect: non-scaling-stroke; }
+	.g-stage.drawing { cursor: crosshair !important; }
+	/* инструмент в руке: кнопки не должны перехватывать палец */
+	.g-stage.drawing .g-tool { opacity: 0; pointer-events: none; } .g-stage.pressing .g-hint { opacity: 0; }
+	.g-stage .g-loupe { inset: 0 auto auto 0; width: 124px; height: 124px; border-radius: 50%; border: 2px solid var(--cyan); box-shadow: 0 8px 30px #000c; pointer-events: none; opacity: 1; transition: none; } .g-loupe[hidden] { display: none; }
+	.g-hint { position: absolute; left: 64px; right: 12px; bottom: 34px; margin: auto; width: fit-content; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 14px; border: 1px solid #2c5a68; border-radius: 22px; background: #0b1a22ee; font-size: 13.5px; line-height: 1.25; pointer-events: none; } .g-hint[hidden] { display: none; }
+	.g-hint button { width: 42px; height: 42px; flex: none; border: 0; background: none; color: var(--mute); pointer-events: auto; }
+	.p-draw { display: none; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+	.d-bar { display: flex; gap: 4px; } .d-bar button { position: relative; flex: 1 1 0; min-width: 0; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; } .d-bar button:disabled { opacity: .35; }
+	.d-bar [aria-pressed=true], .d-sq[aria-pressed=true], .d-chip[aria-pressed=true] { border-color: var(--cyan) !important; background: #0f2530 !important; color: var(--cyan) !important; }
+	.d-bar i { position: absolute; right: 3px; top: 1px; font: 700 11px var(--t); color: var(--gold); } .d-bar .d-done { flex: 0 0 84px; font-weight: 700; color: var(--ink); border-color: #2c5a68; }
+	.d-tools { display: grid; grid-auto-flow: column; grid-template-rows: 64px 64px; grid-auto-columns: 76px; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; height: 134px; }
+	.d-tools button { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 2px; border: 1px solid #1c2a3d; border-radius: 12px; background: #0b121c; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #c3ccd9; } .d-tools .ic { color: var(--cyan); } .d-tools [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
+	.d-props { display: none; gap: 7px; height: 134px; align-content: space-between; grid-template-columns: minmax(0, 1fr); } [data-sel='1'] .d-props { display: grid; } [data-sel='1'] .d-tools { display: none; }
+	.d-row { display: flex; gap: 6px; align-items: center; height: 42px; } .d-row b { font-size: 14.5px; flex: 0 1 auto; white-space: nowrap; } .d-row [hidden], .d-colors[hidden] { display: none; }
+	.d-sq { flex: 0 0 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; } .d-acts .d-sq { flex: 1 1 0; } .d-acts [data-act=d-del] { color: #ff7a87; }
+	.d-row input { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #22324a; border-radius: 11px; background: #070c12; color: var(--ink); font: 500 16px var(--t); user-select: text; -webkit-user-select: text; }
+	.d-enter { flex: 1; height: 42px; border: 0; border-radius: 11px; background: var(--cyan); color: #05070b; font-weight: 700; font-size: 14px; } .d-chip { margin-left: auto; height: 42px; padding: 0 12px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 13.5px; font-weight: 600; }
+	.d-colors { display: grid; grid-template-columns: repeat(8, 1fr); height: 36px; } .d-colors button { padding: 0; border: 0; background: none; display: grid; place-items: center; } .d-colors button::before { content: ''; width: 24px; height: 24px; border-radius: 50%; background: var(--c); } .d-colors [aria-pressed=true]::before { box-shadow: 0 0 0 3px #05070b, 0 0 0 5px var(--c); }
+	.d-w i { width: 20px; height: var(--w, 2px); background: currentColor; border-radius: 2px; } .d-d i { width: 22px; border-top: 2px solid; } .d-d[data-dash='1'] i { border-top-style: dashed; } .d-d[data-dash='2'] i { border-top-style: dotted; border-top-width: 3px; }
+	.g-sheet .objs { gap: 6px; } .g-sheet .objs li { display: flex; gap: 6px; } .objs button { min-height: 42px; padding: 4px 10px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 13px; } .objs [data-obj=go] { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 14px; border-left: 3px solid var(--c); overflow-wrap: anywhere; } .objs small { display: block; color: var(--mute) !important; font-weight: 500; }
+	.opts .wipe { grid-column: 1 / -1; color: #ff7a87; } .d-none { font-size: 14px; color: var(--mute); } .opts[hidden], .d-none[hidden] { display: none; }
 	.g-back { position: absolute; left: 12px; bottom: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--cyan); border-radius: 999px; background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
 	[data-pos=draft] .g-tool { display: none; }
 	.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .opts button { min-height: 46px; padding: 4px 10px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; font-size: 14.5px; font-weight: 600; } .opts button:disabled { opacity: .4; }
@@ -355,6 +448,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-legal { margin-top: 8px; font-size: 12px; color: #7d8a9c; text-align: center; }
 	[data-phase=play] .g-legal { display: none; }
 
+	[data-phase=play][data-draw='1'] .p-draw { display: grid; } [data-draw='1']:not([data-pos=draft]) .p-play { display: none; } [data-pos=draft] .p-draw { display: none !important; }
 	@media (max-width: 899px) {
 		[data-phase=intro].game { grid-template-rows: auto 0 minmax(90px, 1fr) 0 auto; }
 		[data-phase=intro] .g-stage { grid-row: 3; }
@@ -372,6 +466,13 @@ const ru = (n: number) => String(n).replace('.', ',');
 		.g-panel { grid-area: 2 / 2 / 5 / 3; max-height: none !important; display: grid; align-content: safe center; padding: 16px clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
 		.p { gap: 13px !important; }
 		.g-sheet { margin: auto; border-radius: 22px; }
+	}
+	/* на большом экране рисование всегда под рукой, рядом с торговлей */
+	@media (min-width: 900px) and (min-height: 600px) {
+		[data-phase=play] .p-draw { display: grid; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .game[data-draw='1']:not([data-pos=draft]) .p-play { display: grid; }
+		.g-pencil, .d-bar .d-done { display: none; } .d-tools { grid-auto-flow: row; grid-template: none / repeat(4, 1fr); grid-auto-rows: 58px; height: auto; margin: 0; padding: 0; } .d-props { height: 250px; align-content: start; gap: 12px; }
+		.g-sheet.g-look { margin: auto 24px 24px auto; max-height: 86svh; width: 400px; }
+		.d-tools button:hover, .d-bar button:hover, .d-sq:hover { border-color: var(--cyan); }
 	}
 	@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
