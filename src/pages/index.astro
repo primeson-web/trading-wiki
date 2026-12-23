@@ -52,6 +52,7 @@ const start = startData.slice(0, 8);
 				<a href="/wiki/basics/">Вики</a>
 				<a href="/tools/monte-carlo/">Инструменты</a>
 				<a href="/track/">Мой путь</a>
+				<a href="/game/">Игра</a>
 			</nav>
 		</header>
 
@@ -132,6 +133,15 @@ const start = startData.slice(0, 8);
 					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Золотая линия это медиана.</p>
 				</div>
 			</div>
+		</section>
+
+		<section class="block game-block">
+			<a class="card game-card" href="/game/">
+				<span class="tag gold">Игра</span>
+				<h2>Выживи 100 сделок</h2>
+				<p>Листай настоящий рынок свеча за свечой, от месяца до 5 минут, с новостями. Входить или ждать, решаешь сам. Доживёт ли счёт до сотой сделки?</p>
+				<span class="btn primary">Играть</span>
+			</a>
 		</section>
 
 		<section id="path" class="path" style={`--phases:${phases.length}`}>
@@ -309,6 +319,10 @@ const start = startData.slice(0, 8);
 	.tag { display: inline-block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: #19d38f1a; color: var(--bull); }
 	.tag.gold { background: #ffd1661a; color: var(--gold); }
 	.tag.dim { background: #ffffff0d; color: var(--mute); }
+
+	.game-card { padding: clamp(28px, 5vw, 56px); background: radial-gradient(ellipse at 85% 30%, #2c2410, transparent 55%), linear-gradient(160deg, #0b111a, #070a10); }
+	.game-card h2 { margin: 18px 0 14px; }
+	.game-card p { max-width: 560px; font-size: 17px; margin-bottom: 26px; }
 
 	.path { position: relative; height: calc(var(--phases) * 70vh + 100vh); }
 	.path-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
