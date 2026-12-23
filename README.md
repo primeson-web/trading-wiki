@@ -54,6 +54,9 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Индексы и золото там же: минутные CFD-котировки за 2019 год из [10.5281/zenodo.3886895](https://doi.org/10.5281/zenodo.3886895) (Spring Techno, CC BY 4.0). `python3 tools/cfd.py <папка>` сам скачает нужную часть архива (720 МБ). Список инструментов: `src/lib/instruments.ts`.
 - Новости `src/data/news.json`: `tools/news.py`.
 - Пересборка любых данных меняет рынок в старых ссылках-вызовах `?s=`.
+- Разбор ошибок `src/lib/review.ts`, индикаторы `src/lib/indicators.ts`, линии поверх графика `src/scripts/survive-over.ts`.
+- В браузере игрока: `pfx-survive` (партия, v: 2), `pfx-survive-day` (график дня), `pfx-survive-log` (итоги прошлых партий), `pfx-survive-ind` (индикаторы). `trades[].r` из `pfx-survive` читает проверка готовности.
+- График дня: рынок задаёт дата (`dailyOf` в `survive.ts`). Смена порядка `main` в `instruments.ts` меняет график дня.
 - `npm run check:game` проверяет, что игра не подглядывает в будущее, случайный вход не даёт преимущества, а новости стоят в свою минуту.
 
 ## Деплой: GitHub Pages

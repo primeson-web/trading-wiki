@@ -25,6 +25,8 @@ export interface View {
 	orbit?: boolean;
 	/** Не менять масштаб цены: палец держит линию. */
 	hold?: boolean;
+	/** Камера прямо: поверх лежат линии игрока и индикаторы. */
+	flat?: boolean;
 }
 export interface Chart {
 	set(v: View): void;
@@ -33,6 +35,8 @@ export interface Chart {
 	yOf(v: number): number;
 	/** Экранная координата X свечи с номером i. */
 	xOf(i: number): number;
+	/** Точка на экране: место свечи (можно дробное) и цена. */
+	at(i: number, v: number): [number, number];
 	/** Обратно к yOf: какое значение под этой высотой. */
 	valueAt(py: number): number;
 	/** Не рисовать, пока выбран другой вид. */
@@ -218,8 +222,9 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 
 	function place() {
 		// со стопом и целью камера встаёт прямо, чтобы пунктир шёл ровно через весь экран
-		const target = view.levels.some((l) => l.kind === 'stop') && !view.orbit ? 0 : view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.13 + Math.sin(t * 0.35) * 0.025;
-		angle += ((still ? (view.levels.some((l) => l.kind === 'stop') ? 0 : 0.13) : target) - angle) * (still ? 1 : 0.08);
+		const straight = !view.orbit && (view.flat || view.levels.some((l) => l.kind === 'stop'));
+		const target = straight ? 0 : view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.13 + Math.sin(t * 0.35) * 0.025;
+		angle += ((still ? (straight ? 0 : 0.13) : target) - angle) * (still ? 1 : 0.08);
 		const tan = Math.tan((camera.fov * Math.PI) / 360);
 		const d = Math.max((W * 1.13) / 2 / (tan * camera.aspect), (H * 1.22) / 2 / tan);
 		const j = shake * 0.35;
@@ -277,6 +282,10 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		xOf(i) {
 			vec.set(x(i), -H / 2, 0).project(camera);
 			return ((1 + vec.x) / 2) * canvas.clientWidth;
+		},
+		at(i, v) {
+			vec.set(x(i), y(v), 0.3).project(camera);
+			return [((1 + vec.x) / 2) * canvas.clientWidth, ((1 - vec.y) / 2) * canvas.clientHeight];
 		},
 		valueAt: (py) => { const s = cur.hi - cur.lo; return invert(api.yOf, py, cur.lo - s, cur.hi + s); },
 	};
@@ -340,6 +349,7 @@ export function create2d(canvas: HTMLCanvasElement): Chart {
 		onFrame: null, active: true, burst() {}, yOf,
 		set(v) { view = v; if (!v.hold) range = bounds(v); if (api.active) draw(); },
 		xOf: (i) => (i + 0.5) * (canvas.clientWidth / view.slots),
+		at: (i, v) => [(i + 0.5) * (canvas.clientWidth / view.slots), yOf(v)],
 		valueAt: (py) => { const b = range, s = b.hi - b.lo; return invert(yOf, py, b.lo - s, b.hi + s); },
 	};
 	new ResizeObserver(draw).observe(canvas);
