@@ -1,4 +1,4 @@
-// График игры «Выживи 100 сделок»: 3D на Three.js, плоский canvas, если WebGL недоступен.
+// График игры «Выживи 30 сделок»: 3D на Three.js, плоский canvas, если WebGL недоступен.
 // Оба рисуют одно и то же состояние View. Числа в View любые: цена или счёт.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -23,6 +23,8 @@ export interface View {
 	/** Меньше движения свечей, чем span, на экран не растягиваем. */
 	span: number;
 	orbit?: boolean;
+	/** Не менять масштаб цены: палец держит линию. */
+	hold?: boolean;
 }
 export interface Chart {
 	set(v: View): void;
@@ -116,9 +118,18 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	wall.rotation.y = Math.PI / 2;
 	scene.add(wall);
 
+	// Штрихи: одна текстура, длина штриха в мировых единицах постоянна
+	const dashCanvas = Object.assign(document.createElement('canvas'), { width: 8, height: 1 });
+	const dc = dashCanvas.getContext('2d')!;
+	dc.fillStyle = '#fff'; dc.fillRect(0, 0, 5, 1);
+	const dashTex = new THREE.CanvasTexture(dashCanvas);
+	dashTex.wrapS = THREE.RepeatWrapping; dashTex.magFilter = THREE.NearestFilter; dashTex.minFilter = THREE.LinearFilter; dashTex.generateMipmaps = false;
+	const LINE = W * 1.6;
+	dashTex.repeat.set(LINE / 0.55, 1);
+	const plane = new THREE.PlaneGeometry(1, 1);
 	const levelMeshes = Array.from({ length: 4 }, () => {
-		const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-		m.visible = false;
+		const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: dashTex, transparent: true, depthWrite: false, depthTest: false }));
+		m.visible = false; m.renderOrder = 5;
 		scene.add(m);
 		return m;
 	});
@@ -179,8 +190,9 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 			m.visible = !!l;
 			if (!l) return;
 			const mat = m.material as THREE.MeshBasicMaterial;
-			mat.color.set(COLORS[l.kind]); mat.opacity = l.kind === 'ghost' ? 0.4 : 0.95;
-			m.position.set((x0 + x1) / 2, y(l.v), 0); m.scale.set(x1 - x0, l.kind === 'ghost' ? 0.05 : 0.08, l.kind === 'ghost' ? 0.1 : 2.4);
+			mat.color.set(COLORS[l.kind]); mat.opacity = l.kind === 'ghost' ? 0.35 : 0.95;
+			// толщина около полутора пикселей на любом экране
+			m.position.set(0, y(l.v), 0.3); m.scale.set(LINE, Math.max(0.02, (W * (l.kind === 'ghost' ? 1.1 : 1.8)) / Math.max(1, canvas.clientWidth)), 1);
 		});
 		(['stop', 'target'] as const).forEach((kind, i) => {
 			const l = view.levels.find((q) => q.kind === kind), m = zones[i];
@@ -205,8 +217,9 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	}
 
 	function place() {
-		const target = view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.13 + Math.sin(t * 0.35) * 0.025;
-		angle += ((still ? 0.13 : target) - angle) * 0.06;
+		// со стопом и целью камера встаёт прямо, чтобы пунктир шёл ровно через весь экран
+		const target = view.levels.some((l) => l.kind === 'stop') && !view.orbit ? 0 : view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.13 + Math.sin(t * 0.35) * 0.025;
+		angle += ((still ? (view.levels.some((l) => l.kind === 'stop') ? 0 : 0.13) : target) - angle) * (still ? 1 : 0.08);
 		const tan = Math.tan((camera.fov * Math.PI) / 360);
 		const d = Math.max((W * 1.13) / 2 / (tan * camera.aspect), (H * 1.22) / 2 / tan);
 		const j = shake * 0.35;
@@ -240,7 +253,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		active: true,
 		set(v) {
 			view = v;
-			Object.assign(goal, bounds(v));
+			if (!v.hold) Object.assign(goal, bounds(v));
 			if (v.snap || still) Object.assign(cur, goal);
 			dirty = true;
 			if (still && api.active) requestAnimationFrame(draw);
@@ -303,29 +316,31 @@ export function create2d(canvas: HTMLCanvasElement): Chart {
 	const c = canvas.getContext('2d')!;
 	let view: View = { candles: [], slots: 60, split: 0, levels: [], span: 1 };
 	const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-	const yOf = (v: number) => { const b = bounds(view), h = canvas.clientHeight; const top = view.orbit ? h * 0.06 : 70, bot = view.orbit ? h * 0.06 : 44; return top + (1 - (v - b.lo) / (b.hi - b.lo)) * Math.max(40, h - top - bot); };
+	let range = bounds(view);
+	const yOf = (v: number) => { const b = range, h = canvas.clientHeight; const top = view.orbit ? h * 0.06 : 70, bot = view.orbit ? h * 0.06 : 44; return top + (1 - (v - b.lo) / (b.hi - b.lo)) * Math.max(40, h - top - bot); };
 	function draw() {
 		const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
 		if (!w || !h) return;
 		canvas.width = w * dpr; canvas.height = h * dpr;
 		c.setTransform(dpr, 0, 0, dpr, 0, 0);
 		c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h);
-		const sp = w / view.slots, x0 = view.split * sp;
-		for (const l of view.levels) { c.globalAlpha = l.kind === 'ghost' ? 0.5 : 1; c.fillStyle = css(COLORS[l.kind]); c.fillRect(x0, yOf(l.v) - 1, w - x0, 2); }
-		c.globalAlpha = 1;
+		const sp = w / view.slots;
+		const lines = () => { for (const l of view.levels) { c.globalAlpha = l.kind === 'ghost' ? 0.5 : 1; c.strokeStyle = css(COLORS[l.kind]); c.lineWidth = 1.5; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(0, yOf(l.v)); c.lineTo(w, yOf(l.v)); c.stroke(); }
+		};
 		view.candles.forEach((k, i) => {
 			c.fillStyle = css(k.c >= k.o ? COLORS.bull : COLORS.bear);
 			const mid = (i + 0.5) * sp, top = yOf(Math.max(k.o, k.c));
 			c.fillRect(mid - 0.5, yOf(k.h), 1, yOf(k.l) - yOf(k.h));
 			c.fillRect(mid - sp * 0.34, top, sp * 0.68, Math.max(1, yOf(Math.min(k.o, k.c)) - top));
 		});
+		lines(); c.globalAlpha = 1; c.setLineDash([]);
 		api.onFrame?.();
 	}
 	const api: Chart = {
 		onFrame: null, active: true, burst() {}, yOf,
-		set(v) { view = v; if (api.active) draw(); },
+		set(v) { view = v; if (!v.hold) range = bounds(v); if (api.active) draw(); },
 		xOf: (i) => (i + 0.5) * (canvas.clientWidth / view.slots),
-		valueAt: (py) => { const b = bounds(view), s = b.hi - b.lo; return invert(yOf, py, b.lo - s, b.hi + s); },
+		valueAt: (py) => { const b = range, s = b.hi - b.lo; return invert(yOf, py, b.lo - s, b.hi + s); },
 	};
 	new ResizeObserver(draw).observe(canvas);
 	return api;

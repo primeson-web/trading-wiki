@@ -70,6 +70,26 @@ def varint(buf, n):
     buf.append(n)
 zz = lambda n: n << 1 if n >= 0 else (-n << 1) - 1
 
+def save(pair, b, scale, spread):
+    """{5-минутка: [o, h, l, c] целыми} → файл инструмента и его строка в m5.json. Остальные инструменты не трогает."""
+    data = pathlib.Path(__file__).parent.parent / "src/data"
+    (data / "m5").mkdir(exist_ok=True)
+    ts = sorted(b)
+    buf, prev_t, prev_c, clean = bytearray(), ts[0] - 1, b[ts[0]][0], 0
+    for t in ts:
+        o, h, l, c = b[t]
+        if max(h, o) > prev_c * 1.05 or min(l, o) < prev_c * 0.95: clean += 1; continue  # сбойный тик
+        for v in (t - prev_t, zz(o - prev_c), h - max(o, c), min(o, c) - l, zz(c - o)): varint(buf, v)
+        prev_t, prev_c = t, c
+    (data / "m5" / f"{pair}.bin").write_bytes(buf)
+    path = data / "m5.json"
+    meta = json.loads(path.read_text()) if path.exists() else []
+    row = dict(pair=pair, scale=int(scale), spread=spread, t0=ts[0], first=b[ts[0]][0], n=len(ts) - clean)
+    if any(m["pair"] == pair for m in meta): meta = [row if m["pair"] == pair else m for m in meta]
+    else: meta.append(row)
+    path.write_text(json.dumps(meta, indent="\t") + "\n")
+    print(pair, len(ts), "свечей,", clean, "сбойных,", len(buf) // 1024, "КБ", EPOCH + dt.timedelta(minutes=ts[0] * 5), "…", EPOCH + dt.timedelta(minutes=ts[-1] * 5))
+
 def main():
     a = argparse.ArgumentParser(); a.add_argument("--ny-offset", type=int, default=6); a.add_argument("--probe", action="store_true"); a.add_argument("--only"); a.add_argument("zips", nargs="+")
     a = a.parse_args()
@@ -83,22 +103,13 @@ def main():
             r = [eu[k][1] - eu[k][2] for n in news if (k := n["t"] + off * 12) in eu]
             print(f"{off:+d} ч: {len(r)} дней, средний размах {sum(r) / max(len(r), 1) / 10:.1f} пипса")
         return
-    (data / "m5").mkdir(exist_ok=True)
-    meta = []
     for pair, b in bars.items():
         ts = sorted(t for t in b if (t // 288 + 3) % 7 < 5)  # без выходных
         if not ts: continue
         # У EUR/USD в архиве нет 29.01–06.03.2022: обрываем ленту на дыре длиннее пяти дней
         hole = next((i for i in range(1, len(ts)) if ts[i] - ts[i - 1] > 5 * 288), len(ts))
         ts = ts[:hole]
-        buf, prev_t, prev_c, clean = bytearray(), ts[0] - 1, b[ts[0]][0], 0
-        for t in ts:
-            o, h, l, c = b[t]
-            if max(h, o) > prev_c * 1.05 or min(l, o) < prev_c * 0.95: clean += 1; continue  # сбойный тик
-            for v in (t - prev_t, zz(o - prev_c), h - max(o, c), min(o, c) - l, zz(c - o)): varint(buf, v)
-            prev_t, prev_c = t, c
-        (data / "m5" / f"{pair}.bin").write_bytes(buf)
-        meta.append(dict(pair=pair, scale=int(PAIRS[pair][0]), spread=PAIRS[pair][1], t0=ts[0], first=b[ts[0]][0], n=len(ts) - clean))
-        print(pair, len(ts), "свечей,", clean, "сбойных,", len(buf) // 1024, "КБ", EPOCH + dt.timedelta(minutes=ts[0] * 5), "…", EPOCH + dt.timedelta(minutes=ts[-1] * 5))
-    (data / "m5.json").write_text(json.dumps(meta, indent="\t") + "\n")
-main()
+        save(pair, {t: b[t] for t in ts}, *PAIRS[pair])
+
+if __name__ == "__main__":
+    main()

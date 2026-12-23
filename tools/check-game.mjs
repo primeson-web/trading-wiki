@@ -31,20 +31,27 @@ for (const meta of json('m5.json')) {
 		}
 	}
 	// Стык с ФРС: последний курс до архива и первая цена архива должны быть рядом
+	let gap = 0;
+	if (f.deep) {
 	const d = f.candles('D', 300), j = d.findIndex((c) => c.t >= Math.floor(meta.t0 / 288) * 288);
-	const gap = Math.abs(d[j].o / d[j - 1].c - 1); ok(gap < 0.02, `${meta.pair}: стык с ФРС ${(gap * 100).toFixed(1)}%`);
+	gap = Math.abs(d[j].o / d[j - 1].c - 1); ok(gap < 0.02, `${meta.pair}: стык с ФРС ${(gap * 100).toFixed(1)}%`);
+	}
 	const rows = [];
 	for (const pipsStop of [10, 30]) for (const rr of [1, 2, 3]) {
-		let sum = 0, sq = 0, n = 0;
+		let sum = 0, n = 0;
+		const weeks = new Map();
 		for (let i = 300; i < f.n - 3000; i += 45) for (const dir of [1, -1]) {
 			const e = f.bar(i).c, dist = pipsStop * f.pip, p = { dir, entry: e, stop: e - dir * dist, target: e + dir * dist * rr, dist, risk: 1, open: i };
 			let x = null, k = i;
 			while (!x && ++k < f.n) x = exitOn(p, f.bar(k));
 			if (!x) continue;
-			const r = resultR(p, x.price, 0); sum += r; sq += r * r; n++;
+			const r = resultR(p, x.price, 0); sum += r; n++;
+			const w = Math.floor(f.bar(i).t / 288 / 28), q = weeks.get(w) ?? [0, 0]; q[0] += r; q[1]++; weeks.set(w, q);
 		}
-		const m = sum / n; rows.push(`${pipsStop}п 1:${rr} ${m.toFixed(3)}±${Math.sqrt((sq / n - m * m) / n).toFixed(3)}`);
-		ok(m < 0.05, `${meta.pair}: случайный вход в плюсе ${m.toFixed(3)}R`);
+		// Соседние сделки живут на одном и том же движении, поэтому ошибку считаем по месяцам, а не по сделкам
+		const m = sum / n, se = Math.sqrt([...weeks.values()].reduce((a, [x, k]) => a + (x - m * k) ** 2, 0)) / n;
+		rows.push(`${pipsStop}п 1:${rr} ${m.toFixed(3)}±${se.toFixed(3)}`);
+		ok(m < Math.max(0.05, 2.5 * se), `${meta.pair}: случайный вход в плюсе ${m.toFixed(3)}R`);
 	}
 	console.log(meta.pair, meta.n, 'свечей', toDate(meta.t0).toISOString().slice(0, 10), 'стык', `${(gap * 100).toFixed(2)}%`, '| средний R до спреда:', rows.join('  '));
 	// Время: в первые 5 минут после Nonfarm размах должен быть больше, чем за полчаса до него

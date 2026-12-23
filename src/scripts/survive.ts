@@ -1,9 +1,10 @@
-// Экран и ход игры «Выживи 100 сделок». Счёт: src/lib/survive.ts, лента рынка и таймфреймы: src/lib/replay.ts.
+// Экран и ход игры «Выживи 30 сделок». Счёт: src/lib/survive.ts, лента рынка и таймфреймы: src/lib/replay.ts.
 import fedUri from '../data/h10.bin?url&inline';
 import fedMeta from '../data/h10.json';
 import m5Meta from '../data/m5.json';
 import newsData from '../data/news.json';
 import { Feed, exitOn, fedDaily, keyOf, resultR, startOf, toDate, DAY, TFS, type Bar, type News, type PairMeta, type Position, type Tf } from '../lib/replay';
+import { byId } from '../lib/instruments';
 import { apply, isDead, summarize, MAX_LEVERAGE, MODES, RISKS, START, TOTAL, type Mode, type Trade } from '../lib/survive';
 import { create2d, create3d, type Chart, type Level } from './survive-chart';
 import { drawCard, signed } from './survive-card';
@@ -19,7 +20,7 @@ const minus = (n: number, d = 1) => `${n >= 0 ? '+' : '−'}${nf(Math.abs(n), d)
 const plural = (n: number, a: string, b: string, c: string) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
 const utc = (o: Intl.DateTimeFormatOptions) => { const f = new Intl.DateTimeFormat('ru-RU', { ...o, timeZone: 'UTC' }); return (t: number) => f.format(toDate(t)); };
 const hm = utc({ hour: '2-digit', minute: '2-digit' }), wd = utc({ weekday: 'short' }), full = utc({ day: 'numeric', month: 'long', year: 'numeric' });
-const slash = (p: string) => `${p.slice(0, 3)}/${p.slice(3)}`;
+const nameOf = (p: string) => byId(p)?.name ?? p;
 const NEWS = newsData as News[];
 
 function decode(uri: string) {
@@ -66,17 +67,19 @@ export function initSurvive(root: HTMLElement) {
 	let news: News[] = [];
 	let card: Promise<Blob> | null = null;
 	let toastTimer = 0;
+	/** grab: на сколько палец промахнулся мимо линии. edge: палец у края, масштаб пора раздвинуть. */
+	let drag: { x: number; y: number; off: number; line: 'stop' | 'target' | null; slots: number; gap: number; grab: number; edge: boolean; moved: boolean } | null = null;
 
 	const eq = () => g!.trades.at(-1)?.eq ?? START;
 	const T = () => feed.bar(g!.now).t;
 	const price = () => feed.bar(g!.now).c;
-	const digits = () => (feed.meta.scale === 1000 ? 3 : 5);
+	const digits = () => Math.round(Math.log10(feed.meta.scale));
 	const pips = (d: number) => d / feed.pip;
 	const store = () => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* приватный режим: играем без сохранения */ } };
 	function load(): Save | null {
 		try {
 			const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null;
-			return s?.v === 2 && s.mode in MODES && m5Meta.some((m) => m.pair === s.pair && s.now >= 0 && s.now < m.n) && TFS.some((x) => x.id === s.tf) && s.trades.every((t) => Number.isFinite(t.eq)) ? s : null;
+			return s?.v === 2 && s.mode in MODES && m5Meta.some((m) => m.pair === s.pair && s.now >= 0 && s.now < m.n) && TFS.some((x) => x.id === s.tf) && s.trades.length <= TOTAL && s.trades.every((t) => Number.isFinite(t.eq)) ? s : null;
 		} catch { return null; }
 	}
 	function setPhase(p: typeof phase) { phase = p; root.dataset.phase = p; }
@@ -112,6 +115,12 @@ export function initSurvive(root: HTMLElement) {
 		return d < 14 ? `${d} дн. назад` : d < 60 ? `${Math.round(d / 7)} нед. назад` : d < 700 ? `${Math.round(d / 30.4)} мес. назад` : `${nf(d / 365.25, 0)} г. назад`;
 	}
 
+	/** Сколько денег принесёт закрытие на этом уровне, вместе со спредом. */
+	function cash(p: { dir: 1 | -1; stop: number; dist?: number; risk?: number }, entry: number, at: number) {
+		const r = (p.dir * (at - entry) - feed.spread) / (p.dist ?? Math.abs(entry - p.stop)), v = (eq() * (p.risk ?? g!.risk) * r) / 100;
+		return `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`;
+	}
+
 	function render(snap = false) {
 		if (!g || phase !== 'play') return;
 		const tf = g.tf;
@@ -128,15 +137,16 @@ export function initSurvive(root: HTMLElement) {
 		let split = win.length;
 		if (draft) {
 			const entry = price();
-			list.push({ level: { v: entry, kind: 'entry' }, text: entry.toFixed(f) }, { level: { v: draft.stop, kind: 'stop' }, text: `стоп ${nf(pips(Math.abs(entry - draft.stop)), 1)} п.` }, { level: { v: draft.target, kind: 'target' }, text: `цель ${nf(pips(Math.abs(draft.target - entry)), 1)} п.` });
+			list.push({ level: { v: entry, kind: 'entry' }, text: entry.toFixed(f) }, { level: { v: draft.stop, kind: 'stop' }, text: `стоп ${cash(draft, entry, draft.stop)}` }, { level: { v: draft.target, kind: 'target' }, text: `цель ${cash(draft, entry, draft.target)}` });
 		} else if (p) {
 			const ek = keyOf(tf, feed.bar(p.open).t);
 			split = Math.max(0, win.findIndex((b) => keyOf(tf, b.t) >= ek));
-			list.push({ level: { v: p.entry, kind: 'entry' }, text: 'вход' }, { level: { v: p.stop, kind: 'stop' }, text: p.stop === p.entry ? 'стоп в ноль' : 'стоп' });
-			if (p.target !== null) list.push({ level: { v: p.target, kind: 'target' }, text: 'цель' });
+			list.push({ level: { v: p.entry, kind: 'entry' }, text: 'вход' }, { level: { v: p.stop, kind: 'stop' }, text: p.stop === p.entry ? 'стоп в ноль' : `стоп ${cash(p, p.entry, p.stop)}` });
+			if (p.target !== null) list.push({ level: { v: p.target, kind: 'target' }, text: `цель ${cash(p, p.entry, p.target)}` });
 		} else if (live) list.push({ level: { v: price(), kind: 'ghost' }, text: price().toFixed(f) });
 		levels = list.map((x) => x.level);
 		tags.replaceChildren(...list.map(({ level, text }) => Object.assign(document.createElement('span'), { className: level.kind, textContent: text })));
+		if (drag?.line) [...tags.children].forEach((el, i) => el.classList.toggle('held', levels[i].kind === drag!.line));
 
 		// ось цены и времени
 		let lo = Infinity, hi = -Infinity;
@@ -159,7 +169,7 @@ export function initSurvive(root: HTMLElement) {
 		}
 		dots.replaceChildren(...marks.map((m) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Новость: ${m.list[0].title}`); b.onclick = () => openNews(m.list); return b; }));
 
-		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap });
+		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap, hold: !!drag?.line && !drag.edge });
 		$('live-btn').hidden = live;
 	}
 
@@ -175,7 +185,7 @@ export function initSurvive(root: HTMLElement) {
 		$('left').textContent = `до конца игры ${money(Math.max(0, e - floor))}`;
 		$('life').style.setProperty('--life', `${Math.min(1, Math.max(0, (e - floor) / (START - floor)))}`);
 		[...$('cells').children].forEach((el, i) => { const t = g!.trades[i]; (el as HTMLElement).dataset.r = t ? (t.r > 0 ? 'pos' : 'neg') : ''; });
-		$('pair').textContent = slash(g!.pair);
+		$('pair').textContent = nameOf(g!.pair);
 		const day = Math.floor(T() / DAY) - Math.floor(feed.bar(g!.starts.at(-1)!).t / DAY) + 1;
 		$('clock').textContent = `день ${day}, ${wd(T() + 1)} ${hm(T() + 1)}`;
 		root.dataset.pos = p ? 'open' : draft ? 'draft' : 'flat';
@@ -204,10 +214,10 @@ export function initSurvive(root: HTMLElement) {
 		if (!draft) return;
 		const entry = price(), dist = Math.abs(entry - draft.stop), size = (eq() * g!.risk) / 100 / (dist / entry), lev = size / eq(), rr = Math.abs(draft.target - entry) / dist;
 		root.querySelectorAll<HTMLButtonElement>('[data-risk]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.risk! === g!.risk)));
-		$('stop-v').textContent = `${nf(pips(dist), 1)} п.`;
+		$('stop-v').textContent = `${nf(pips(dist), pips(dist) < 100 ? 1 : 0)} п.`;
 		$('rr-v').textContent = `1:${nf(rr, 1)}`;
 		const over = lev > MAX_LEVERAGE;
-		$('vol').textContent = over ? `Плечо вышло 1:${nf(lev)}, а можно до 1:${MAX_LEVERAGE}. Поставь стоп дальше или снизь риск.` : `Объём ${money(size)}, плечо 1:${nf(lev, 1)}. По стопу потеряешь около ${money((eq() * g!.risk * (1 + feed.spread / dist)) / 100)}.`;
+		$('vol').textContent = over ? `Плечо вышло 1:${nf(lev)}, а можно до 1:${MAX_LEVERAGE}. Поставь стоп дальше или снизь риск.` : `Объём ${money(size)}, плечо 1:${nf(lev, 1)}`;
 		$('vol').dataset.bad = over ? '1' : '';
 		const b = $<HTMLButtonElement>('confirm');
 		b.disabled = over;
@@ -221,6 +231,7 @@ export function initSurvive(root: HTMLElement) {
 	function propose(dir: 1 | -1) {
 		if (g!.pos || busy) return;
 		playing = false; off = 0;
+		$('toast').classList.remove('on');
 		// Стоп по умолчанию: полтора обычных размаха свечи выбранного таймфрейма, но не ближе восьми спредов
 		const last = feed.candles(g!.tf, g!.now).slice(-15, -1);
 		const range = last.reduce((a, b) => a + b.h - b.l, 0) / Math.max(1, last.length);
@@ -330,14 +341,14 @@ export function initSurvive(root: HTMLElement) {
 		const { trades, mode, seed, pair } = g!, s = summarize(trades, mode);
 		root.dataset.win = String(!s.dead);
 		$('e-sum').dataset.up = String(s.final >= START);
-		$('e-title').textContent = s.dead ? `Конец на ${s.n}-й сделке` : '100 сделок пройдено';
+		$('e-title').textContent = s.dead ? `Конец на ${s.n}-й сделке` : `${TOTAL} ${plural(TOTAL, 'сделка', 'сделки', 'сделок')} пройдено`;
 		$('e-sum').textContent = `${money(s.final)} (${signed((s.final / START - 1) * 100)})`;
 		$('e-dd').textContent = `−${nf(s.maxDD * 100, 1)}%`;
 		$('e-win').textContent = `${nf((s.wins / s.n) * 100)}%`;
 		$('e-r').textContent = `${minus(s.avgR, 2)}R`;
 		$('e-streak').textContent = `${s.lossStreak}`;
 		$('e-when').replaceChildren(...g!.spans.map(([a, b]) => Object.assign(document.createElement('li'), { textContent: Math.floor(a / DAY) === Math.floor(b / DAY) ? full(a) : `${full(a)} – ${full(b)}` })));
-		$('e-pair').textContent = slash(pair);
+		$('e-pair').textContent = nameOf(pair);
 		const notes: string[] = [];
 		if (trades.some((t) => t.risk !== 1)) notes.push(s.at1Dead
 			? `Те же сделки с риском 1%: счёт закончился бы на ${s.at1Dead}-й. Тут дело не только в риске.`
@@ -345,7 +356,7 @@ export function initSurvive(root: HTMLElement) {
 		if (s.tilt > 0) notes.push(`После убытка риск повышался ${s.tilt} ${plural(s.tilt, 'раз', 'раза', 'раз')}. Эти сделки вместе дали ${minus(s.tiltR)}R.`);
 		const days = g!.spans.reduce((a, [x, y]) => a + Math.max(1, Math.ceil(((y - x) / DAY / 7) * 5)), 0);
 		if (s.n / days > 5) notes.push(`В среднем ${nf(s.n / days)} сделок за торговый день. Чем их больше, тем больше уходит на спред.`);
-		notes.push(s.dead ? (s.n === 1 ? 'Одной сделки хватило. Ни одна сделка не должна решать судьбу счёта.' : 'Серия убытков бывает у всех. Вопрос в том, какую серию выдержит счёт.') : 'По 100 сделкам ещё нельзя отличить умение от удачи. Но счёт жив, и это главное.');
+		notes.push(s.dead ? (s.n === 1 ? 'Одной сделки хватило. Ни одна сделка не должна решать судьбу счёта.' : 'Серия убытков бывает у всех. Вопрос в том, какую серию выдержит счёт.') : `По ${TOTAL} сделкам ещё нельзя отличить умение от удачи. Но счёт жив, и это главное.`);
 		$('e-notes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
 
 		let prev = START;
@@ -363,7 +374,7 @@ export function initSurvive(root: HTMLElement) {
 	async function share() {
 		const s = summarize(g!.trades, g!.mode), btn = $('share');
 		const text = `${s.dead ? `Мой счёт продержался ${s.n} из ${TOTAL} сделок.` : `Мой счёт пережил ${TOTAL} сделок.`} Попробуй на том же отрезке рынка:`;
-		const file = await card?.then((b) => new File([b], 'vyzhivi-100-sdelok.png', { type: 'image/png' })).catch(() => null);
+		const file = await card?.then((b) => new File([b], 'vyzhivi-30-sdelok.png', { type: 'image/png' })).catch(() => null);
 		try {
 			if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `${text} ${link.href}` });
 			if (navigator.share) return await navigator.share({ text, url: link.href });
@@ -377,7 +388,7 @@ export function initSurvive(root: HTMLElement) {
 	async function saveCard() {
 		const b = await card;
 		if (!b) return;
-		const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: 'vyzhivi-100-sdelok.png' });
+		const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: 'vyzhivi-30-sdelok.png' });
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 	}
@@ -391,11 +402,12 @@ export function initSurvive(root: HTMLElement) {
 			const f = await getFeed(pair);
 			if (id !== runId) return;
 			feed = f; g = make(f);
-			news = NEWS.filter((n) => n.cur.some((c) => c === 'USD' || pair.includes(c)));
+			news = NEWS.filter((n) => n.cur.some((c) => byId(pair)!.cur.includes(c)));
 			draft = null; off = 0; playing = false; busy = false;
 			setPhase('play');
 			store(); refresh(true);
 			if (over()) finish();
+			else if (!g.trades.length && !g.pos && g.segment === 0 && g.now === g.starts[0]) toast('Листай свечи и жди своего момента. Входить не обязательно.');
 		} catch (e) {
 			console.error(e);
 			$('err').hidden = false;
@@ -411,11 +423,12 @@ export function initSurvive(root: HTMLElement) {
 		setPhase('intro');
 		const s = load(), alive = s && !isDead(s.trades.at(-1)?.eq ?? START, s.mode) && s.trades.length < TOTAL;
 		$('resume').hidden = !alive;
-		if (alive) $('resume').textContent = `Продолжить: ${slash(s.pair)}, ${s.trades.length} из ${TOTAL}`;
+		if (alive) $('resume').textContent = `Продолжить: ${nameOf(s.pair)}, ${s.trades.length} из ${TOTAL}`;
 		$('invite').hidden = !invited; $('err').hidden = true;
 		if (invited) root.querySelector<HTMLInputElement>(`[name=pair][value=${invited.pair}]`)!.checked = true;
+		if (invited && !byId(invited.pair)?.main) $<HTMLDetailsElement>('more').open = true;
 		tags.replaceChildren(); axis.replaceChildren(); dots.replaceChildren(); levels = []; marks = [];
-		getFeed('EURUSD').then((f) => {
+		getFeed(invited?.pair ?? 'EURUSD').then((f) => {
 			if (phase !== 'intro') return;
 			const i = startOf(f, invited?.seed ?? newSeed(), 0);
 			chart.set({ candles: f.candles('H4', i).slice(-44), slots: 44, split: 0, levels: [], span: f.pip, orbit: true, snap: true });
@@ -452,34 +465,41 @@ export function initSurvive(root: HTMLElement) {
 		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
 		if (!b) { if (e.target === $('sheet')) acts.shut(); return; }
 		if (b.dataset.act) acts[b.dataset.act]();
-		else if (b.dataset.tf && g) { g.tf = b.dataset.tf as Tf; off = 0; store(); refresh(true); }
+		else if (b.dataset.tf && g) {
+			g.tf = b.dataset.tf as Tf; off = 0; store(); refresh(true);
+			if (!feed.deep && (g.tf === 'W' || g.tf === 'MN')) toast('У этого инструмента история в архиве короткая, свечей мало');
+		}
 		else if (b.dataset.risk && g) { g.risk = +b.dataset.risk; store(); refresh(); }
 	});
 
 	// Прокрутка пальцем, масштаб щипком и колесом, перетаскивание стопа и цели
 	const touches = new Map<number, PointerEvent>();
-	let drag: { x: number; off: number; line: 'stop' | 'target' | null; slots: number; gap: number } | null = null;
 	const gap = () => { const [a, b] = [...touches.values()]; return b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0; };
+	const lineY = (l: Level) => chart.yOf(l.v);
+	function place(line: 'stop' | 'target', v: number) {
+		const px = price(), d = draft!.dir * (v - px);
+		if (line === 'stop') draft!.stop = px - draft!.dir * Math.min(px * 0.2, Math.max(minDist(), -d));
+		else draft!.target = px + draft!.dir * Math.max(minDist(), d);
+		g!.rr = Math.abs(draft!.target - px) / Math.abs(px - draft!.stop);
+	}
 	const zoom = (n: number) => { slots = Math.round(Math.min(160, Math.max(24, n))); render(true); };
 	stage.addEventListener('pointerdown', (e) => {
 		if (phase !== 'play' || (e.target as HTMLElement).closest('button')) return;
 		touches.set(e.pointerId, e); stage.setPointerCapture(e.pointerId);
 		const y = e.clientY - stage.getBoundingClientRect().top;
-		const near = levels.filter((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(chart.yOf(l.v) - y) < 18).sort((a, b) => Math.abs(chart.yOf(a.v) - y) - Math.abs(chart.yOf(b.v) - y))[0];
-		drag = { x: e.clientX, off, line: near && touches.size === 1 && (draft || g!.pos) ? (near.kind as 'stop' | 'target') : null, slots, gap: gap() };
+		const near = levels.filter((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(lineY(l) - y) < 26).sort((a, b) => Math.abs(lineY(a) - y) - Math.abs(lineY(b) - y))[0];
+		const line = near && touches.size === 1 && !playing && !busy && (draft || g!.pos) ? (near.kind as 'stop' | 'target') : null;
+		drag = { x: e.clientX, y: e.clientY, off, line, slots, gap: gap(), grab: line ? chart.yOf(near.v) - y : 0, edge: false, moved: touches.size > 1 };
+		if (line) { navigator.vibrate?.(8); render(); }
 	});
 	stage.addEventListener('pointermove', (e) => {
 		if (!drag || !touches.has(e.pointerId)) return;
 		touches.set(e.pointerId, e);
 		if (touches.size === 2) { if (drag.gap) zoom((drag.slots * drag.gap) / Math.max(20, gap())); return; }
 		if (drag.line) {
-			const v = chart.valueAt(e.clientY - stage.getBoundingClientRect().top), px = price();
-			if (draft) {
-				const d = draft.dir * (v - px);
-				if (drag.line === 'stop') draft.stop = px - draft.dir * Math.min(px * 0.2, Math.max(minDist(), -d));
-				else draft.target = px + draft.dir * Math.max(feed.spread, d);
-				g!.rr = Math.abs(draft.target - px) / Math.abs(px - draft.stop);
-			} else if (g!.pos) {
+			const y = e.clientY - stage.getBoundingClientRect().top + drag.grab, v = chart.valueAt(y), px = price();
+			drag.edge = y < 70 || y > stage.clientHeight - 40;
+			if (draft) place(drag.line, v); else if (g!.pos) {
 				const p = g!.pos;
 				// Открытый стоп можно только подтягивать, отодвигать нельзя
 				if (drag.line === 'stop') { const s = p.dir > 0 ? Math.min(v, px - feed.spread) : Math.max(v, px + feed.spread); if (p.dir * (s - p.stop) > 0) p.stop = s; }
@@ -488,10 +508,23 @@ export function initSurvive(root: HTMLElement) {
 			refresh();
 			return;
 		}
+		if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
+		if (!drag.moved) return;
 		off = Math.max(0, drag.off + (e.clientX - drag.x) / (stage.clientWidth / slots));
 		render(true);
 	});
-	const up = (e: PointerEvent) => { touches.delete(e.pointerId); if (drag?.line) store(); drag = touches.size ? { ...drag!, x: [...touches.values()][0].clientX, off, line: null, gap: 0 } : null; };
+	const up = (e: PointerEvent) => { 
+		if (!touches.delete(e.pointerId) || !drag) return;
+		const { line, moved } = drag, tap = e.type === 'pointerup' && !line && !moved && !touches.size;
+		const rest = [...touches.values()][0];
+		drag = rest ? { ...drag, x: rest.clientX, y: rest.clientY, off, line: null, gap: 0, moved: true } : null;
+		// Короткое нажатие по графику ставит туда стоп или цель: с какой стороны от цены, та линия и переедет
+		if (tap && draft && off < 0.5) {
+			const v = chart.valueAt(e.clientY - stage.getBoundingClientRect().top);
+			place(draft.dir * (v - price()) < 0 ? 'stop' : 'target', v);
+		}
+		if (line || (tap && draft)) { store(); refresh(); }
+	};
 	stage.addEventListener('pointerup', up);
 	stage.addEventListener('pointercancel', up);
 	stage.addEventListener('wheel', (e) => {

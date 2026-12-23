@@ -17,7 +17,7 @@ export async function drawCard(trades: Trade[], s: Summary, mode: Mode, url: str
 	c.fillStyle = g; c.fillRect(0, 0, 1080, 1920);
 
 	const text = (str: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left') => { c.font = font; c.fillStyle = color; c.textAlign = align; c.fillText(str, x, y); };
-	text('Игра «Выживи 100 сделок»', 80, 210, `600 38px ${T}`, '#ffd166');
+	text('Игра «Выживи 30 сделок»', 80, 210, `600 38px ${T}`, '#ffd166');
 	text(s.dead ? 'Счёт не дожил' : 'Счёт дожил', 80, 330, `700 88px ${F}`, '#e8edf5');
 	text(s.dead ? `Конец на ${s.n}-й из ${TOTAL}` : `${TOTAL} сделок пройдено`, 80, 425, `700 58px ${F}`, main);
 
