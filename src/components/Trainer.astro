@@ -1,0 +1,164 @@
+---
+// Тренажёр для новичка: 10 ситуаций за раунд. Данные: src/data/trainer.ts.
+---
+
+<div class="pfx-tool not-content" data-trainer>
+	<div class="pfx-tr-top"><span class="pfx-tool-head" data-o="title">Тренажёр</span><span data-o="count"></span></div>
+	<div class="pfx-tr-dots" data-o="dots" aria-hidden="true"></div>
+	<div data-o="stage"></div>
+	<noscript>Тренажёру нужен JavaScript.</noscript>
+	<p class="pfx-tool-note">Графики и цифры придуманы для учёбы. Это не сигналы и не совет открывать сделку.</p>
+</div>
+
+<script>
+	import { makeRound, TOPICS, type Candle, type Chart, type Task, type Topic } from '../data/trainer';
+	const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+	const NS = 'http://www.w3.org/2000/svg';
+	const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+		const e = document.createElement(tag);
+		if (cls) e.className = cls;
+		if (text) e.textContent = text;
+		return e;
+	};
+
+	function chartSvg(ch: Chart) {
+		const W = 640, H = 320, R = 74, all = [...ch.candles, ...ch.after];
+		const prices = [...all.flatMap((c) => [c[1], c[2]]), ...ch.levels.map((l) => l.price)];
+		const lo = Math.min(...prices) - 3, hi = Math.max(...prices) + 3;
+		const step = (W - R - 10) / all.length;
+		const y = (p: number) => 8 + (1 - (p - lo) / (hi - lo)) * (H - 16);
+		const svg = document.createElementNS(NS, 'svg');
+		svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+		svg.setAttribute('class', 'pfx-tr-chart');
+		svg.setAttribute('role', 'img');
+		svg.setAttribute('aria-label', `График. ${ch.side === 'long' ? 'Покупка' : 'Продажа'} по ${ch.entry}. Варианты стопа: ${ch.levels.map((l) => `${l.label} на ${l.price}`).join(', ')}. Последний ${ch.side === 'long' ? 'минимум' : 'максимум'}: ${ch.side === 'long' ? Math.min(...ch.candles.slice(-3).map((c) => c[2])) : Math.max(...ch.candles.slice(-3).map((c) => c[1]))}.`);
+		const add = (tag: string, a: Record<string, string | number>, text = '') => {
+			const e = document.createElementNS(NS, tag);
+			for (const k in a) e.setAttribute(k, String(a[k]));
+			if (text) e.textContent = text;
+			svg.append(e);
+			return e;
+		};
+		const candle = (c: Candle, i: number, cls: string) => {
+			const x = 10 + i * step + step / 2, up = c[3] >= c[0], w = Math.min(22, step * 0.62);
+			const k = `${up ? 'up' : 'down'} ${cls}`;
+			add('line', { x1: x, x2: x, y1: y(c[1]), y2: y(c[2]), class: k });
+			add('rect', { x: x - w / 2, width: w, y: y(Math.max(c[0], c[3])), height: Math.max(2, y(Math.min(c[0], c[3])) - y(Math.max(c[0], c[3]))), rx: 2, class: k });
+		};
+		ch.candles.forEach((c, i) => candle(c, i, ''));
+		const x0 = 10 + (ch.candles.length - 1) * step;
+		const level = (p: number, text: string, cls: string) => {
+			add('line', { x1: x0, x2: W - R, y1: y(p), y2: y(p), class: `lvl ${cls}` });
+			add('text', { x: W - R + 6, y: y(p) + 5, class: cls }, text);
+		};
+		level(ch.entry, 'вход', 'entry');
+		ch.levels.forEach((l) => level(l.price, l.label, 'opt'));
+		return { svg, reveal: () => ch.after.forEach((c, i) => candle(c, ch.candles.length + i, 'after')) };
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-trainer]').forEach((root) => {
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		const stage = o('stage');
+		let round: Task[] = [], i = 0, results: boolean[] = [];
+
+		function dots() {
+			o('dots').replaceChildren(...round.map((_, k) => {
+				const d = el('i');
+				d.dataset.s = k < results.length ? (results[k] ? 'ok' : 'bad') : k === i ? 'now' : '';
+				return d;
+			}));
+		}
+
+		function intro() {
+			const p = el('p', 'pfx-tr-text', '10 коротких ситуаций: где стоп, какой объём, входить ли перед новостью. После каждого ответа объяснение, почему так.');
+			const b = el('button', 'pfx-primary', 'Начать');
+			b.type = 'button';
+			b.addEventListener('click', start);
+			stage.replaceChildren(p, b);
+		}
+
+		function start() {
+			round = makeRound(Math.random, new Set(round.map((t) => t.id)));
+			i = 0; results = [];
+			show(true);
+		}
+
+		function show(focus: boolean) {
+			const t = round[i];
+			o('title').textContent = TOPICS[t.topic].name;
+			o('count').textContent = `${i + 1} из ${round.length}`;
+			dots();
+			const text = el('p', 'pfx-tr-text', t.text);
+			const ask = el('p', 'pfx-tr-ask', t.ask);
+			ask.tabIndex = -1;
+			const chart = t.chart && chartSvg(t.chart);
+			const opts = el('div', 'pfx-opts');
+			const fb = el('div', 'pfx-tr-fb');
+			fb.setAttribute('aria-live', 'polite');
+			const buttons = t.options.map((op) => {
+				const b = el('button', '', op.t);
+				b.type = 'button';
+				b.addEventListener('click', () => {
+					const ok = !!op.ok;
+					results.push(ok);
+					buttons.forEach((x, k) => {
+						x.disabled = true;
+						if (t.options[k].ok) x.classList.add('ok');
+					});
+					if (!ok) b.classList.add('bad');
+					chart?.reveal();
+					const right = t.options.find((x) => x.ok)!;
+					const v = el('div', 'pfx-verdict');
+					v.dataset.level = ok ? 'ok' : 'bad';
+					v.append(el('b', '', ok ? 'Верно.' : 'Не совсем.'), el('span', '', op.why));
+					fb.append(v);
+					if (!ok) fb.append(el('p', 'pfx-tr-more', `Правильно: ${right.t}. ${right.why}`));
+					if (t.chart) fb.append(el('p', 'pfx-tr-more', `Что было дальше. ${t.chart.afterNote}`));
+					const next = el('button', 'pfx-primary', i + 1 < round.length ? 'Дальше' : 'Результат');
+					next.type = 'button';
+					next.addEventListener('click', () => { i++; if (i < round.length) show(true); else finish(); });
+					fb.append(next);
+					next.focus({ preventScroll: true });
+					dots();
+				});
+				return b;
+			});
+			opts.append(...buttons);
+			stage.replaceChildren(text, ...(chart ? [chart.svg] : []), ask, opts, fb);
+			if (focus) {
+				ask.focus({ preventScroll: true });
+				if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+			}
+		}
+
+		function finish() {
+			const right = results.filter(Boolean).length;
+			o('title').textContent = 'Результат';
+			o('count').textContent = `${right} из ${round.length}`;
+			dots();
+			const head = el('p', 'pfx-tr-ask', right === round.length ? 'Без ошибок.' : right >= 7 ? 'Хорошая база.' : right >= 4 ? 'Есть что подтянуть.' : 'Начни с теории, это нормально.');
+			head.tabIndex = -1;
+			const list = el('ul', 'pfx-checks');
+			for (const topic of Object.keys(TOPICS) as Topic[]) {
+				const idx = round.flatMap((t, k) => (t.topic === topic ? [k] : []));
+				const good = idx.filter((k) => results[k]).length;
+				const li = el('li', '', `${TOPICS[topic].name}: ${good} из ${idx.length}. `);
+				li.dataset.level = good === idx.length ? 'ok' : good ? 'warn' : 'bad';
+				if (good < idx.length) {
+					const a = el('a', '', `Прочитать: ${TOPICS[topic].read}`);
+					a.href = base + TOPICS[topic].href;
+					li.append(a);
+				}
+				list.append(li);
+			}
+			const note = el('p', 'pfx-tr-more', 'Верные ответы здесь не значат, что пора торговать на деньги. Следующий шаг это демо-счёт и журнал.');
+			const again = el('button', 'pfx-primary', 'Новый раунд');
+			again.type = 'button';
+			again.addEventListener('click', start);
+			stage.replaceChildren(head, list, note, again);
+			head.focus({ preventScroll: true });
+			if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+		}
+		intro();
+	});
+</script>

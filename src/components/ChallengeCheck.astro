@@ -1,0 +1,269 @@
+---
+// Проверка готовности к челленджу: шанс пройти по правилам фирмы и ожидаемые траты. Всё считается в браузере.
+import { PRESETS } from '../data/prop-rules';
+---
+
+<div class="pfx-tool not-content" data-chcheck>
+	<div class="pfx-tool-head">Готов ли ты к челленджу</div>
+
+	<h3 class="pfx-step">1. Твоя статистика</h3>
+	<div class="pfx-tabs" role="group" aria-label="Как ввести статистику">
+		<button type="button" data-mode="simple" aria-pressed="true">Винрейт и RR</button>
+		<button type="button" data-mode="list" aria-pressed="false">Список сделок в R</button>
+	</div>
+	<div class="pfx-grid" data-pane="simple">
+		<label>Винрейт, %<input name="w" type="number" inputmode="decimal" min="1" max="99" step="1" value="45" /></label>
+		<label>Средний выигрыш, R<input name="rr" type="number" inputmode="decimal" min="0.1" max="20" step="0.1" value="1.5" /></label>
+		<label>По скольким сделкам посчитано<input name="n" type="number" inputmode="numeric" min="5" max="5000" step="1" value="60" /></label>
+	</div>
+	<div data-pane="list" hidden>
+		<label class="pfx-area">Результаты сделок в R через пробел или с новой строки
+			<textarea name="list" rows="4" placeholder="1.5 -1 -1 2 0.4 -1 …" spellcheck="false"></textarea>
+		</label>
+		<p class="pfx-tool-note" data-o="listinfo" aria-live="polite"></p>
+	</div>
+	<div class="pfx-grid pfx-gap">
+		<label>Риск на сделку, %<input name="risk" type="number" inputmode="decimal" min="0.05" max="10" step="0.05" value="1" /></label>
+		<label>Сделок в день<input name="perDay" type="number" inputmode="numeric" min="1" max="20" step="1" value="2" /></label>
+		<label>Издержки на сделку, R<input name="cost" type="number" inputmode="decimal" min="0" max="1" step="0.01" value="0.05" /></label>
+		<label>Стоп дня после убытков (0 = нет)<input name="stopAfter" type="number" inputmode="numeric" min="0" max="20" step="1" value="2" /></label>
+	</div>
+
+	<h3 class="pfx-step">2. Правила челленджа</h3>
+	<div class="pfx-grid">
+		<label>Фирма
+			<select name="preset">
+				<option value="custom">Свои цифры</option>
+				{PRESETS.map((p) => <option value={p.id}>{p.name}</option>)}
+			</select>
+		</label>
+		<label>Цель, этап 1, %<input name="t1" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="8" /></label>
+		<label>Цель, этап 2, % (0 = нет этапа)<input name="t2" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="5" /></label>
+		<label>Дневной лимит, % (0 = нет)<input name="daily" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="5" /></label>
+		<label>Общий лимит, %<input name="max" type="number" inputmode="decimal" min="1" max="50" step="0.5" value="10" /></label>
+		<label>Тип общего лимита
+			<select name="trailing">
+				<option value="0">От начального баланса</option>
+				<option value="1">Трейлинговый, по концу дня</option>
+			</select>
+		</label>
+		<label>Минимум дней на этап<input name="minDays" type="number" inputmode="numeric" min="0" max="60" step="1" value="0" /></label>
+		<label>Лучший день, % прибыли (0 = нет)<input name="bestDay" type="number" inputmode="decimal" min="0" max="100" step="5" value="0" /></label>
+		<label>Цена попытки, $<input name="fee" type="number" inputmode="decimal" min="0" step="1" value="100" /></label>
+	</div>
+	<p class="pfx-tool-note" data-o="source"></p>
+
+	<h3 class="pfx-step">3. Что получается</h3>
+	<div data-o="error" class="pfx-verdict" data-level="bad" role="alert" hidden></div>
+	<div data-out>
+		<div class="pfx-verdict" aria-live="polite"><b data-o="vt"></b><span data-o="vd"></span></div>
+		<div class="pfx-split" data-o="split" role="img"></div>
+		<div class="pfx-split-legend" data-o="legend"></div>
+		<div class="pfx-result pfx-even" style="--cols: 4">
+			<div><span>Шанс пройти по модели</span><b data-o="pass">—</b></div>
+			<div><span>С учётом размера статистики</span><b data-o="range">—</b></div>
+			<div><span>Без преимущества, на везении</span><b data-o="luck">—</b></div>
+			<div><span>Ожидание после издержек</span><b data-o="exp">—</b></div>
+			<div><span>Торговых дней (медиана)</span><b data-o="days">—</b></div>
+			<div><span>Попыток до прохождения в среднем</span><b data-o="att">—</b></div>
+			<div><span>Траты в среднем</span><b data-o="spend">—</b></div>
+			<div><span>Траты, если не везёт</span><b data-o="spend90">—</b></div>
+		</div>
+		<ul class="pfx-checks" data-o="checks"></ul>
+		<h4 class="pfx-sub">Тот же план с другим риском на сделку</h4>
+		<div class="pfx-riskrows" data-o="risks"></div>
+	</div>
+	<p class="pfx-tool-note">Это модель, а не обещание. Сделки в ней независимы, плавающий убыток, проскальзывание и ошибки не учтены, поэтому в жизни шанс обычно ниже. Попытка, не закончившаяся за 500 торговых дней, считается неудачной. «Если не везёт» значит, что 9 из 10 таких трейдеров прошли бы за эту сумму или дешевле. Пройти челлендж ещё не значит получить выплату.</p>
+</div>
+
+<script>
+	import { attempts, estimate, fromWinrate, lossesThatFit, mean, noEdge, parseR, passRange, type Plan, type Rules } from '../lib/challenge';
+	import { PRESETS } from '../data/prop-rules';
+	const num = (n: number, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d });
+	const pc = (x: number) => (x > 0 && x < 0.01 ? '<1%' : x < 1 && x > 0.99 ? '>99%' : `${Math.round(x * 100)}%`);
+	const plural = (n: number, one: string, few: string, many: string) => {
+		const a = n % 10, b = n % 100;
+		return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+	};
+	const RISKS = [0.25, 0.5, 1, 1.5, 2, 3];
+
+	document.querySelectorAll<HTMLElement>('[data-chcheck]').forEach((root) => {
+		const field = (n: string) => root.querySelector(`[name=${n}]`) as HTMLInputElement;
+		const v = (n: string) => parseFloat(field(n).value.replace(',', '.'));
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		const RULE_FIELDS = ['t1', 't2', 'daily', 'max', 'trailing', 'minDays', 'bestDay'];
+		let mode = 'simple';
+
+		function applyPreset() {
+			const p = PRESETS.find((x) => x.id === field('preset').value);
+			const src = o('source');
+			src.replaceChildren();
+			if (!p) {
+				src.textContent = 'Цифры выше условные. Возьми настоящие из правил своей фирмы.';
+				return;
+			}
+			const set = (n: string, x: number) => (field(n).value = String(+x.toFixed(4)));
+			set('t1', p.targets[0] * 100); set('t2', (p.targets[1] ?? 0) * 100);
+			set('daily', p.daily * 100); set('max', p.maxLoss * 100);
+			field('trailing').value = p.trailing ? '1' : '0';
+			set('minDays', p.minDays); set('bestDay', p.bestDay * 100);
+			const a = document.createElement('a');
+			a.href = p.source; a.textContent = 'правилами на сайте фирмы'; a.rel = 'noopener nofollow'; a.target = '_blank';
+			const old = (Date.now() - Date.parse(p.checked)) / 864e5 > 60;
+			src.append('Сверено с ', a, ` ${p.checked.split('-').reverse().join('.')}. `, old ? 'Это было давно, обязательно перепроверь. ' : 'Перед покупкой перепроверь. ', p.note ?? '');
+		}
+
+		// Ошибки ввода: текст или null
+		function read(): { rules: Rules; plan: Plan; n: number; fee: number } | string {
+			let results: number[], n: number;
+			if (mode === 'simple') {
+				const w = v('w'), rr = v('rr');
+				n = Math.round(v('n'));
+				if (!(w > 0 && w < 100)) return 'Винрейт должен быть больше 0 и меньше 100%.';
+				if (!(rr > 0 && rr <= 20)) return 'Средний выигрыш должен быть от 0,1 до 20R.';
+				if (!(n >= 5)) return 'Нужно хотя бы 5 сделок.';
+				n = Math.min(n, 5000);
+				results = fromWinrate(w / 100, rr);
+			} else {
+				const p = parseR(field('list').value);
+				results = p.values; n = results.length;
+				o('listinfo').textContent = n || p.skipped
+					? `Распознано ${n} ${plural(n, 'сделка', 'сделки', 'сделок')}${p.skipped ? `, пропущено непонятных значений: ${p.skipped}` : ''}.`
+					: 'R это результат, делённый на риск: рискнул $50, заработал $75, значит 1.5.';
+				if (n < 10) return 'Вставь хотя бы 10 сделок. Чем больше, тем честнее оценка.';
+				if (n > 5000) return 'Слишком длинный список. Оставь последние 5000 сделок.';
+			}
+			const risk = v('risk') / 100, perDay = v('perDay'), cost = v('cost'), stopAfter = v('stopAfter');
+			if (!(risk > 0 && risk <= 0.1)) return 'Риск на сделку должен быть больше 0 и не больше 10%.';
+			if (!(Number.isInteger(perDay) && perDay >= 1 && perDay <= 20)) return 'Сделок в день: целое число от 1 до 20.';
+			if (!(cost >= 0 && cost <= 1)) return 'Издержки на сделку: от 0 до 1R.';
+			if (!(Number.isInteger(stopAfter) && stopAfter >= 0)) return 'Стоп дня: целое число, 0 выключает правило.';
+			const t1 = v('t1') / 100, t2 = v('t2') / 100, daily = v('daily') / 100, maxLoss = v('max') / 100, minDays = v('minDays'), bestDay = v('bestDay') / 100, fee = v('fee');
+			if (!(t1 > 0 && t1 <= 1 && t2 >= 0 && t2 <= 1)) return 'Проверь цели по прибыли.';
+			if (!(maxLoss > 0 && maxLoss <= 1 && daily >= 0 && daily <= 1)) return 'Проверь лимиты убытка.';
+			if (!(minDays >= 0 && minDays <= 60)) return 'Минимум дней: от 0 до 60.';
+			if (!(bestDay >= 0 && bestDay <= 1)) return 'Лучший день: от 0 до 100%.';
+			if (!(fee >= 0)) return 'Проверь цену попытки.';
+			return {
+				rules: { targets: t2 > 0 ? [t1, t2] : [t1], daily, maxLoss, trailing: field('trailing').value === '1', minDays, bestDay },
+				plan: { results, risk, perDay, cost, stopAfter }, n, fee,
+			};
+		}
+
+		function run() {
+			const input = read();
+			const bad = typeof input === 'string';
+			o('error').hidden = !bad;
+			(root.querySelector('[data-out]') as HTMLElement).hidden = bad;
+			if (bad) { o('error').textContent = input; return; }
+			const { rules, plan, n, fee } = input;
+			const e = estimate(rules, plan);
+			const luck = estimate(rules, { ...plan, results: noEdge(plan.results) }).pass;
+			const [lo, hi] = passRange(rules, plan, n);
+			const exp = mean(plan.results) - plan.cost;
+			const att = attempts(e.pass);
+
+			o('pass').textContent = pc(e.pass);
+			o('range').textContent = pc(lo) === pc(hi) ? pc(lo) : `${pc(lo).replace('%', '')}–${pc(hi)}`;
+			o('luck').textContent = pc(luck);
+			o('exp').textContent = `${exp >= 0 ? '+' : '−'}${num(Math.abs(exp), 2)}R`;
+			o('exp').dataset.sign = exp > 0 ? 'pos' : 'neg';
+			o('days').textContent = e.medianDays === null ? '—' : num(e.medianDays);
+			const far = !att || att.average > 100;
+			o('att').textContent = far ? 'больше 100' : num(att.average, 1);
+			o('spend').textContent = far ? '—' : `$${num(att.average * fee)}`;
+			o('spend90').textContent = far ? '—' : `$${num(att.for90 * fee)}`;
+
+			// Полоса исходов
+			const parts: [string, number, string][] = [
+				['pass', e.pass, 'прошёл'], ['daily', e.daily, 'дневной лимит'], ['max', e.max, 'общий лимит'], ['timeout', e.timeout, 'не закончил'],
+			];
+			const shown = parts.filter(([, x]) => x > 0);
+			o('split').replaceChildren(...shown.map(([k, x]) => {
+				const i = document.createElement('i');
+				i.dataset.k = k; i.style.flexGrow = String(x);
+				return i;
+			}));
+			o('split').setAttribute('aria-label', shown.map(([, x, t]) => `${t} ${pc(x)}`).join(', '));
+			o('legend').replaceChildren(...shown.map(([k, x, t]) => {
+				const s = document.createElement('span');
+				s.dataset.k = k; s.textContent = `${t} ${pc(x)}`;
+				return s;
+			}));
+
+			// Вердикт
+			let level = 'warn', title = '', text = '';
+			if (exp <= 0) {
+				level = 'bad'; title = 'Пока рано.';
+				text = `Система после издержек теряет ${num(Math.abs(exp), 2)}R на сделку. Пройти можно только на везении, а на длинной дистанции счёт уйдёт в минус.`;
+			} else if (n < 50) {
+				title = 'Мало данных.';
+				text = `${n} ${plural(n, 'сделка', 'сделки', 'сделок')} не показывают, есть ли у системы преимущество. Собери хотя бы 100 по одним правилам и вернись.`;
+			} else if (lo < luck) {
+				title = 'Преимущество не доказано.';
+				text = 'По такой истории нельзя отличить систему от везения: нижняя граница шанса не лучше, чем у трейдера без преимущества.';
+			} else if (e.pass < 0.5) {
+				title = 'Преимущество есть, но план слабый.';
+				text = 'Чаще всего такая попытка заканчивается нарушением лимита. Посмотри ниже, что меняет риск на сделку.';
+			} else {
+				level = 'ok'; title = 'Цифры на твоей стороне.';
+				text = `Но примерно ${Math.max(1, Math.round((1 - e.pass) * 10))} из 10 таких попыток всё равно не проходят. Плати только ту сумму, которую готов потерять.`;
+			}
+			o('vt').textContent = title; o('vd').textContent = text;
+			o('vt').parentElement!.dataset.level = level;
+
+			// Проверки плана
+			const checks: [string, string][] = [];
+			checks.push(n >= 100 ? ['ok', `Статистика: ${num(n)} ${plural(n, 'сделка', 'сделки', 'сделок')}, уже есть на что опереться.`] : [n < 50 ? 'bad' : 'warn', `Статистика: ${n} ${plural(n, 'сделка', 'сделки', 'сделок')}. Цель хотя бы 100.`]);
+			if (rules.daily > 0) {
+				const fit = lossesThatFit(rules.daily, plan.risk, plan.cost);
+				const maxLosses = plan.stopAfter > 0 ? Math.min(plan.stopAfter, plan.perDay) : plan.perDay;
+				checks.push(fit > maxLosses
+					? ['ok', `Дневной лимит: худший день по плану (${maxLosses} ${plural(maxLosses, 'убыток', 'убытка', 'убытков')}) его не нарушает, запас есть.`]
+					: fit === maxLosses
+						? ['warn', `Дневной лимит: худший день по плану подходит к нему вплотную. Одно проскальзывание, и счёт потерян.`]
+						: ['bad', `Дневной лимит: выдержит ${fit} ${plural(fit, 'убыток', 'убытка', 'убытков')} за день, а план допускает ${maxLosses}. Уменьши риск или поставь стоп дня.`]);
+			}
+			const total = lossesThatFit(rules.maxLoss, plan.risk, plan.cost);
+			checks.push([total >= 15 ? 'ok' : total >= 8 ? 'warn' : 'bad', `Общий лимит: с самого старта выдержит ${total} ${plural(total, 'убыток', 'убытка', 'убытков')} подряд.`]);
+			o('checks').replaceChildren(...checks.map(([k, t]) => {
+				const li = document.createElement('li');
+				li.dataset.level = k; li.textContent = t;
+				return li;
+			}));
+
+			// Сравнение по риску
+			const list = [...new Set([...RISKS, +(plan.risk * 100).toFixed(2)])].sort((a, b) => a - b);
+			o('risks').replaceChildren(...list.map((r) => {
+				const mine = Math.abs(r / 100 - plan.risk) < 1e-9;
+				const x = mine ? e : estimate(rules, { ...plan, risk: r / 100 }, 1500);
+				const row = document.createElement('div');
+				if (mine) row.className = 'mine';
+				const name = document.createElement('span'); name.textContent = `${num(r, 2)}%`;
+				const bar = document.createElement('i'); bar.style.setProperty('--w', `${x.pass * 100}%`);
+				const val = document.createElement('b'); val.textContent = pc(x.pass);
+				const d = document.createElement('span'); d.textContent = x.medianDays === null ? '—' : `${num(x.medianDays)} дн.`;
+				const track = document.createElement('div'); track.className = 'track'; track.append(bar);
+				row.append(name, track, val, d);
+				return row;
+			}));
+		}
+
+		let timer = 0;
+		const later = () => { clearTimeout(timer); timer = window.setTimeout(run, 200); };
+		root.addEventListener('input', (ev) => {
+			const name = (ev.target as HTMLInputElement).name;
+			if (name === 'preset') applyPreset();
+			else if (RULE_FIELDS.includes(name) && field('preset').value !== 'custom') { field('preset').value = 'custom'; applyPreset(); }
+			later();
+		});
+		root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+			mode = b.dataset.mode!;
+			root.querySelectorAll<HTMLElement>('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+			root.querySelectorAll<HTMLElement>('[data-pane]').forEach((x) => (x.hidden = x.dataset.pane !== mode));
+			run();
+		}));
+		applyPreset();
+		run();
+	});
+</script>
