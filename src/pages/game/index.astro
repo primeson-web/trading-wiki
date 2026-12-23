@@ -51,28 +51,45 @@ const ru = (n: number) => String(n).replace('.', ',');
 			<div class="g-tfs" role="group" aria-label="Таймфрейм">
 				{TFS.map((t) => <button type="button" data-tf={t.id}>{t.name}</button>)}
 				<button type="button" class="alt" data-act="view" data-g="view" aria-label="Сменить вид графика">2D</button>
+				<button type="button" class="alt" data-act="two" data-g="two" aria-label="Два графика на экране" title="Два графика"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM12 5v14" /></svg></button>
 			</div>
 
 			<section class="g-stage" aria-label="График">
-				<canvas data-g="canvas" class="c3" aria-hidden="true"></canvas>
-				<canvas data-g="canvas2" class="c2" aria-hidden="true"></canvas>
-				<canvas data-g="over" class="over" aria-hidden="true"></canvas>
-				<div class="g-axis" data-g="axis" aria-hidden="true"></div>
-				<div class="g-dots" data-g="dots"></div>
-				<div class="g-tags" data-g="tags" aria-hidden="true"></div>
-				<div class="g-acc">
-					<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
-					<div class="g-life" data-g="life"><i></i></div>
-					<small data-g="left"></small><br /><small data-g="left2"></small>
+				<div class="g-panes">
+					<div class="g-pane act">
+						<canvas data-g="canvas" class="c3" aria-hidden="true"></canvas>
+						<canvas data-g="canvas2" class="c2" aria-hidden="true"></canvas>
+						<canvas data-g="over" class="over" aria-hidden="true"></canvas>
+						<div class="g-axis" data-g="axis" aria-hidden="true"></div>
+						<div class="g-dots" data-g="dots"></div>
+						<div class="g-tags" data-g="tags" aria-hidden="true"></div>
+						<div class="g-acc">
+							<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
+							<div class="g-life" data-g="life"><i></i></div>
+							<small data-g="left"></small><br /><small data-g="left2"></small>
+						</div>
+						<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
+						<b class="g-tf" aria-hidden="true"></b>
+						<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и вид графика"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
+						<button type="button" class="g-tool g-pencil" data-act="draw" aria-label="Рисовать на графике"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.draw} /></svg></button>
+						<button type="button" class="g-back" data-act="account" data-g="back" hidden></button>
+						<button type="button" class="g-livebtn g-auto" data-act="auto" data-g="auto" hidden>Автомасштаб</button>
+						<button type="button" class="g-livebtn live-btn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
+					</div>
+					<div class="g-pane g-second" aria-label="Второй график">
+						<canvas class="c3" aria-hidden="true"></canvas>
+						<canvas class="c2" aria-hidden="true"></canvas>
+						<canvas class="over" aria-hidden="true"></canvas>
+						<div class="g-axis" aria-hidden="true"></div>
+						<div class="g-dots"></div>
+						<div class="g-tags" aria-hidden="true"></div>
+						<b class="g-tf" aria-hidden="true"></b>
+						<button type="button" class="g-livebtn g-auto" data-act="auto" hidden>Автомасштаб</button>
+						<button type="button" class="g-livebtn live-btn" data-act="live" hidden>К текущей цене →</button>
+					</div>
 				</div>
-				<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
-				<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и вид графика"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
-				<button type="button" class="g-tool g-pencil" data-act="draw" aria-label="Рисовать на графике"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.draw} /></svg></button>
 				<canvas class="g-loupe" data-g="loupe" aria-hidden="true" hidden></canvas>
 				<div class="g-hint" data-g="d-hint" hidden><span data-g="d-hint-t" role="status"></span><button type="button" data-act="d-cancel" aria-label="Убрать инструмент">✕</button></div>
-				<button type="button" class="g-back" data-act="account" data-g="back" hidden></button>
-				<button type="button" class="g-livebtn g-auto" data-act="auto" data-g="auto" hidden>Автомасштаб</button>
-				<button type="button" class="g-livebtn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
 				<div class="g-toast" data-g="toast" role="status"></div>
 				<div class="g-flash" aria-hidden="true"></div>
 			</section>
@@ -90,7 +107,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 					<button type="button" class="day" data-act="daily"><b data-g="day-t">График дня</b><span data-g="day-s"></span><i data-g="day-run"></i></button>
 					<fieldset class="pairs"><legend>Чем торгуешь</legend>
 						{INSTRUMENTS.filter((m) => m.main).map((m, i) => <label title={m.note}><input type="radio" name="pair" value={m.id} checked={i === 0} /><span>{m.name}</span></label>)}
-						<details class="more-pairs" data-g="more"><summary>Ещё валютные пары</summary><div>{INSTRUMENTS.filter((m) => !m.main).map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
+						<details class="more-pairs" data-g="more"><summary>Ещё инструменты</summary><div>{INSTRUMENTS.filter((m) => !m.main).map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
 					</fieldset>
 					<div class="modes">
 						<button type="button" data-act="own"><b>{MODES.own.name}</b><span>{MODES.own.rule}</span></button>
@@ -98,12 +115,15 @@ const ru = (n: number) => String(n).replace('.', ',');
 					</div>
 					<details>
 						<summary>Как устроена игра</summary>
-						<p>Котировки настоящие. Валюты: с марта 2021 по март 2022 (EUR/USD по январь 2022). Индексы и золото: 2019 год. Какой это был день, узнаешь в конце. Время как в терминале: Нью-Йорк плюс 7 часов.</p>
-						<p>Валюты: Fatouros G., Tripodi K., <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">High frequency (tick data) of historical FOREX prices</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Тики собраны в свечи от 5 минут. Всё, что раньше, это дневные курсы ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>): один курс в день, поэтому у старых свечей нет теней.</p>
-						<p>Индексы и золото: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Минутные свечи собраны в 5-минутные. Это котировки CFD, они немного отличаются от самих индексов. Истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
-						<p>SPX 500, NAS 100, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, DAX и EURO STOXX 50 и ими не одобрена.</p>
+						<p>Котировки настоящие. Валюты: 2019 год и с марта 2021 по март 2022 (EUR/USD по январь 2022), какой из двух архивов выпадет, решает случай. GBP/JPY, EUR/JPY, USD/CAD, индексы, золото и серебро: 2019 год. Какой это был день, узнаешь в конце. Время как в терминале: Нью-Йорк плюс 7 часов.</p>
+						<p>Валюты 2021 и 2022 года: Fatouros G., Tripodi K., <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">High frequency (tick data) of historical FOREX prices</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Тики собраны в свечи от 5 минут. Всё, что раньше, это дневные курсы ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>): один курс в день, поэтому у старых свечей нет теней.</p>
+						<p>Всё за 2019 год: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Минутные свечи собраны в 5-минутные, сбойные котировки срезаны. Это котировки CFD, они немного отличаются от самих индексов. У индексов, золота и серебра истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
+						<p>SPX 500, NAS 100, US 30, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, Dow Jones, DAX и EURO STOXX 50 и ими не одобрена.</p>
 						<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
 						<p>Проп-челлендж: цель +10%, за день можно потерять 5% от стартового счёта, всего 10%. Лимиты считаются вместе с открытой сделкой. У настоящих фирм правила разные, сверяй их у самой фирмы.</p>
+						<p>Отложенный ордер: нажми «Купить» или «Продать», потом «По цене», и тяни линию входа. Если вход выгоднее текущей цены, ордер лимитный, если за ней, стоповый. Можно поставить до четырёх сразу, но сделка всегда одна: сработал один, остальные снимаются. Нажми на ордер, чтобы изменить его или снять. Если рынок открылся за ценой ордера, он исполнится по цене открытия. Риск считается от цены ордера, поэтому после такого разрыва убыток может быть больше.</p>
+						<p>Частичное закрытие: 25, 50 или 75% от того, что ещё открыто. Кнопка «По цене» ставит линию, на которой часть закроется сама. В счёте партии это по-прежнему одна сделка, а её результат складывается из всех частей.</p>
+						<p>Два графика: кнопка рядом с 2D и 3D. Инструмент один, таймфреймы разные. Нажми на график, и кнопки сверху и «Следующая свеча» будут работать для него. Рисунки и линии сделки видны на обоих.</p>
 						<p>Дуэль: по ссылке у друга будет тот же рынок и твой результат рядом. График дня меняется в полночь по твоему времени. Всё хранится только в твоём браузере.</p>
 						<p>График двигается пальцем в любую сторону. Потяни шкалу цены справа, чтобы сделать свечи выше или ниже. Два раза нажми на график, и масштаб снова подберётся сам. Цвета, границы свечей и поворот 3D лежат под кнопкой слева, на компьютере сцену ещё крутит правая кнопка мыши.</p>
 						<p>Рисование: 16 инструментов под карандашом. Проведи пальцем от начала до конца или ставь точки нажатиями. Чтобы попасть точно, подержи палец, появится лупа. Рисунок остаётся на месте на всех таймфреймах. На компьютере: Ctrl+Z отменяет, Delete удаляет, Shift выравнивает по горизонтали, Alt+T, H, V, F, R, B, M берут линию, уровень, момент, Фибоначчи, зону, кисть и линейку.</p>
@@ -116,29 +136,33 @@ const ru = (n: number) => String(n).replace('.', ',');
 					<div class="time">
 						<button type="button" data-act="play" data-g="play">Пуск</button>
 						<button type="button" data-act="speed" data-g="speed" aria-label="Скорость">×1</button>
-						<button type="button" class="next" data-act="step">Следующая свеча →</button>
+						<button type="button" class="next" data-act="step" data-g="next">Следующая свеча →</button>
 					</div>
 					<div class="s s-flat">
 						<div class="duo">
 							<button type="button" class="big sell" data-act="sell">Продать ↓</button>
 							<button type="button" class="big buy" data-act="buy">Купить ↑</button>
 						</div>
-						<button type="button" class="text" data-act="jump">Перейти в другой момент рынка</button>
+						<div class="orders" data-g="orders" role="group" aria-label="Отложенные ордера" hidden></div>
+						<button type="button" class="text" data-act="jump" data-g="jump">Перейти в другой момент рынка</button>
 					</div>
 					<div class="s s-draft">
-						<p class="tip">Тяни пунктирные линии или нажми на график</p>
+						<div class="when-in">
+							<button type="button" data-act="at-now" data-g="at-now">По рынку</button><button type="button" data-act="at-price" data-g="at-price">По цене</button>
+							<div data-g="at-steps" hidden><button type="button" data-act="at-" aria-label="Цена ниже">−</button><b data-g="at-v"></b><button type="button" data-act="at+" aria-label="Цена выше">+</button></div>
+						</div>
 						<div class="row"><span>Риск</span><div role="group" aria-label="Риск на сделку">{RISKS.map((r) => <button type="button" data-risk={r} class:list={{ hot: r >= 5 }}>{ru(r)}%</button>)}</div></div>
 						<div class="steps">
 							<div><span>Стоп</span><button type="button" data-act="stop-" aria-label="Ближе">−</button><b data-g="stop-v"></b><button type="button" data-act="stop+" aria-label="Дальше">+</button></div>
 							<div><span>Цель</span><button type="button" data-act="rr-" aria-label="Ближе">−</button><b data-g="rr-v"></b><button type="button" data-act="rr+" aria-label="Дальше">+</button></div>
 						</div>
 						<p class="vol" data-g="vol"></p>
-						<div class="duo"><button type="button" class="big line" data-act="cancel">Не входить</button><button type="button" class="big buy" data-act="confirm" data-g="confirm">Открыть</button></div>
+						<div class="duo"><button type="button" class="big line" data-act="cancel" data-g="cancel">Не входить</button><button type="button" class="big buy" data-act="confirm" data-g="confirm">Открыть</button></div>
 					</div>
 					<div class="s s-open">
 						<p class="pl"><span data-g="pos-t"></span> <b data-g="pl"></b></p>
 						<div class="duo"><button type="button" class="big line" data-act="be" data-g="be">Стоп в безубыток</button><button type="button" class="big shut" data-act="close">Закрыть сделку</button></div>
-						<p class="vol">Тяни линии на графике. Стоп можно только приблизить.</p>
+						<div class="row part"><span data-g="part-t">Часть</span><div role="group" aria-label="Закрыть часть сделки">{[0.25, 0.5, 0.75].map((x) => <button type="button" data-part={x}>{x * 100}%</button>)}<button type="button" class="on-line" data-act="take" data-g="take">По цене</button></div></div>
 					</div>
 				</div>
 
@@ -149,7 +173,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 					</div>
 					<div class="d-tools">{TOOLS.map((t) => <button type="button" data-tool={t.id}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.name}</span></button>)}</div>
 					<div class="d-props">
-						<div class="d-row"><button type="button" class="d-sq" data-act="d-back" aria-label="Снять выбор"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.back} /></svg></button><b data-g="d-name"></b><input type="text" data-g="d-text" maxlength="60" placeholder="Подпись" aria-label="Подпись" autocomplete="off" /><button type="button" class="d-enter" data-act="d-enter" data-g="d-enter">Войти с этим стопом</button><button type="button" class="d-chip" data-act="d-more" data-g="d-more">1,272 и 1,618</button></div>
+						<div class="d-row"><button type="button" class="d-sq" data-act="d-back" aria-label="Снять выбор"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.back} /></svg></button><b data-g="d-name"></b><input type="text" data-g="d-text" maxlength="60" placeholder="Подпись" aria-label="Подпись" autocomplete="off" /><button type="button" class="d-enter" data-act="d-enter" data-g="d-enter">Сделать заявку</button><button type="button" class="d-chip" data-act="d-more" data-g="d-more">1,272 и 1,618</button></div>
 						<div class="d-colors" data-g="d-colors">{COLORS.map((c, i) => <button type="button" data-color={c} style={`--c:${c}`} aria-label={`Цвет ${i + 1}`}></button>)}</div>
 						<div class="d-row d-acts">
 							<button type="button" class="d-sq d-w" data-act="d-width" data-g="d-width"><i></i></button>
@@ -175,6 +199,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 						<p class="rev-top"><b data-g="r-clean"></b> <span data-g="r-clean-t"></span></p>
 						<ul class="rev-list" data-g="r-list"></ul>
 						<p class="rev-p" data-g="r-hand"></p>
+						<p class="rev-p" data-g="r-parts"></p>
 						<details><summary>Журнал сделок</summary><p class="rev-p">Нажми на сделку, и она появится на графике вместе с тем, что было дальше.</p><ol data-g="r-log"></ol></details>
 						<details><summary>Вся статистика</summary><dl data-g="r-stats"></dl></details>
 						<p class="rev-p" data-g="r-all"></p>
@@ -277,15 +302,16 @@ const ru = (n: number) => String(n).replace('.', ',');
 	[data-phase=intro] .g-hud, [data-phase=end] .g-count, .game:not([data-phase=play]) .g-stage :is(.g-acc, .g-when, .g-livebtn, .g-axis, .g-dots, .g-tool) { visibility: hidden; }
 	[data-phase=intro] .g-tfs, [data-phase=end] .g-tfs, [data-phase=intro] .g-cells { display: none; }
 	.g-tfs { display: flex; gap: 3px; padding: 0 10px 6px; overflow-x: auto; scrollbar-width: none; }
-	.g-tfs button { flex: 1 0 auto; min-width: 32px; min-height: 38px; padding: 0 3px; border: 1px solid transparent; border-radius: 10px; background: #0b121c; color: #b3bfce; font-size: 13px; font-weight: 600; }
+	.g-tfs button { flex: 1 0 auto; min-width: 29px; min-height: 38px; padding: 0 3px; border: 1px solid transparent; border-radius: 10px; background: #0b121c; color: #b3bfce; font-size: 13px; font-weight: 600; }
 	.g-tfs button[aria-pressed=true] { border-color: var(--cyan); color: var(--ink); background: #0f2530; }
-	.g-tfs .alt { color: var(--gold); }
+	.g-tfs .alt { color: var(--gold); display: grid; place-items: center; }
 
 	.g-stage { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; min-width: 0; min-height: 0; overflow: hidden; }
+	.g-panes { position: absolute; inset: 0; display: grid; container-type: size; } .g-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; } .g-second { display: none; }
 	.g-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
 	.is-ready .g-stage canvas { opacity: 1; }
 	[data-phase=play] .g-stage { cursor: grab; }
-	.g-stage[data-view='3d'] .c2, .g-stage[data-view='2d'] .c3 { visibility: hidden; }
+	.g-pane[data-view='3d'] .c2, .g-pane[data-view='2d'] .c3 { visibility: hidden; }
 	.g-stage .over { pointer-events: none; }
 	.g-axis { position: absolute; inset: 0; pointer-events: none; }
 	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: var(--axis, #8593a6); font-variant-numeric: tabular-nums; }
@@ -298,8 +324,9 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-tags .stop { background: var(--bear); color: #2a0307; }
 	.g-tags .target { background: var(--bull); color: #04140d; }
 	.g-tags .entry { background: var(--ink); color: var(--bg); }
-	[data-phase=play] .g-tags :is(.stop, .target)::before { content: '↕ '; }
+	[data-phase=play] .g-tags :is(.stop, .target, .order, .take)::before { content: '↕ '; }
 	.g-tags .held { outline: 3px solid #ffffff55; }
+	.g-tags .order { background: #ffb74d; color: #241500; } .g-tags .take { background: #4fc3f7; color: #04141d; }
 	.g-tags .ghost { color: #b6c1d0; border: 1px solid #33435a; }
 	.g-acc { position: absolute; left: 16px; top: 4px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
 	.g-acc b { font-family: var(--h); font-size: 21px; }
@@ -309,6 +336,9 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-life i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--life, 1)); background: linear-gradient(90deg, var(--bear), var(--gold) 45%, var(--bull)); transition: transform .5s; }
 	.g-when { position: absolute; right: 12px; top: 4px; text-align: right; pointer-events: none; display: grid; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
 	.g-when b { font-family: var(--h); font-size: 15px; } .g-when small { font-size: 12.5px; color: var(--mute); }
+	.g-tf { display: none; position: absolute; left: 50%; top: 5px; transform: translateX(-50%); padding: 0 9px; border: 1px solid #2b3a50; border-radius: 7px; background: #0b121cdd; color: #b3bfce; font-size: 12.5px; line-height: 21px; pointer-events: none; }
+	/* два графика: рядом, если места больше в ширину, иначе друг под другом */
+	[data-phase=play][data-two='1'] { & .g-second { display: block; border: 0 solid #22324a; } & .g-tf { display: block; } & .act .g-tf { border-color: var(--cyan); color: var(--cyan); background: #0f2530; } & .g-panes { display: flex; } & .g-pane { flex: 1 1 0; } & .g-acc small, & .g-acc br, & .g-life { display: none; } & .g-acc b { font-size: 16px; } & .g-acc span { display: block; font-size: 13px; line-height: 1.2; } & .g-when b { font-size: 13px; } & .g-when small { font-size: 11.5px; } & .g-tool { top: auto; bottom: 30px; } & .g-pencil { left: 60px; } & .live-btn { bottom: 28px; } & .g-auto { bottom: 72px; } & .g-hint { bottom: 8px; } }
 	.g-livebtn { position: absolute; right: 12px; bottom: 40px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cyan); background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
 	.g-tool { position: absolute; left: 12px; top: 104px; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #2b3a50; border-radius: 12px; background: #0b121ccc; color: var(--cyan); }
 	.g-auto { bottom: 84px; }
@@ -355,7 +385,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.rev-list li { padding: 10px 12px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; } .rev-list div { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; } .rev-list span { font-size: 13px; color: var(--mute); }
 	.rev strong { white-space: nowrap; font-variant-numeric: tabular-nums; } .rev .neg { color: #ff7a87; } .rev .pos { color: var(--bull); }
 	.rev ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .rev ol button { width: 100%; min-height: 44px; display: grid; grid-template-columns: 22px 1fr auto; gap: 0 8px; align-items: center; text-align: left; padding: 6px 12px; border: 1px solid #1a2433; border-radius: 10px; background: #0b121c; font-size: 14px; }
-	.rev ol i { font-style: normal; color: var(--mute); } .rev ol small { grid-column: 2 / 4; color: var(--gold); font-size: 12.5px; } .rev ol [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
+	.rev ol i { font-style: normal; color: var(--mute); } .rev ol em { grid-column: 2 / 4; font-style: normal; font-size: 12.5px; color: var(--mute); } .rev ol small { grid-column: 2 / 4; color: var(--gold); font-size: 12.5px; } .rev ol [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
 	.g-toast { position: absolute; left: 50%; top: 74px; width: max-content; max-width: calc(100% - 32px); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; padding: 10px 16px; border-radius: 14px; background: #0f1824f2; border: 1px solid #2b3a50; font-weight: 700; text-align: center; }
 	.g-toast.on { opacity: 1; transform: translate(-50%, 0); }
 	.g-toast[data-kind=pos] { border-color: var(--bull); color: var(--bull); } .g-toast[data-kind=neg] { border-color: var(--bear); color: #ff8a96; }
@@ -378,7 +408,11 @@ const ru = (n: number) => String(n).replace('.', ',');
 	.g-news { width: 100%; min-height: 40px; padding: 5px 12px; text-align: left; font-size: 13px; line-height: 1.3; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 	/* пока ставишь стоп и цель, время стоит: отдаём место графику */
 	[data-pos=draft] .p-play > :is(.g-news, .time) { display: none; }
-	.tip { font-size: 13.5px; text-align: center; color: var(--gold); }
+	.when-in { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .when-in:has(div:not([hidden])) { grid-template-columns: auto auto 1fr; } .when-in > button { padding: 0 10px; }
+	.when-in button { min-height: 40px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14px; } .when-in > [aria-pressed=true] { border-color: #ffb74d; background: #2a1f0c; }
+	.when-in div { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; } .when-in div button { font-size: 19px; padding: 0; }
+	.orders { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .orders button { flex: 1 0 auto; min-height: 40px; padding: 0 12px; border: 1px solid #7a5a22; border-radius: 11px; background: #1d1609; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.part .on-line[aria-pressed=true], .part [data-part][aria-pressed=true] { border-color: #4fc3f7; background: #0c2533; } .part button:disabled { opacity: .4; } .part > div { grid-auto-columns: minmax(0, 1fr) !important; } .row.part { grid-template-columns: 60px 1fr; } .part button { font-size: 13.5px; } .part .on-line { white-space: nowrap; font-size: 13px; }
 	.g-news::before { content: '◆ '; color: var(--gold); }
 	.g-news[data-hot='1'] { border-color: #8a6d23; color: var(--ink); }
 	.time { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
@@ -449,6 +483,10 @@ const ru = (n: number) => String(n).replace('.', ',');
 	[data-phase=play] .g-legal { display: none; }
 
 	[data-phase=play][data-draw='1'] .p-draw { display: grid; } [data-draw='1']:not([data-pos=draft]) .p-play { display: none; } [data-pos=draft] .p-draw { display: none !important; }
+	@container (min-aspect-ratio: 1.15) and (min-width: 480px) { [data-phase=play][data-two='1'] .g-second { border-left-width: 1px !important; } }
+	@container (max-aspect-ratio: 1.15) or (max-width: 479px) { [data-phase=play][data-two='1'] .g-pane { position: absolute; inset: 0 0 50%; } [data-phase=play][data-two='1'] .g-second { inset: 50% 0 0; border-top-width: 1px !important; } }
+	/* на телефоне место дороже: пока ставишь ордер или рисуешь, на экране только тот график, с которым работаешь */
+	@container (max-height: 420px) and (max-width: 479px) { :is([data-pos=draft], [data-draw='1'])[data-phase=play][data-two='1'] .g-pane.act { inset: 0; } :is([data-pos=draft], [data-draw='1'])[data-phase=play][data-two='1'] .g-pane:not(.act) { visibility: hidden; } }
 	@media (max-width: 899px) {
 		[data-phase=intro].game { grid-template-rows: auto 0 minmax(90px, 1fr) 0 auto; }
 		[data-phase=intro] .g-stage { grid-row: 3; }
@@ -465,6 +503,7 @@ const ru = (n: number) => String(n).replace('.', ',');
 		.g-tfs { grid-area: 2 / 1; } .g-tfs button { flex: 0 0 auto; min-width: 48px; } .g-stage { grid-area: 3 / 1 !important; } .g-cells { grid-area: 4 / 1; padding-block: 10px 16px; }
 		.g-panel { grid-area: 2 / 2 / 5 / 3; max-height: none !important; display: grid; align-content: safe center; padding: 16px clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
 		.p { gap: 13px !important; }
+		.steps div { grid-template-columns: minmax(28px, 1fr) 30px minmax(42px, auto) 30px; gap: 2px; }
 		.g-sheet { margin: auto; border-radius: 22px; }
 	}
 	/* на большом экране рисование всегда под рукой, рядом с торговлей */

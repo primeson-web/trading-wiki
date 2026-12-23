@@ -9,7 +9,7 @@ import type { Candle } from '../lib/replay';
 import { light, NEON, samePaint, type Look } from '../lib/look';
 import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
 
-export interface Level { v: number; kind: 'entry' | 'stop' | 'target' | 'ghost' }
+export interface Level { v: number; kind: 'entry' | 'stop' | 'target' | 'ghost' | 'order' | 'take'; /** Номер отложенного ордера. */ id?: number }
 export interface View {
 	candles: Candle[];
 	/** Мест по горизонтали, включая ещё не открытое будущее. */
@@ -35,6 +35,8 @@ export interface View {
 	/** Сетка: цены и номера свечей. */
 	gridV?: number[];
 	gridI?: number[];
+	/** Отступы плоского графика сверху и снизу: в маленьком окне они меньше. */
+	pad?: [number, number];
 }
 export interface Chart {
 	set(v: View): void;
@@ -57,13 +59,15 @@ export interface Chart {
 
 const MAX = 170;
 const W = 20;
-const COLORS = { bull: 0x19d38f, bear: 0xff4d5e, entry: 0xe8edf5, stop: 0xff4d5e, target: 0x19d38f, ghost: 0x6b7a90 };
+const COLORS = { bull: 0x19d38f, bear: 0xff4d5e, entry: 0xe8edf5, stop: 0xff4d5e, target: 0x19d38f, ghost: 0x6b7a90, order: 0xffb74d, take: 0x4fc3f7 };
 
 function bounds(v: View) {
 	if (v.range) return { ...v.range };
 	let lo = Infinity, hi = -Infinity;
 	for (const c of v.candles) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
-	for (const l of v.levels) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
+	// Далёкий ордер не должен сплющить свечи
+	const reach = (hi - lo) * 0.7, a = lo - reach, b = hi + reach;
+	for (const l of v.levels) if (l.kind !== 'order' || (l.v > a && l.v < b)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
 	if (!Number.isFinite(lo)) { lo = -0.01; hi = 0.01; }
 	const extra = Math.max(0, v.span - (hi - lo)) / 2;
 	return { lo: lo - extra, hi: hi + extra };
@@ -155,7 +159,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	const LINE = W * 1.6;
 	dashTex.repeat.set(LINE / 0.55, 1);
 	const plane = new THREE.PlaneGeometry(1, 1);
-	const levelMeshes = Array.from({ length: 4 }, () => {
+	const levelMeshes = Array.from({ length: 9 }, () => {
 		const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: dashTex, transparent: true, depthWrite: false, depthTest: false }));
 		m.visible = false; m.renderOrder = 5;
 		scene.add(m);
@@ -383,7 +387,7 @@ export function create2d(canvas: HTMLCanvasElement): Chart {
 	let style: Look = NEON;
 	const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 	let range = bounds(view);
-	const yOf = (v: number) => { const b = range, h = canvas.clientHeight; const top = view.orbit ? h * 0.06 : 70, bot = view.orbit ? h * 0.06 : 44; return top + (1 - (v - b.lo) / (b.hi - b.lo)) * Math.max(40, h - top - bot); };
+	const yOf = (v: number) => { const b = range, h = canvas.clientHeight; const [top, bot] = view.orbit ? [h * 0.06, h * 0.06] : (view.pad ?? [70, 44]); return top + (1 - (v - b.lo) / (b.hi - b.lo)) * Math.max(40, h - top - bot); };
 	function draw() {
 		const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
 		if (!w || !h) return;

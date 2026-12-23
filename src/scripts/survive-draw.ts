@@ -5,7 +5,8 @@ import type { Bar, Tf } from '../lib/replay';
 import type { Chart } from './survive-chart';
 
 /** Что происходит на графике сейчас. */
-export interface Scene { chart: Chart; canvas: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
+/** hot: окно, где сейчас палец или мышь. Рисунки общие, поэтому второе окно рисует их же на своём таймфрейме. */
+export interface Scene { chart: Chart; el: HTMLElement; hot: boolean; canvas: HTMLCanvasElement; over: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; /** Ближе ко входу стоп в игре не поставить. */ min: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
 interface Host {
 	root: HTMLElement; stage: HTMLElement;
 	scene(): Scene;
@@ -40,21 +41,24 @@ export function createDraw(host: Host) {
 	let undo: string[] = [], redo: string[] = [];
 
 	// ---------- Экран и данные ----------
-	const box = () => { const r = stage.getBoundingClientRect(); return { x: r.left, y: r.top }; };
+	let painting: Scene | null = null;
+	const scene = () => painting ?? host.scene();
+	const box = () => { const r = scene().el.getBoundingClientRect(); return { x: r.left, y: r.top }; };
 	const xy = (e: PointerEvent): XY => { const b = box(); return [e.clientX - b.x, e.clientY - b.y]; };
-	let axisOf: { bars: Bar[]; tf: Tf; axis: TimeAxis } | null = null;
+	const axes = new Map<Tf, { bars: Bar[]; axis: TimeAxis }>();
 	function axis() {
-		const s = host.scene();
-		if (axisOf?.bars !== s.bars || axisOf.tf !== s.tf) axisOf = { bars: s.bars, tf: s.tf, axis: new TimeAxis(s.bars, s.tf) };
-		return axisOf.axis;
+		const s = scene();
+		let a = axes.get(s.tf);
+		if (a?.bars !== s.bars) axes.set(s.tf, (a = { bars: s.bars, axis: new TimeAxis(s.bars, s.tf) }));
+		return a!.axis;
 	}
 	function view(): View {
-		const s = host.scene();
-		return { w: stage.clientWidth, h: stage.clientHeight, axis: axis(), at: (i, v) => s.chart.at(i - s.from, v), price: s.price, when: s.when, pips: (d) => `${(d / s.pip).toLocaleString('ru-RU', { maximumFractionDigits: d / s.pip < 100 ? 1 : 0 })} п.` };
+		const s = scene();
+		return { w: s.el.clientWidth, h: s.el.clientHeight, axis: axis(), at: (i, v) => s.chart.at(i - s.from, v), price: s.price, when: s.when, pips: (d) => `${(d / s.pip).toLocaleString('ru-RU', { maximumFractionDigits: d / s.pip < 100 ? 1 : 0 })} п.` };
 	}
 	/** Пиксели обратно в номер свечи и цену. Камера может быть под углом, поэтому приближаемся шагами. */
 	function back([x, y]: XY): [number, number] {
-		const s = host.scene(), c = s.chart, dv = s.pip * 20;
+		const s = scene(), c = s.chart, dv = s.pip * 20;
 		let i = s.slots / 2, v = c.valueAt(y);
 		for (let k = 0; k < 6; k++) {
 			const p = c.at(i, v), a = c.at(i + 1, v), b = c.at(i, v + dv);
@@ -65,7 +69,7 @@ export function createDraw(host: Host) {
 		return [i + s.from, v];
 	}
 	function point(at: XY, touch: boolean, invert = false): Pt {
-		const s = host.scene(), a = axis(), [f, v] = back(at), i = Math.round(f), bar = s.bars[i];
+		const s = scene(), a = axis(), [f, v] = back(at), i = Math.round(f), bar = s.bars[i];
 		if (pref.magnet !== invert && bar) {
 			const c = (['h', 'l', 'o', 'c'] as const).map((k) => ({ k, d: Math.abs(s.chart.at(i - s.from, bar[k])[1] - at[1]) })).sort((q, w) => q.d - w.d)[0];
 			// Вершину запоминаем с точностью до 5-минутки: на младшем графике точка встанет ровно на неё
@@ -120,10 +124,10 @@ export function createDraw(host: Host) {
 		if (!sketch) {
 			sketch = { id: 0, kind: k, p: [pt], ...style(k) };
 			if (k === 'long' || k === 'short') {
-				const s = host.scene(), now = s.bars[s.bars.length - 1].c;
+				const s = scene(), now = s.bars[s.bars.length - 1].c;
 				// Позицию чаще всего размечают от текущей цены
 				if (Math.abs(s.chart.at(0, now)[1] - at[1]) < (touch ? 16 : 9)) pt.v = now;
-				const d = dirOf(sketch), h = stage.clientHeight, gap = Math.abs(back([at[0], h * 0.4])[1] - back([at[0], h * 0.5])[1]) || s.pip * 10, a = axis();
+				const d = dirOf(sketch), h = s.el.clientHeight, gap = Math.max(s.min, Math.abs(back([at[0], h * 0.4])[1] - back([at[0], h * 0.5])[1])), a = axis();
 				sketch.p.push({ t: a.time(a.slot(pt.t) + Math.max(6, Math.round(s.slots * 0.25))), v: pt.v + d * gap * 2 }); sketch.d = pt.v - d * gap;
 			}
 			return;
@@ -182,7 +186,7 @@ export function createDraw(host: Host) {
 			if (e.pointerType !== 'mouse' || e.buttons) return false;
 			if (tool) { cursor = at; if (sketch && placed && tool !== 'brush') put(at, false, e); host.repaint(); return true; }
 			const u = under(at, 7)?.id ?? null, o = find(sel), h = o && !o.lock && !o.hide ? shapeOf(o).handles.some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) < 10) : false;
-			stage.style.cursor = h ? 'move' : u !== null ? 'pointer' : '';
+			scene().el.style.cursor = h ? 'move' : u !== null ? 'pointer' : '';
 			if (u !== hover) { hover = u; host.repaint(); }
 			return false;
 		}
@@ -201,7 +205,7 @@ export function createDraw(host: Host) {
 			sketch!.p = press.pts.map(free);
 		} else {
 			if (first) change(host.list());
-			if (press.mode === 'handle') swap(moveHandle(press.was, press.h, point([at[0] + press.grab[0], at[1] + press.grab[1]], press.touch, e.ctrlKey || e.metaKey), axis(), host.scene().pip * 2));
+			if (press.mode === 'handle') swap(moveHandle(press.was, press.h, point([at[0] + press.grab[0], at[1] + press.grab[1]], press.touch, e.ctrlKey || e.metaKey), axis(), scene().pip * 2));
 			else { const [i, v] = back(at); swap(shift(press.was, press.was.kind === 'brush' ? i - press.start[0] : Math.round(i - press.start[0]), v - press.start[1], axis())); }
 		}
 		host.render();
@@ -236,7 +240,7 @@ export function createDraw(host: Host) {
 	// ---------- Рисуем ----------
 	function paintShape(c: CanvasRenderingContext2D, o: Drawing, s: Shape, glow: boolean) {
 		// Белым по белому не видно: на светлом фоне основной цвет становится тёмным
-		const bg = host.scene().bg, main = light(bg) > 0.5 && o.color === COLORS[0] ? '#1d2733' : o.color, tint = (x?: string) => (!x || x === o.color ? main : x);
+		const bg = scene().bg, main = light(bg) > 0.5 && o.color === COLORS[0] ? '#1d2733' : o.color, tint = (x?: string) => (!x || x === o.color ? main : x);
 		c.save();
 		c.lineJoin = c.lineCap = 'round';
 		for (const m of s.prims) {
@@ -260,7 +264,8 @@ export function createDraw(host: Host) {
 	/** Пока палец на экране, подсказка не закрывает график. */
 	const pressing = () => stage.classList.toggle('pressing', !!press);
 	const busy = () => !!host.list().length || !!sketch || !!ruler || !!cursor;
-	function paint(c: CanvasRenderingContext2D) {
+	function paint(c: CanvasRenderingContext2D, s: Scene) { painting = s; try { paintAll(c, s.hot); } finally { painting = null; } }
+	function paintAll(c: CanvasRenderingContext2D, hot: boolean) {
 		pressing();
 		const V = view();
 		for (const o of host.list()) if (!o.hide) paintShape(c, o, shape(o, V), o.id === hover || (o.id === sel && (o.lock || o.kind === 'brush' || o.kind === 'text')));
@@ -268,12 +273,13 @@ export function createDraw(host: Host) {
 		if (sketch && sketch.p.length >= (sketch.kind === 'fibext' || sketch.kind === 'brush' ? 1 : Math.min(2, toolOf(sketch.kind).n))) paintShape(c, sketch, shape(sketch, V), false);
 		const o = find(sel), dots: XY[] = o && !o.hide && !o.lock ? shape(o, V).handles : sketch && sketch.kind !== 'brush' ? sketch.p.map((p) => V.at(V.axis.slot(p.t), p.v)) : [];
 		for (const [x, y] of dots) { c.beginPath(); c.arc(x, y, press ? 4 : 6, 0, 7); c.fillStyle = '#05070b'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#7fe9ff'; c.stroke(); }
+		if (!hot) return;
 		// Прицел: куда встанет точка
 		const aim = press && press.mode !== 'body' && press.mode !== 'brush' ? press.now : cursor;
 		if (aim && tool !== 'brush') {
 			const last = sketch?.p[sketch.p.length - 1], q = press?.mode === 'handle' ? ([aim[0] + press.grab[0], aim[1] + press.grab[1]] as XY) : aim;
 			const pt = press?.mode === 'place' && last && need() > 1 ? last : point(q, !!press?.touch), [x, y] = V.at(V.axis.slot(pt.t), pt.v);
-			c.save(); c.strokeStyle = light(host.scene().bg) > 0.5 ? '#0b6f8a' : '#7fe9ff'; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 4]);
+			c.save(); c.strokeStyle = light(scene().bg) > 0.5 ? '#0b6f8a' : '#7fe9ff'; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 4]);
 			trace(c, [[x, 0], [x, V.h]]); c.stroke(); trace(c, [[0, y], [V.w, y]]); c.stroke(); c.restore();
 			c.font = "600 11px 'Manrope Variable', system-ui, sans-serif"; c.textBaseline = 'middle';
 			const s = V.price(pt.v), w = c.measureText(s).width;
@@ -286,13 +292,13 @@ export function createDraw(host: Host) {
 		const show = !!press?.touch && ((press.mode === 'place' && (press.aim || press.moved)) || (press.mode === 'handle' && press.moved));
 		loupe.hidden = !show;
 		if (!show || !press) return;
-		const g = press.mode === 'handle' ? press.grab : [0, 0], x = press.now[0] + g[0], y = press.now[1] + g[1], W = stage.clientWidth, dpr = Math.min(devicePixelRatio || 1, 2);
+		const g = press.mode === 'handle' ? press.grab : [0, 0], x = press.now[0] + g[0], y = press.now[1] + g[1], { el, over } = scene(), W = el.clientWidth, dpr = Math.min(devicePixelRatio || 1, 2);
 		if (loupe.width !== LOUPE * dpr) loupe.width = loupe.height = LOUPE * dpr;
 		const up = press.now[1] > LOUPE + 56, left = up ? Math.min(W - LOUPE - 6, Math.max(6, press.now[0] - LOUPE / 2)) : press.now[0] > W / 2 ? press.now[0] - LOUPE - 50 : press.now[0] + 50;
-		loupe.style.transform = `translate(${Math.min(W - LOUPE - 6, Math.max(6, left))}px, ${up ? press.now[1] - LOUPE - 48 : 8}px)`;
+		loupe.style.transform = `translate(${el.offsetLeft + Math.min(W - LOUPE - 6, Math.max(6, left))}px, ${el.offsetTop + (up ? press.now[1] - LOUPE - 48 : 8)}px)`;
 		lc.setTransform(dpr, 0, 0, dpr, 0, 0);
-		lc.fillStyle = host.scene().bg; lc.fillRect(0, 0, LOUPE, LOUPE);
-		for (const src of [host.scene().canvas, $<HTMLCanvasElement>('over')]) {
+		lc.fillStyle = scene().bg; lc.fillRect(0, 0, LOUPE, LOUPE);
+		for (const src of [scene().canvas, over]) {
 			const k = src.width / (src.clientWidth || 1), s = LOUPE / ZOOM;
 			lc.drawImage(src, (x - s / 2) * k, (y - s / 2) * k, s * k, s * k, 0, 0, LOUPE, LOUPE);
 		}
@@ -331,7 +337,7 @@ export function createDraw(host: Host) {
 		if (document.activeElement !== t) t.value = o.text ?? '';
 	}
 	function objects() {
-		const s = host.scene(), l = host.list();
+		const s = scene(), l = host.list();
 		$('objs').replaceChildren(...[...l].reverse().map((o) => {
 			const li = document.createElement('li'), b = (act: string, text: string, label: string, pressed?: boolean) => { const x = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); x.dataset.obj = act; x.dataset.id = String(o.id); x.setAttribute('aria-label', label); if (pressed !== undefined) x.setAttribute('aria-pressed', String(pressed)); return x; };
 			const main = b('go', `${toolOf(o.kind).name}${o.text ? `: ${o.text}` : ''}`, `Показать: ${toolOf(o.kind).name}`);
