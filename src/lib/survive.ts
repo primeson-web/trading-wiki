@@ -1,44 +1,16 @@
-// Правила игры «Выживи 100 сделок». Чистые функции, без DOM.
-import type { Round } from './market';
-
+// Правила игры «Выживи 100 сделок». Чистые функции, без DOM. Лента рынка: src/lib/replay.ts.
 export const TOTAL = 100;
 export const START = 10000;
-/** Условные издержки за сделку, доля от объёма позиции. */
-export const COST = 0.0002;
 export const RISKS = [0.5, 1, 2, 5, 10, 25];
-export const STOPS = [{ k: 1, name: 'Узкий' }, { k: 1.75, name: 'Средний' }, { k: 2.5, name: 'Широкий' }];
-export const TARGETS = [1, 2, 3];
+/** Больше такого плеча объём не открыть. */
+export const MAX_LEVERAGE = 100;
 export const MODES = {
 	own: { name: 'Свой счёт', floor: 0.5, rule: 'Конец, если потеряна половина счёта' },
 	prop: { name: 'Как в проп-фирме', floor: 0.9, rule: 'Конец, если счёт на 10% ниже старта' },
 } as const;
 export type Mode = keyof typeof MODES;
-export type Dir = 1 | -1;
-export interface Setup { dir: Dir; stop: number; rr: number; risk: number }
-export interface Trade { i: number; dir: Dir; risk: number; r: number; eq: number }
-export interface Outcome { kind: 'stop' | 'target' | 'time'; week: number; day: number; price: number; r: number }
-
-/** Расстояние до стопа, доля от цены. */
-export const stopSize = (round: Round, k: number) => round.sigma * k;
-
-/**
- * Сделка закрывается по первому дневному курсу за стопом или целью, по этому же курсу.
- * Поэтому убыток бывает больше 1R, а прибыль больше цели: так игра не подыгрывает ни одной стороне.
- */
-export function settle(round: Round, s: Setup): Outcome {
-	let last = { week: 0, day: 0, price: 1 };
-	const done = (kind: Outcome['kind'], o: typeof last): Outcome => ({ kind, ...o, r: (s.dir * (o.price - 1) - COST) / s.stop });
-	for (let week = 0; week < round.future.length; week++) {
-		for (let day = 0; day < round.future[week].length; day++) {
-			const price = round.future[week][day];
-			last = { week, day, price };
-			const move = s.dir * (price - 1);
-			if (move <= -s.stop) return done('stop', last);
-			if (move >= s.stop * s.rr) return done('target', last);
-		}
-	}
-	return done('time', last);
-}
+/** t0 и t1: 5-минутки входа и выхода, kind: чем закрылась. */
+export interface Trade { dir: 1 | -1; risk: number; r: number; eq: number; t0: number; t1: number; kind: 'stop' | 'target' | 'hand' }
 
 /** Счёт не может уйти ниже нуля. */
 export const apply = (eq: number, risk: number, r: number) => Math.max(0, eq * (1 + (risk / 100) * r));

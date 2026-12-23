@@ -1,215 +1,368 @@
-// Экран и ход игры «Выживи 100 сделок». Правила: src/lib/survive.ts, данные: src/lib/market.ts.
-import binUrl from '../data/h10.bin?url&inline';
-import meta from '../data/h10.json';
-import { Market, CONTEXT, HORIZON, type Candle, type Round } from '../lib/market';
-import { apply, isDead, settle, stopSize, summarize, COST, MODES, RISKS, START, STOPS, TARGETS, TOTAL, type Dir, type Mode, type Trade } from '../lib/survive';
-import { createChart, type Level } from './survive-chart';
+// Экран и ход игры «Выживи 100 сделок». Счёт: src/lib/survive.ts, лента рынка и таймфреймы: src/lib/replay.ts.
+import fedUri from '../data/h10.bin?url&inline';
+import fedMeta from '../data/h10.json';
+import m5Meta from '../data/m5.json';
+import newsData from '../data/news.json';
+import { Feed, exitOn, fedDaily, keyOf, resultR, startOf, toDate, DAY, TFS, type Bar, type News, type PairMeta, type Position, type Tf } from '../lib/replay';
+import { apply, isDead, summarize, MAX_LEVERAGE, MODES, RISKS, START, TOTAL, type Mode, type Trade } from '../lib/survive';
+import { create2d, create3d, type Chart, type Level } from './survive-chart';
 import { drawCard, signed } from './survive-card';
 import { reducedMotion } from './quality';
 
-interface Save { v: 1; seed: number; mode: Mode; index: number; skips: number; trades: Trade[]; risk: number; stop: number; rr: number }
-const KEY = 'pfx-survive';
+const binUrls = import.meta.glob<string>('../data/m5/*.bin', { query: '?url', import: 'default', eager: true });
+
+interface Save { v: 2; seed: number; pair: string; mode: Mode; segment: number; starts: number[]; now: number; trades: Trade[]; pos: Position | null; risk: number; rr: number; tf: Tf; spans: [number, number][] }
+const KEY = 'pfx-survive', VIEW = 'pfx-survive-view';
 const nf = (n: number, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: d });
 const money = (n: number) => `${nf(Math.round(n))}\u00a0$`;
-const month = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const minus = (n: number, d = 1) => `${n >= 0 ? '+' : '−'}${nf(Math.abs(n), d)}`;
 const plural = (n: number, a: string, b: string, c: string) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+const utc = (o: Intl.DateTimeFormatOptions) => { const f = new Intl.DateTimeFormat('ru-RU', { ...o, timeZone: 'UTC' }); return (t: number) => f.format(toDate(t)); };
+const hm = utc({ hour: '2-digit', minute: '2-digit' }), wd = utc({ weekday: 'short' }), full = utc({ day: 'numeric', month: 'long', year: 'numeric' });
+const slash = (p: string) => `${p.slice(0, 3)}/${p.slice(3)}`;
+const NEWS = newsData as News[];
 
 function decode(uri: string) {
 	const s = atob(uri.slice(uri.indexOf(',') + 1));
-	const b = new Uint8Array(s.length);
-	for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-	return b.buffer;
+	return Uint8Array.from(s, (c) => c.charCodeAt(0)).buffer;
 }
-const log = (c: Candle): Candle => ({ o: Math.log(c.o), h: Math.log(c.h), l: Math.log(c.l), c: Math.log(c.c) });
 
 export function initSurvive(root: HTMLElement) {
 	const $ = <T extends HTMLElement = HTMLElement>(k: string) => root.querySelector(`[data-g=${k}]`) as T;
-	const market = new Market(decode(binUrl), meta);
-	const chart = createChart($<HTMLCanvasElement>('canvas'));
-	const link = new URL(document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href ?? location.href);
-	const invited = /^\d{1,9}$/.test(new URLSearchParams(location.search).get('s') ?? '') ? +new URLSearchParams(location.search).get('s')! : null;
+	const stage = root.querySelector<HTMLElement>('.g-stage')!;
+	const c3 = create3d($<HTMLCanvasElement>('canvas')), c2 = create2d($<HTMLCanvasElement>('canvas2'));
+	let flat = !c3;
+	try { flat ||= localStorage.getItem(VIEW) === '2d'; } catch { /* без сохранения */ }
+	let chart: Chart = flat ? c2 : c3!;
+	const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href ?? location.href;
+	const q = new URLSearchParams(location.search);
+	const invited = /^\d{1,9}$/.test(q.get('s') ?? '') ? { seed: +q.get('s')!, pair: m5Meta.some((m) => m.pair === q.get('p')) ? q.get('p')! : 'EURUSD' } : null;
+
+	const feeds = new Map<string, Promise<Feed>>();
+	const getFeed = (pair: string) => {
+		let f = feeds.get(pair);
+		if (!f) {
+			f = (async () => {
+				const r = await fetch(binUrls[`../data/m5/${pair}.bin`]);
+				if (!r.ok) throw new Error(`${pair}: ${r.status}`);
+				const fed = decode(fedUri);
+				return new Feed(m5Meta.find((m) => m.pair === pair) as PairMeta, await r.arrayBuffer(), (before) => fedDaily(fed, fedMeta, pair, before));
+			})();
+			f.catch(() => feeds.delete(pair));
+			feeds.set(pair, f);
+		}
+		return f;
+	};
 
 	let g: Save | null = null;
-	let round: Round;
-	let context: Candle[] = [];
-	let phase: 'intro' | 'choose' | 'run' | 'result' | 'end' = 'intro';
+	let feed: Feed;
+	let phase: 'intro' | 'play' | 'end' = 'intro';
+	let draft: { dir: 1 | -1; stop: number; target: number } | null = null;
+	let playing = false, busy = false, speed = 1, runId = 0;
+	let slots = innerWidth < 700 ? 60 : 100, off = 0;
+	let bars: Bar[] = [], from = 0;
 	let levels: Level[] = [];
-	let finishNow = false;
-	let runId = 0;
+	let marks: { i: number; list: News[] }[] = [];
+	let news: News[] = [];
 	let card: Promise<Blob> | null = null;
+	let toastTimer = 0;
 
-	const newSeed = () => 1 + Math.floor(Math.random() * 999999998);
 	const eq = () => g!.trades.at(-1)?.eq ?? START;
+	const T = () => feed.bar(g!.now).t;
+	const price = () => feed.bar(g!.now).c;
+	const digits = () => (feed.meta.scale === 1000 ? 3 : 5);
+	const pips = (d: number) => d / feed.pip;
 	const store = () => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* приватный режим: играем без сохранения */ } };
 	function load(): Save | null {
 		try {
 			const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null;
-			return s?.v === 1 && s.mode in MODES && Array.isArray(s.trades) && s.trades.every((t) => Number.isFinite(t.eq) && Number.isFinite(t.r)) && RISKS.includes(s.risk) && !!STOPS[s.stop] && TARGETS.includes(s.rr) ? s : null;
+			return s?.v === 2 && s.mode in MODES && m5Meta.some((m) => m.pair === s.pair && s.now >= 0 && s.now < m.n) && TFS.some((x) => x.id === s.tf) && s.trades.every((t) => Number.isFinite(t.eq)) ? s : null;
 		} catch { return null; }
 	}
 	function setPhase(p: typeof phase) { phase = p; root.dataset.phase = p; }
+	function toast(text: string, kind = '') {
+		const el = $('toast');
+		el.textContent = text; el.dataset.kind = kind; el.classList.add('on');
+		clearTimeout(toastTimer);
+		toastTimer = window.setTimeout(() => el.classList.remove('on'), 3600);
+	}
 
-	// ---------- Подписи уровней поверх графика ----------
-	const tags = $('tags');
-	chart.onFrame = () => {
-		const els = tags.children;
-		const max = tags.clientHeight - 12;
-		const ys = levels.map((l) => Math.min(max, Math.max(12, chart.yOf(l.v))));
+	// ---------- График ----------
+	const tags = $('tags'), axis = $('axis'), dots = $('dots');
+	const onFrame = () => {
+		const h = tags.clientHeight, els = tags.children;
+		const ys = levels.map((l) => Math.min(h - 34, Math.max(12, chart.yOf(l.v))));
 		const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
 		for (let i = 1; i < order.length; i++) ys[order[i]] = Math.max(ys[order[i]], ys[order[i - 1]] + 19);
 		levels.forEach((_, i) => ((els[i] as HTMLElement).style.transform = `translateY(${ys[i].toFixed(1)}px) translateY(-50%)`));
+		for (const el of axis.children as unknown as HTMLElement[]) {
+			const d = el.dataset;
+			if (d.v) { const y = chart.yOf(+d.v); el.style.transform = `translateY(${y.toFixed(1)}px) translateY(-50%)`; el.hidden = y < 8 || y > h - 30 || ys.some((q) => Math.abs(q - y) < 16); }
+			else el.style.transform = `translateX(${chart.xOf(+d.i!).toFixed(1)}px) translateX(-50%)`;
+		}
+		marks.forEach((m, i) => ((dots.children[i] as HTMLElement).style.transform = `translateX(${chart.xOf(m.i).toFixed(1)}px) translateX(-50%)`));
 	};
-	function setTags(list: { level: Level; text: string }[]) {
+	for (const c of [c2, c3]) if (c) { c.onFrame = () => c === chart && onFrame(); c.active = c === chart; }
+	stage.dataset.view = flat ? '2d' : '3d';
+
+	/** Подпись времени без даты: дата выдала бы, что будет дальше. */
+	function ago(t: number, tf: Tf) {
+		if (tf !== 'D' && tf !== 'W' && tf !== 'MN') return Math.floor(t / DAY) === Math.floor(T() / DAY) ? hm(t) : `${wd(t)} ${hm(t)}`;
+		const d = Math.round((T() - t) / DAY);
+		return d < 14 ? `${d} дн. назад` : d < 60 ? `${Math.round(d / 7)} нед. назад` : d < 700 ? `${Math.round(d / 30.4)} мес. назад` : `${nf(d / 365.25, 0)} г. назад`;
+	}
+
+	function render(snap = false) {
+		if (!g || phase !== 'play') return;
+		const tf = g.tf;
+		bars = feed.candles(tf, g.now);
+		const live = off < 0.5, margin = live ? Math.round(slots * 0.16) : 0, count = slots - margin;
+		off = Math.max(0, Math.min(off, bars.length - Math.min(20, bars.length)));
+		const end = bars.length - Math.round(off);
+		from = Math.max(0, end - count);
+		const win = bars.slice(from, end);
+
+		// уровни
+		const f = digits(), list: { level: Level; text: string }[] = [];
+		const p = g.pos;
+		let split = win.length;
+		if (draft) {
+			const entry = price();
+			list.push({ level: { v: entry, kind: 'entry' }, text: entry.toFixed(f) }, { level: { v: draft.stop, kind: 'stop' }, text: `стоп ${nf(pips(Math.abs(entry - draft.stop)), 1)} п.` }, { level: { v: draft.target, kind: 'target' }, text: `цель ${nf(pips(Math.abs(draft.target - entry)), 1)} п.` });
+		} else if (p) {
+			const ek = keyOf(tf, feed.bar(p.open).t);
+			split = Math.max(0, win.findIndex((b) => keyOf(tf, b.t) >= ek));
+			list.push({ level: { v: p.entry, kind: 'entry' }, text: 'вход' }, { level: { v: p.stop, kind: 'stop' }, text: p.stop === p.entry ? 'стоп в ноль' : 'стоп' });
+			if (p.target !== null) list.push({ level: { v: p.target, kind: 'target' }, text: 'цель' });
+		} else if (live) list.push({ level: { v: price(), kind: 'ghost' }, text: price().toFixed(f) });
 		levels = list.map((x) => x.level);
 		tags.replaceChildren(...list.map(({ level, text }) => Object.assign(document.createElement('span'), { className: level.kind, textContent: text })));
-	}
-	const stop = () => stopSize(round, STOPS[g!.stop].k);
-	const pc = (v: number, d = 1) => `${nf(v * 100, d)}%`;
-	const show = (candles: Candle[]) => chart.set({ candles, slots: CONTEXT + HORIZON, split: CONTEXT, levels, span: round.sigma * 3 });
 
-	// ---------- Выбор ----------
+		// ось цены и времени
+		let lo = Infinity, hi = -Infinity;
+		for (const b of win) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
+		const raw = (hi - lo) / 4 || feed.pip, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw)!;
+		const labels: HTMLElement[] = [];
+		const dec = Math.max(0, Math.min(f, -Math.floor(Math.log10(step) + 1e-9)));
+		for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const el = document.createElement('i'); el.dataset.v = String(v); el.textContent = v.toFixed(dec); labels.push(el); }
+		const every = Math.ceil(slots / (stage.clientWidth < 600 ? 3 : 6));
+		for (let i = Math.floor(every / 2); i < win.length; i += every) { const el = document.createElement('i'); el.className = 'x'; el.dataset.i = String(i); el.textContent = ago(win[i].t, tf); labels.push(el); }
+		axis.replaceChildren(...labels);
+
+		// новости: только уже вышедшие
+		marks = [];
+		if (tf !== 'W' && tf !== 'MN') {
+			const at = new Map<number, News[]>();
+			const t0 = win[0]?.t ?? 0;
+			for (const n of news) if (n.t >= t0 && n.t <= T()) { const k = keyOf(tf, n.t); at.set(k, [...(at.get(k) ?? []), n]); }
+			win.forEach((b, i) => { const l = at.get(keyOf(tf, b.t)); if (l) marks.push({ i, list: l }); });
+		}
+		dots.replaceChildren(...marks.map((m) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Новость: ${m.list[0].title}`); b.onclick = () => openNews(m.list); return b; }));
+
+		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap });
+		$('live-btn').hidden = live;
+	}
+
+	// ---------- Панель ----------
+	const openR = () => (g!.pos ? resultR(g!.pos, price(), feed.spread) : 0);
 	function hud() {
-		const e = eq(), floor = START * MODES[g!.mode].floor, n = g!.trades.length;
-		$('n').textContent = `${Math.min(n + (phase === 'result' || phase === 'end' ? 0 : 1), TOTAL)}`;
+		const e = eq(), floor = START * MODES[g!.mode].floor, n = g!.trades.length, p = g!.pos;
+		$('n').textContent = `${n}`;
 		$('eq').textContent = money(e);
 		const ch = (e / START - 1) * 100;
 		$('ch').textContent = signed(ch);
-		$('ch').dataset.sign = ch > 0 ? 'pos' : ch < 0 ? 'neg' : '';
+		$('ch').dataset.sign = ch > 0.05 ? 'pos' : ch < -0.05 ? 'neg' : '';
 		$('left').textContent = `до конца игры ${money(Math.max(0, e - floor))}`;
 		$('life').style.setProperty('--life', `${Math.min(1, Math.max(0, (e - floor) / (START - floor)))}`);
 		[...$('cells').children].forEach((el, i) => { const t = g!.trades[i]; (el as HTMLElement).dataset.r = t ? (t.r > 0 ? 'pos' : 'neg') : ''; });
-	}
-	function controls() {
-		root.querySelectorAll<HTMLButtonElement>('[data-set]').forEach((b) => {
-			const [k, v] = b.dataset.set!.split(':') as ['risk' | 'stop' | 'rr', string];
-			b.setAttribute('aria-pressed', String(g![k] === +v));
-			if (k === 'stop') b.querySelector('small')!.textContent = pc(stopSize(round, STOPS[+v].k));
-		});
-		const s = stop(), size = (eq() * g!.risk) / 100 / s;
-		$('vol').textContent = `Объём ${money(size)}, это ${nf(size / eq(), 1)}× счёта. Рискуешь ${money((eq() * g!.risk) / 100)}.`;
-		setTags([
-			{ level: { v: Math.log(1 + s), kind: 'ghost' }, text: `+${pc(s)}` },
-			{ level: { v: 0, kind: 'entry' }, text: 'вход' },
-			{ level: { v: Math.log(1 - s), kind: 'ghost' }, text: `−${pc(s)}` },
-		]);
-		show(context);
-	}
-	function next() {
-		round = market.round(g!.seed, g!.index);
-		context = round.context.map(log);
-		setPhase('choose');
-		const last = g!.trades.at(-1), before = g!.trades.at(-2);
-		$('nudge').textContent = last && before && last.r <= 0 && before.r <= 0 && g!.risk > before.risk
-			? 'Два минуса подряд, а риск выше, чем был. Это отыгрыш?' : 'Куда пойдёт цена за следующие недели?';
-		hud(); controls();
-	}
-
-	// ---------- Сделка ----------
-	async function open(dir: Dir) {
-		if (phase !== 'choose') return;
-		const id = ++runId, s = stop(), rr = g!.rr, risk = g!.risk;
-		const out = settle(round, { dir, stop: s, rr, risk });
-		// Результат записываем сразу: перезагрузка страницы не отменяет убыток.
-		const before = eq(), after = apply(before, risk, out.r);
-		g!.trades.push({ i: g!.index, dir, risk, r: out.r, eq: after });
-		g!.index++;
-		store();
-		setPhase('run');
-		finishNow = reducedMotion();
-		$('status').textContent = dir > 0 ? 'Покупка открыта. Нажми на график, чтобы промотать.' : 'Продажа открыта. Нажми на график, чтобы промотать.';
-		setTags([
-			{ level: { v: 0, kind: 'entry' }, text: 'вход' },
-			{ level: { v: Math.log(1 - dir * s), kind: 'stop' }, text: `стоп −${nf(risk, risk < 1 ? 1 : 0)}%` },
-			{ level: { v: Math.log(1 + dir * s * rr), kind: 'target' }, text: `цель +${nf(risk * rr, risk * rr % 1 ? 1 : 0)}%` },
-		]);
-
-		const candles = context.slice();
-		const days = round.future.slice(0, out.week).reduce((a, w) => a + w.length, 0) + out.day + 1;
-		const pause = Math.min(60, Math.max(22, 2400 / days));
-		let o = 0;
-		for (let w = 0; w <= out.week; w++) {
-			const k: Candle = { o, h: o, l: o, c: o };
-			candles.push(k);
-			const end = w === out.week ? out.day : round.future[w].length - 1;
-			for (let d = 0; d <= end; d++) {
-				const p = Math.log(round.future[w][d]);
-				k.c = p; k.h = Math.max(k.h, p); k.l = Math.min(k.l, p);
-				if (!finishNow) {
-					show(candles);
-					$('live').textContent = signed(risk * ((dir * (round.future[w][d] - 1)) / s), 1);
-					$('live').dataset.sign = dir * (round.future[w][d] - 1) >= 0 ? 'pos' : 'neg';
-					await new Promise((r) => setTimeout(r, pause));
-					if (id !== runId) return;
-				}
-			}
-			o = k.c;
+		$('pair').textContent = slash(g!.pair);
+		const day = Math.floor(T() / DAY) - Math.floor(feed.bar(g!.starts.at(-1)!).t / DAY) + 1;
+		$('clock').textContent = `день ${day}, ${wd(T() + 1)} ${hm(T() + 1)}`;
+		root.dataset.pos = p ? 'open' : draft ? 'draft' : 'flat';
+		if (p) {
+			const r = openR();
+			$('pl').textContent = `${r >= 0 ? '+' : '−'}${money(Math.abs((e * p.risk * r) / 100))} (${minus(r, 2)}R)`;
+			$('pl').dataset.sign = r >= 0 ? 'pos' : 'neg';
+			$('pos-t').textContent = p.dir > 0 ? 'Покупка открыта' : 'Продажа открыта';
+			$<HTMLButtonElement>('be').disabled = p.dir * (price() - p.entry) <= feed.spread || p.stop === p.entry;
 		}
-		show(candles);
-		chart.burst(out.r > 0 ? 'win' : 'loss');
-		result(dir, out, before, after);
+		root.querySelectorAll<HTMLButtonElement>('[data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === g!.tf)));
+		$('play').textContent = playing ? 'Пауза' : 'Пуск';
+		$('play').setAttribute('aria-pressed', String(playing));
+		// строка новостей: свежая новость или ближайшая из календаря (без результата)
+		const last = news.findLast((x) => x.t <= T()), next = news.find((x) => x.t > T() && x.planned);
+		const el = $('news');
+		if (last && T() - last.t < 36) { el.textContent = `${hm(last.t)} ${last.title}. ${last.text}`; el.dataset.hot = '1'; }
+		else if (next) { el.textContent = `${inTime(next.t)}: ${next.title}`; el.dataset.hot = next.t - T() <= 24 ? '1' : ''; }
+		else { el.textContent = 'Важных новостей впереди нет'; el.dataset.hot = ''; }
 	}
+	function inTime(t: number) {
+		const m = (t - T() - 1) * 5;
+		return m <= 0 ? 'Сейчас выйдет' : m < 60 ? `Через ${m} мин` : m < 1440 ? `Через ${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ''}` : `Через ${Math.floor(m / 1440)} ${plural(Math.floor(m / 1440), 'день', 'дня', 'дней')}, ${wd(t)} ${hm(t)}`;
+	}
+	function ticket() {
+		if (!draft) return;
+		const entry = price(), dist = Math.abs(entry - draft.stop), size = (eq() * g!.risk) / 100 / (dist / entry), lev = size / eq(), rr = Math.abs(draft.target - entry) / dist;
+		root.querySelectorAll<HTMLButtonElement>('[data-risk]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.risk! === g!.risk)));
+		$('stop-v').textContent = `${nf(pips(dist), 1)} п.`;
+		$('rr-v').textContent = `1:${nf(rr, 1)}`;
+		const over = lev > MAX_LEVERAGE;
+		$('vol').textContent = over ? `Плечо вышло 1:${nf(lev)}, а можно до 1:${MAX_LEVERAGE}. Поставь стоп дальше или снизь риск.` : `Объём ${money(size)}, плечо 1:${nf(lev, 1)}. По стопу потеряешь около ${money((eq() * g!.risk * (1 + feed.spread / dist)) / 100)}.`;
+		$('vol').dataset.bad = over ? '1' : '';
+		const b = $<HTMLButtonElement>('confirm');
+		b.disabled = over;
+		b.textContent = draft.dir > 0 ? 'Открыть покупку' : 'Открыть продажу';
+		b.className = `big ${draft.dir > 0 ? 'buy' : 'sell'}`;
+	}
+	const refresh = (snap = false) => { hud(); ticket(); render(snap); };
 
-	function result(dir: Dir, out: ReturnType<typeof settle>, before: number, after: number) {
-		setPhase('result');
-		hud();
-		root.dataset.win = String(out.r > 0);
-		const title = out.kind === 'stop' ? 'Стоп' : out.kind === 'target' ? 'Цель взята' : 'Время вышло';
-		$('r-title').textContent = title;
-		$('r-sum').textContent = `${after >= before ? '+' : '−'}${money(Math.abs(after - before))}`;
-		const weeks = out.week + 1;
-		$('r-r').textContent = `${out.r >= 0 ? '+' : '−'}${nf(Math.abs(out.r), 2)}R за ${weeks} ${plural(weeks, 'неделю', 'недели', 'недель')}`;
-		$('r-pair').textContent = `${round.pair}, ${month.format(round.entryDate)}`;
-		$('r-note').textContent = out.r < -1.5
-			? `Цена перепрыгнула стоп: ${dir > 0 ? 'курс упал' : 'курс вырос'} сразу дальше него, поэтому убыток больше 1R.`
-			: out.kind === 'time' ? `За ${HORIZON} недель цена не дошла ни до стопа, ни до цели.` : '';
-		const over = isDead(after, g!.mode) || g!.trades.length >= TOTAL;
-		$('next').textContent = over ? 'Посмотреть итог' : 'Следующая сделка';
-		$('next').focus({ preventScroll: true });
+	// ---------- Заявка и позиция ----------
+	const minDist = () => feed.spread * 3;
+	function propose(dir: 1 | -1) {
+		if (g!.pos || busy) return;
+		playing = false; off = 0;
+		// Стоп по умолчанию: полтора обычных размаха свечи выбранного таймфрейма, но не ближе восьми спредов
+		const last = feed.candles(g!.tf, g!.now).slice(-15, -1);
+		const range = last.reduce((a, b) => a + b.h - b.l, 0) / Math.max(1, last.length);
+		const dist = Math.max(feed.spread * 8, Math.round(pips(range * 1.5)) * feed.pip);
+		draft = { dir, stop: price() - dir * dist, target: price() + dir * dist * g!.rr };
+		const losing = g!.trades.slice(-2);
+		if (losing.length === 2 && losing.every((t) => t.r <= 0) && g!.risk > losing[0].risk) toast('Два минуса подряд, а риск выше, чем был. Это отыгрыш?');
+		refresh();
+	}
+	function setStop(d: number) {
+		const e = price(), rr = Math.abs(draft!.target - e) / Math.abs(e - draft!.stop);
+		const dist = Math.max(minDist(), Math.min(d, e * 0.2));
+		draft!.stop = e - draft!.dir * dist; draft!.target = e + draft!.dir * dist * rr;
+	}
+	function setRr(rr: number) {
+		const e = price();
+		g!.rr = Math.min(20, Math.max(0.5, rr));
+		draft!.target = e + draft!.dir * Math.abs(e - draft!.stop) * g!.rr;
+	}
+	function open() {
+		if (!draft) return;
+		const entry = price();
+		g!.pos = { dir: draft.dir, entry, stop: draft.stop, target: draft.target, dist: Math.abs(entry - draft.stop), risk: g!.risk, open: g!.now };
+		draft = null;
+		store(); refresh();
+	}
+	function close(at: number, kind: Trade['kind']) {
+		const p = g!.pos!, r = resultR(p, at, feed.spread), before = eq(), after = apply(before, p.risk, r);
+		g!.trades.push({ dir: p.dir, risk: p.risk, r, eq: after, t0: feed.bar(p.open).t, t1: T(), kind });
+		g!.pos = null;
+		playing = false;
+		store();
+		root.dataset.win = String(r > 0);
+		stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash');
+		chart.burst(r > 0 ? 'win' : 'loss');
+		toast(`${kind === 'stop' ? 'Стоп' : kind === 'target' ? 'Цель' : 'Закрыто'}: ${after >= before ? '+' : '−'}${money(Math.abs(after - before))} (${minus(r, 2)}R)`, r > 0 ? 'pos' : 'neg');
+		if (isDead(after, g!.mode) || g!.trades.length >= TOTAL) { const id = ++runId; setTimeout(() => id === runId && finish(), reducedMotion() ? 300 : 1300); }
+	}
+	const over = () => isDead(eq(), g!.mode) || g!.trades.length >= TOTAL;
+
+	// ---------- Время ----------
+	/** Открывает рынок до закрытия ближайшей свечи. Сделка и новость останавливают на своей 5-минутке. */
+	async function step() {
+		if (busy || phase !== 'play' || over()) return;
+		const id = runId, end = feed.stepEnd(g!.tf, g!.now);
+		if (end === g!.now) return jump(true);
+		busy = true; off = 0;
+		const total = end - g!.now, frames = reducedMotion() ? 1 : Math.min(total, playing ? 4 : 10), chunk = Math.ceil(total / frames);
+		let halted = false;
+		while (g!.now < end && !halted) {
+			for (let k = 0; k < chunk && g!.now < end; k++) {
+				g!.now++;
+				const b = feed.bar(g!.now), prev = feed.bar(g!.now - 1).t;
+				if (g!.pos) {
+					const x = exitOn(g!.pos, b);
+					if (x) { close(x.price, x.kind); halted = true; break; }
+				}
+				if ((g!.tf === 'M5' || g!.tf === 'M15' || g!.tf === 'M30' || g!.tf === 'H1') && news.some((n) => n.t <= b.t && n.t > prev)) { halted = true; playing = false; break; }
+			}
+			if (g!.now < end && !halted && frames > 1) { refresh(); await new Promise((r) => setTimeout(r, 28)); if (id !== runId) { busy = false; return; } }
+		}
+		if (draft) { const d = Math.abs(draft.stop - draft.target) / (1 + g!.rr); draft.stop = price() - draft.dir * d; draft.target = price() + draft.dir * d * g!.rr; }
+		busy = false;
+		store(); refresh();
+	}
+	async function run() {
+		const id = runId;
+		while (playing && id === runId && phase === 'play') { await step(); await new Promise((r) => setTimeout(r, 620 / speed)); }
+	}
+	/** Другой случайный момент. С открытой сделкой не прыгаем: убыток нельзя пропустить. */
+	function jump(ended = false) {
+		if (g!.pos) { if (!ended) return; close(price(), 'hand'); }
+		playing = false; draft = null;
+		g!.spans.push([feed.bar(g!.starts.at(-1)!).t, T()]);
+		g!.segment++;
+		g!.now = startOf(feed, g!.seed, g!.segment);
+		g!.starts.push(g!.now);
+		off = 0; store(); refresh(true);
+		toast(ended ? 'Архив закончился. Перенёс тебя в другой момент.' : 'Другой момент рынка');
+	}
+	function closeByHand() { if (g!.pos && !busy) { close(price(), 'hand'); refresh(); } }
+
+	// ---------- Новости ----------
+	function openNews(list?: News[]) {
+		const past = list ?? news.filter((n) => n.t <= T()).slice(-8).reverse(), next = list ? [] : news.filter((n) => n.t > T() && n.planned).slice(0, 4);
+		const item = (n: News, future: boolean) => {
+			const li = document.createElement('li');
+			const when = future ? inTime(n.t) : T() - n.t < DAY ? hm(n.t) : `${ago(n.t, 'D')}, ${hm(n.t)}`;
+			li.append(Object.assign(document.createElement('small'), { textContent: when }), Object.assign(document.createElement('b'), { textContent: n.title }), Object.assign(document.createElement('span'), { textContent: future ? 'Результат узнаешь, когда выйдет' : `${n.text}${/[.!]$/.test(n.text) ? '' : '.'} Источник: ${n.src}` }));
+			return li;
+		};
+		$('sheet-next').replaceChildren(...next.map((n) => item(n, true)));
+		$('sheet-past').replaceChildren(...past.map((n) => item(n, false)));
+		$('sheet-next-h').hidden = !next.length;
+		$('sheet-past-h').textContent = list ? 'В этой свече' : past.length ? 'Уже вышло' : 'Пока ничего не вышло';
+		playing = false; hud();
+		$<HTMLDialogElement>('sheet').showModal();
 	}
 
 	// ---------- Итог ----------
-	function end() {
+	function finish() {
+		playing = false; draft = null; runId++;
+		if (g!.starts.length > g!.spans.length) g!.spans.push([feed.bar(g!.starts.at(-1)!).t, T()]);
 		setPhase('end');
+		$('toast').classList.remove('on');
 		hud();
-		const { trades, mode, seed } = g!, s = summarize(trades, mode);
+		const { trades, mode, seed, pair } = g!, s = summarize(trades, mode);
 		root.dataset.win = String(!s.dead);
+		$('e-sum').dataset.up = String(s.final >= START);
 		$('e-title').textContent = s.dead ? `Конец на ${s.n}-й сделке` : '100 сделок пройдено';
 		$('e-sum').textContent = `${money(s.final)} (${signed((s.final / START - 1) * 100)})`;
-		$('e-dd').textContent = `−${pc(s.maxDD)}`;
+		$('e-dd').textContent = `−${nf(s.maxDD * 100, 1)}%`;
 		$('e-win').textContent = `${nf((s.wins / s.n) * 100)}%`;
-		$('e-r').textContent = `${s.avgR >= 0 ? '+' : '−'}${nf(Math.abs(s.avgR), 2)}R`;
+		$('e-r').textContent = `${minus(s.avgR, 2)}R`;
 		$('e-streak').textContent = `${s.lossStreak}`;
+		$('e-when').replaceChildren(...g!.spans.map(([a, b]) => Object.assign(document.createElement('li'), { textContent: Math.floor(a / DAY) === Math.floor(b / DAY) ? full(a) : `${full(a)} – ${full(b)}` })));
+		$('e-pair').textContent = slash(pair);
 		const notes: string[] = [];
 		if (trades.some((t) => t.risk !== 1)) notes.push(s.at1Dead
 			? `Те же сделки с риском 1%: счёт закончился бы на ${s.at1Dead}-й. Тут дело не только в риске.`
 			: `${s.n === 1 ? 'Та же сделка' : `Те же ${s.n} ${plural(s.n, 'сделка', 'сделки', 'сделок')}`} с риском 1%: на счёте было бы ${money(s.at1)}, и игра не закончилась бы.`);
-		if (s.tilt > 0) notes.push(`После убытка риск повышался ${s.tilt} ${plural(s.tilt, 'раз', 'раза', 'раз')}. Эти сделки вместе дали ${s.tiltR >= 0 ? '+' : '−'}${nf(Math.abs(s.tiltR), 1)}R.`);
-		notes.push(s.dead && s.n === 1 ? 'Одной сделки хватило. Ни одна сделка не должна решать судьбу счёта.' : s.dead ? 'Серия убытков бывает у всех. Вопрос в том, какую серию выдержит счёт.' : 'По 100 сделкам ещё нельзя отличить умение от удачи. Но счёт жив, и это главное.');
+		if (s.tilt > 0) notes.push(`После убытка риск повышался ${s.tilt} ${plural(s.tilt, 'раз', 'раза', 'раз')}. Эти сделки вместе дали ${minus(s.tiltR)}R.`);
+		const days = g!.spans.reduce((a, [x, y]) => a + Math.max(1, Math.ceil(((y - x) / DAY / 7) * 5)), 0);
+		if (s.n / days > 5) notes.push(`В среднем ${nf(s.n / days)} сделок за торговый день. Чем их больше, тем больше уходит на спред.`);
+		notes.push(s.dead ? (s.n === 1 ? 'Одной сделки хватило. Ни одна сделка не должна решать судьбу счёта.' : 'Серия убытков бывает у всех. Вопрос в том, какую серию выдержит счёт.') : 'По 100 сделкам ещё нельзя отличить умение от удачи. Но счёт жив, и это главное.');
 		$('e-notes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
 
 		let prev = START;
-		const candles = trades.map((t) => {
-			const a = Math.log(prev / START), b = Math.log(Math.max(t.eq, 1) / START);
-			prev = t.eq;
-			return { o: a, h: Math.max(a, b), l: Math.min(a, b), c: b };
-		});
-		setTags([
-			{ level: { v: 0, kind: 'entry' }, text: 'старт' },
-			{ level: { v: Math.log(MODES[mode].floor), kind: 'stop' }, text: 'конец игры' },
-		]);
-		chart.set({ candles, slots: Math.max(candles.length, 12), split: 0, levels, span: 0.1, orbit: true });
+		const candles = trades.map((t) => { const a = Math.log(prev / START), b = Math.log(Math.max(t.eq, 1) / START); prev = t.eq; return { o: a, h: Math.max(a, b), l: Math.min(a, b), c: b }; });
+		levels = [{ v: 0, kind: 'entry' }, { v: Math.log(MODES[mode].floor), kind: 'stop' }];
+		tags.replaceChildren(...['старт', 'конец игры'].map((t, i) => Object.assign(document.createElement('span'), { className: levels[i].kind, textContent: t })));
+		axis.replaceChildren(); dots.replaceChildren(); marks = [];
+		chart.set({ candles, slots: Math.max(candles.length, 12), split: 0, levels, span: 0.1, orbit: true, snap: true });
 
-		link.search = `?s=${seed}`;
-		card = drawCard(trades, s, mode, `${link.origin}${link.pathname}`);
-		card.then((b) => {
-			const img = $<HTMLImageElement>('e-card');
-			URL.revokeObjectURL(img.src);
-			img.src = URL.createObjectURL(b);
-		}).catch(() => { $('e-card').hidden = true; });
+		card = drawCard(trades, s, mode, canonical);
+		card.then((b) => { const img = $<HTMLImageElement>('e-card'); URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(b); }).catch(() => { $('e-card').hidden = true; });
+		link = new URL(canonical); link.search = `?s=${seed}&p=${pair}`;
 	}
+	let link = new URL(canonical);
 	async function share() {
 		const s = summarize(g!.trades, g!.mode), btn = $('share');
-		const text = `${s.dead ? `Мой счёт продержался ${s.n} из ${TOTAL} сделок.` : `Мой счёт пережил ${TOTAL} сделок.`} Попробуй на тех же графиках:`;
+		const text = `${s.dead ? `Мой счёт продержался ${s.n} из ${TOTAL} сделок.` : `Мой счёт пережил ${TOTAL} сделок.`} Попробуй на том же отрезке рынка:`;
 		const file = await card?.then((b) => new File([b], 'vyzhivi-100-sdelok.png', { type: 'image/png' })).catch(() => null);
 		try {
 			if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `${text} ${link.href}` });
@@ -221,7 +374,7 @@ export function initSurvive(root: HTMLElement) {
 		}
 		setTimeout(() => (btn.textContent = 'Бросить вызов другу'), 2500);
 	}
-	async function save() {
+	async function saveCard() {
 		const b = await card;
 		if (!b) return;
 		const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: 'vyzhivi-100-sdelok.png' });
@@ -230,45 +383,131 @@ export function initSurvive(root: HTMLElement) {
 	}
 
 	// ---------- Старт ----------
-	function start(mode: Mode, seed: number) {
-		g = { v: 1, seed, mode, index: 0, skips: 0, trades: [], risk: 1, stop: 1, rr: 2 };
-		store(); next();
+	const picked = () => root.querySelector<HTMLInputElement>('[name=pair]:checked')?.value ?? 'EURUSD';
+	async function enter(pair: string, make: (f: Feed) => Save) {
+		const id = ++runId;
+		root.classList.add('loading');
+		try {
+			const f = await getFeed(pair);
+			if (id !== runId) return;
+			feed = f; g = make(f);
+			news = NEWS.filter((n) => n.cur.some((c) => c === 'USD' || pair.includes(c)));
+			draft = null; off = 0; playing = false; busy = false;
+			setPhase('play');
+			store(); refresh(true);
+			if (over()) finish();
+		} catch (e) {
+			console.error(e);
+			$('err').hidden = false;
+		} finally { root.classList.remove('loading'); }
 	}
+	const start = (mode: Mode, seed: number, pair: string) => enter(pair, (f) => {
+		const now = startOf(f, seed, 0);
+		return { v: 2, seed, pair, mode, segment: 0, starts: [now], now, trades: [], pos: null, risk: 1, rr: 2, tf: 'H1', spans: [] };
+	});
+	const newSeed = () => 1 + Math.floor(Math.random() * 999999998);
 	function intro() {
-		runId++;
+		runId++; playing = false;
 		setPhase('intro');
-		const s = load(), alive = s && s.trades.length > 0 && s.trades.length < TOTAL && !isDead(s.trades.at(-1)!.eq, s.mode);
+		const s = load(), alive = s && !isDead(s.trades.at(-1)?.eq ?? START, s.mode) && s.trades.length < TOTAL;
 		$('resume').hidden = !alive;
-		if (alive) $('resume').textContent = `Продолжить с ${s.trades.length + 1}-й сделки`;
-		$('invite').hidden = invited === null;
-		round = market.round(invited ?? newSeed(), 0);
-		setTags([]);
-		chart.set({ candles: round.context.map(log), slots: CONTEXT, split: 0, levels: [], span: 0.02, orbit: true });
+		if (alive) $('resume').textContent = `Продолжить: ${slash(s.pair)}, ${s.trades.length} из ${TOTAL}`;
+		$('invite').hidden = !invited; $('err').hidden = true;
+		if (invited) root.querySelector<HTMLInputElement>(`[name=pair][value=${invited.pair}]`)!.checked = true;
+		tags.replaceChildren(); axis.replaceChildren(); dots.replaceChildren(); levels = []; marks = [];
+		getFeed('EURUSD').then((f) => {
+			if (phase !== 'intro') return;
+			const i = startOf(f, invited?.seed ?? newSeed(), 0);
+			chart.set({ candles: f.candles('H4', i).slice(-44), slots: 44, split: 0, levels: [], span: f.pip, orbit: true, snap: true });
+		}).catch(() => {});
 	}
 
+	// ---------- Ввод ----------
+	const seedNow = () => (invited && invited.pair === picked() ? invited.seed : newSeed());
 	const acts: Record<string, () => void> = {
-		buy: () => open(1), sell: () => open(-1),
-		skip: () => { if (phase === 'choose') { g!.index++; g!.skips++; store(); next(); } },
-		next: () => { if (phase === 'result') (isDead(eq(), g!.mode) || g!.trades.length >= TOTAL ? end : next)(); },
-		own: () => start('own', invited ?? newSeed()), prop: () => start('prop', invited ?? newSeed()),
-		resume: () => { g = load(); if (g) next(); },
-		again: () => start(g!.mode, newSeed()), same: () => start(g!.mode, g!.seed),
-		menu: intro, share, save,
+		buy: () => propose(1), sell: () => propose(-1), confirm: open, cancel: () => { draft = null; refresh(); }, close: closeByHand,
+		be: () => { const p = g!.pos; if (p) { p.stop = p.entry; store(); refresh(); } },
+		step: () => { playing = false; step(); },
+		play: () => { playing = !playing; draft = null; refresh(); if (playing) run(); },
+		speed: () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('speed').textContent = `×${speed}`; },
+		jump: () => jump(), live: () => { off = 0; render(true); }, news: () => openNews(),
+		'stop-': () => { setStop(Math.abs(price() - draft!.stop) * 0.9); refresh(); }, 'stop+': () => { setStop(Math.abs(price() - draft!.stop) * 1.1); refresh(); },
+		'rr-': () => { setRr(Math.round((g!.rr - 0.5) * 2) / 2); refresh(); }, 'rr+': () => { setRr(Math.round((g!.rr + 0.5) * 2) / 2); refresh(); },
+		view: () => {
+			if (!c3) return;
+			flat = !flat; chart.active = false; chart = flat ? c2 : c3; chart.active = true;
+			stage.dataset.view = flat ? '2d' : '3d';
+			try { localStorage.setItem(VIEW, stage.dataset.view); } catch { /* без сохранения */ }
+			$('view').textContent = flat ? '3D' : '2D';
+			requestAnimationFrame(() => render(true));
+		},
+		own: () => start('own', seedNow(), picked()), prop: () => start('prop', seedNow(), picked()),
+		resume: () => { const s = load(); if (s) enter(s.pair, () => s); },
+		again: () => start(g!.mode, newSeed(), g!.pair), same: () => start(g!.mode, g!.seed, g!.pair),
+		menu: intro, share, save: saveCard, shut: () => $<HTMLDialogElement>('sheet').close(),
 	};
+	$('view').textContent = flat ? '3D' : '2D';
+	$('view').hidden = !c3;
 	root.addEventListener('click', (e) => {
 		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-		if (b?.dataset.act) acts[b.dataset.act]();
-		else if (b?.dataset.set && phase === 'choose') {
-			const [k, v] = b.dataset.set.split(':') as ['risk' | 'stop' | 'rr', string];
-			g![k] = +v; store(); controls();
-		} else if (phase === 'run' && (e.target as HTMLElement).closest('.g-stage')) finishNow = true;
+		if (!b) { if (e.target === $('sheet')) acts.shut(); return; }
+		if (b.dataset.act) acts[b.dataset.act]();
+		else if (b.dataset.tf && g) { g.tf = b.dataset.tf as Tf; off = 0; store(); refresh(true); }
+		else if (b.dataset.risk && g) { g.risk = +b.dataset.risk; store(); refresh(); }
 	});
+
+	// Прокрутка пальцем, масштаб щипком и колесом, перетаскивание стопа и цели
+	const touches = new Map<number, PointerEvent>();
+	let drag: { x: number; off: number; line: 'stop' | 'target' | null; slots: number; gap: number } | null = null;
+	const gap = () => { const [a, b] = [...touches.values()]; return b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0; };
+	const zoom = (n: number) => { slots = Math.round(Math.min(160, Math.max(24, n))); render(true); };
+	stage.addEventListener('pointerdown', (e) => {
+		if (phase !== 'play' || (e.target as HTMLElement).closest('button')) return;
+		touches.set(e.pointerId, e); stage.setPointerCapture(e.pointerId);
+		const y = e.clientY - stage.getBoundingClientRect().top;
+		const near = levels.filter((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(chart.yOf(l.v) - y) < 18).sort((a, b) => Math.abs(chart.yOf(a.v) - y) - Math.abs(chart.yOf(b.v) - y))[0];
+		drag = { x: e.clientX, off, line: near && touches.size === 1 && (draft || g!.pos) ? (near.kind as 'stop' | 'target') : null, slots, gap: gap() };
+	});
+	stage.addEventListener('pointermove', (e) => {
+		if (!drag || !touches.has(e.pointerId)) return;
+		touches.set(e.pointerId, e);
+		if (touches.size === 2) { if (drag.gap) zoom((drag.slots * drag.gap) / Math.max(20, gap())); return; }
+		if (drag.line) {
+			const v = chart.valueAt(e.clientY - stage.getBoundingClientRect().top), px = price();
+			if (draft) {
+				const d = draft.dir * (v - px);
+				if (drag.line === 'stop') draft.stop = px - draft.dir * Math.min(px * 0.2, Math.max(minDist(), -d));
+				else draft.target = px + draft.dir * Math.max(feed.spread, d);
+				g!.rr = Math.abs(draft.target - px) / Math.abs(px - draft.stop);
+			} else if (g!.pos) {
+				const p = g!.pos;
+				// Открытый стоп можно только подтягивать, отодвигать нельзя
+				if (drag.line === 'stop') { const s = p.dir > 0 ? Math.min(v, px - feed.spread) : Math.max(v, px + feed.spread); if (p.dir * (s - p.stop) > 0) p.stop = s; }
+				else if (p.dir * (v - px) > feed.spread) p.target = v;
+			}
+			refresh();
+			return;
+		}
+		off = Math.max(0, drag.off + (e.clientX - drag.x) / (stage.clientWidth / slots));
+		render(true);
+	});
+	const up = (e: PointerEvent) => { touches.delete(e.pointerId); if (drag?.line) store(); drag = touches.size ? { ...drag!, x: [...touches.values()][0].clientX, off, line: null, gap: 0 } : null; };
+	stage.addEventListener('pointerup', up);
+	stage.addEventListener('pointercancel', up);
+	stage.addEventListener('wheel', (e) => {
+		if (phase !== 'play') return;
+		e.preventDefault();
+		if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { off = Math.max(0, off - (e.deltaX || e.deltaY) / 12); render(true); } else zoom(slots * Math.exp(e.deltaY * 0.0015));
+	}, { passive: false });
 	addEventListener('keydown', (e) => {
-		if (e.ctrlKey || e.metaKey || e.altKey) return;
-		if (phase === 'choose' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); open(e.key === 'ArrowUp' ? 1 : -1); }
-		else if (phase === 'run' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); finishNow = true; }
+		if (phase !== 'play' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('sheet').open) return;
+		if (e.key === 'ArrowRight') { e.preventDefault(); acts.step(); }
+		else if (e.key === 'ArrowLeft') { e.preventDefault(); off += slots / 8; render(true); }
+		else if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); acts.play(); }
+		else if (e.key === 'Escape' && draft) acts.cancel();
 	});
-	$('cost').textContent = `${nf(COST * 100, 2)}%`;
+	document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { playing = false; hud(); } });
+	new ResizeObserver(() => render()).observe(stage);
 	intro();
 	root.classList.add('is-ready');
 }

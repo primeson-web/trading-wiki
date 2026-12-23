@@ -1,11 +1,11 @@
 // График игры «Выживи 100 сделок»: 3D на Three.js, плоский canvas, если WebGL недоступен.
-// Оба рисуют одно и то же состояние View. Цены в View уже логарифмы от входа.
+// Оба рисуют одно и то же состояние View. Числа в View любые: цена или счёт.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { Candle } from '../lib/market';
+import type { Candle } from '../lib/replay';
 import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
 
 export interface Level { v: number; kind: 'entry' | 'stop' | 'target' | 'ghost' }
@@ -13,8 +13,12 @@ export interface View {
 	candles: Candle[];
 	/** Мест по горизонтали, включая ещё не открытое будущее. */
 	slots: number;
-	/** Сколько свечей было до входа. */
+	/** С какого места рисовать линии уровней и стену «сейчас»: место входа или край известного. */
 	split: number;
+	/** Стена и туман будущего видны, только когда правый край графика это «сейчас». */
+	live?: boolean;
+	/** Сразу поставить масштаб, без плавного перехода (смена таймфрейма, прыжок). */
+	snap?: boolean;
 	levels: Level[];
 	/** Меньше движения свечей, чем span, на экран не растягиваем. */
 	span: number;
@@ -23,12 +27,18 @@ export interface View {
 export interface Chart {
 	set(v: View): void;
 	burst(kind: 'win' | 'loss'): void;
-	/** Экранная высота уровня в пикселях канваса. */
+	/** Экранная высота уровня у правого края, пиксели канваса. */
 	yOf(v: number): number;
+	/** Экранная координата X свечи с номером i. */
+	xOf(i: number): number;
+	/** Обратно к yOf: какое значение под этой высотой. */
+	valueAt(py: number): number;
+	/** Не рисовать, пока выбран другой вид. */
+	active: boolean;
 	onFrame: (() => void) | null;
 }
 
-const MAX = 110;
+const MAX = 170;
 const W = 20;
 const COLORS = { bull: 0x19d38f, bear: 0xff4d5e, entry: 0xe8edf5, stop: 0xff4d5e, target: 0x19d38f, ghost: 0x6b7a90 };
 
@@ -41,12 +51,15 @@ function bounds(v: View) {
 	return { lo: lo - extra, hi: hi + extra };
 }
 
-export function createChart(canvas: HTMLCanvasElement): Chart {
-	try {
-		return chart3d(canvas);
-	} catch {
-		return chart2d(canvas);
-	}
+/** Чем выше значение, тем меньше Y, поэтому хватает деления пополам. */
+function invert(yOf: (v: number) => number, py: number, lo: number, hi: number) {
+	for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (yOf(m) > py) lo = m; else hi = m; }
+	return (lo + hi) / 2;
+}
+
+/** null, если WebGL недоступен. */
+export function create3d(canvas: HTMLCanvasElement): Chart | null {
+	try { return chart3d(canvas); } catch { return null; }
 }
 
 function chart3d(canvas: HTMLCanvasElement): Chart {
@@ -132,7 +145,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		composer.addPass(new OutputPass());
 	}
 
-	let view: View = { candles: [], slots: 60, split: 0, levels: [], span: 0.02 };
+	let view: View = { candles: [], slots: 60, split: 0, levels: [], span: 1, snap: true };
 	const cur = { lo: -0.05, hi: 0.05 };
 	const goal = { lo: -0.05, hi: 0.05 };
 	let H = 12, dirty = true, t = 0, shake = 0, sparkLife = 0, angle = 0.3;
@@ -157,9 +170,9 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		for (const m of [bodies, wicks, mirror]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
 		grid.position.y = floor;
 
-		const x0 = x(view.split - 0.5), x1 = W / 2, open = view.slots > view.split;
-		wall.visible = open && view.split > 0;
-		wall.position.set(x0, 0, 0); wall.scale.set(4.4, H * 1.08, 1);
+		const x0 = x(view.split - 0.5), x1 = W / 2;
+		wall.visible = !!view.live;
+		wall.position.set(x(view.candles.length - 0.5), 0, 0); wall.scale.set(4.4, H * 1.08, 1);
 		const entry = view.levels.find((l) => l.kind === 'entry');
 		levelMeshes.forEach((m, i) => {
 			const l = view.levels[i];
@@ -181,7 +194,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	function moveDust() {
 		const p = dustGeo.attributes.position.array as Float32Array;
 		const from = x(view.candles.length - 0.5), len = W / 2 - from;
-		dust.visible = len > 0.3 && view.split > 0 && !view.orbit;
+		dust.visible = len > 0.3 && !!view.live;
 		if (!dust.visible) return;
 		for (let i = 0; i < DUST; i++) {
 			p[i * 3] = from + ((dustBase[i * 3] + t * 0.02) % 1) * len;
@@ -192,14 +205,14 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	}
 
 	function place() {
-		const target = view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.24 + Math.sin(t * 0.35) * 0.05;
-		angle += ((still ? 0.24 : target) - angle) * 0.06;
+		const target = view.orbit ? 0.15 + Math.sin(t * 0.22) * 0.5 : 0.13 + Math.sin(t * 0.35) * 0.025;
+		angle += ((still ? 0.13 : target) - angle) * 0.06;
 		const tan = Math.tan((camera.fov * Math.PI) / 360);
 		const d = Math.max((W * 1.13) / 2 / (tan * camera.aspect), (H * 1.22) / 2 / tan);
 		const j = shake * 0.35;
 		camera.position.set(Math.sin(angle) * d + (Math.random() - 0.5) * j, d * 0.09 + (Math.random() - 0.5) * j, Math.cos(angle) * d);
 		// на телефоне сверху лежит плашка счёта: опускаем график под неё
-		camera.lookAt(0, !view.orbit && camera.aspect < 1.15 ? H * 0.09 : -0.15, 0);
+		camera.lookAt(0, !view.orbit && camera.aspect < 1.15 ? H * 0.05 : -0.15, 0);
 		camera.updateMatrixWorld();
 	}
 
@@ -216,7 +229,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		composer?.setPixelRatio(renderer.getPixelRatio());
 		composer?.setSize(w, h);
 		camera.aspect = w / h;
-		H = THREE.MathUtils.clamp((W / camera.aspect) * (camera.aspect < 1.15 ? 0.72 : 0.8), 5.5, 24);
+		H = THREE.MathUtils.clamp((W / camera.aspect) * (camera.aspect < 1.15 ? 0.74 : 0.84), 5.5, 24);
 		camera.updateProjectionMatrix();
 		dirty = true;
 		if (still) draw();
@@ -224,13 +237,13 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 
 	const api: Chart = {
 		onFrame: null,
+		active: true,
 		set(v) {
-			const fresh = v.split !== view.split || v.slots !== view.slots || v.candles[0] !== view.candles[0];
 			view = v;
 			Object.assign(goal, bounds(v));
-			if (fresh || still) Object.assign(cur, goal);
+			if (v.snap || still) Object.assign(cur, goal);
 			dirty = true;
-			if (still) requestAnimationFrame(draw);
+			if (still && api.active) requestAnimationFrame(draw);
 		},
 		burst(kind) {
 			if (still) return;
@@ -248,6 +261,11 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 			vec.set(W / 2, y(v), 0).project(camera);
 			return ((1 - vec.y) / 2) * canvas.clientHeight;
 		},
+		xOf(i) {
+			vec.set(x(i), -H / 2, 0).project(camera);
+			return ((1 + vec.x) / 2) * canvas.clientWidth;
+		},
+		valueAt: (py) => { const s = cur.hi - cur.lo; return invert(api.yOf, py, cur.lo - s, cur.hi + s); },
 	};
 
 	const guard = fpsGuard(() => { composer = null; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); resize(); });
@@ -260,7 +278,7 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 		requestAnimationFrame(frame);
 		const dt = Math.min(Math.max((now - prev) / 1000, 0), 0.1);
 		prev = now;
-		if (document.hidden) return;
+		if (document.hidden || !api.active) return;
 		guard(dt);
 		t += dt;
 		const k = 1 - Math.exp(-dt * 9);
@@ -281,13 +299,14 @@ function chart3d(canvas: HTMLCanvasElement): Chart {
 	return api;
 }
 
-function chart2d(canvas: HTMLCanvasElement): Chart {
+export function create2d(canvas: HTMLCanvasElement): Chart {
 	const c = canvas.getContext('2d')!;
-	let view: View = { candles: [], slots: 60, split: 0, levels: [], span: 0.02 };
+	let view: View = { candles: [], slots: 60, split: 0, levels: [], span: 1 };
 	const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-	const yOf = (v: number) => { const b = bounds(view), h = canvas.clientHeight; return h * 0.06 + (1 - (v - b.lo) / (b.hi - b.lo)) * h * 0.88; };
+	const yOf = (v: number) => { const b = bounds(view), h = canvas.clientHeight; const top = view.orbit ? h * 0.06 : 70, bot = view.orbit ? h * 0.06 : 44; return top + (1 - (v - b.lo) / (b.hi - b.lo)) * Math.max(40, h - top - bot); };
 	function draw() {
 		const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+		if (!w || !h) return;
 		canvas.width = w * dpr; canvas.height = h * dpr;
 		c.setTransform(dpr, 0, 0, dpr, 0, 0);
 		c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h);
@@ -302,7 +321,12 @@ function chart2d(canvas: HTMLCanvasElement): Chart {
 		});
 		api.onFrame?.();
 	}
-	const api: Chart = { onFrame: null, set(v) { view = v; draw(); }, burst() {}, yOf };
+	const api: Chart = {
+		onFrame: null, active: true, burst() {}, yOf,
+		set(v) { view = v; if (api.active) draw(); },
+		xOf: (i) => (i + 0.5) * (canvas.clientWidth / view.slots),
+		valueAt: (py) => { const b = bounds(view), s = b.hi - b.lo; return invert(yOf, py, b.lo - s, b.hi + s); },
+	};
 	new ResizeObserver(draw).observe(canvas);
 	return api;
 }
