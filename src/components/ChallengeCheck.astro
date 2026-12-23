@@ -6,10 +6,12 @@ import { PRESETS } from '../data/prop-rules';
 <div class="pfx-tool not-content" data-chcheck>
 	<div class="pfx-tool-head">Готов ли ты к челленджу</div>
 
+	<input type="hidden" name="mode" value="simple" />
 	<h3 class="pfx-step">1. Твоя статистика</h3>
 	<div class="pfx-tabs" role="group" aria-label="Как ввести статистику">
 		<button type="button" data-mode="simple" aria-pressed="true">Винрейт и RR</button>
 		<button type="button" data-mode="list" aria-pressed="false">Список сделок в R</button>
+		<button type="button" data-act="game" hidden>Взять мои сделки из игры</button>
 	</div>
 	<div class="pfx-grid" data-pane="simple">
 		<label>Винрейт, %<input name="w" type="number" inputmode="decimal" min="1" max="99" step="1" value="45" /></label>
@@ -37,6 +39,11 @@ import { PRESETS } from '../data/prop-rules';
 				{PRESETS.map((p) => <option value={p.id}>{p.name}</option>)}
 			</select>
 		</label>
+		<label>Цена попытки, $<input name="fee" type="number" inputmode="decimal" min="0" step="1" value="100" /></label>
+	</div>
+	<details class="pfx-more" data-rules>
+		<summary><span data-o="rules"></span> <u>Изменить</u></summary>
+		<div class="pfx-grid">
 		<label>Цель, этап 1, %<input name="t1" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="8" /></label>
 		<label>Цель, этап 2, % (0 = нет этапа)<input name="t2" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="5" /></label>
 		<label>Дневной лимит, % (0 = нет)<input name="daily" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="5" /></label>
@@ -49,8 +56,8 @@ import { PRESETS } from '../data/prop-rules';
 		</label>
 		<label>Минимум дней на этап<input name="minDays" type="number" inputmode="numeric" min="0" max="60" step="1" value="0" /></label>
 		<label>Лучший день, % прибыли (0 = нет)<input name="bestDay" type="number" inputmode="decimal" min="0" max="100" step="5" value="0" /></label>
-		<label>Цена попытки, $<input name="fee" type="number" inputmode="decimal" min="0" step="1" value="100" /></label>
-	</div>
+		</div>
+	</details>
 	<p class="pfx-tool-note" data-o="source"></p>
 
 	<h3 class="pfx-step">3. Что получается</h3>
@@ -73,12 +80,15 @@ import { PRESETS } from '../data/prop-rules';
 		<h4 class="pfx-sub">Тот же план с другим риском на сделку</h4>
 		<div class="pfx-riskrows" data-o="risks"></div>
 	</div>
+	<div class="pfx-tool-foot pfx-row"><button type="button" data-act="share">Скопировать ссылку с этими цифрами</button></div>
 	<p class="pfx-tool-note">Это модель, а не обещание. Сделки в ней независимы, плавающий убыток, проскальзывание и ошибки не учтены, поэтому в жизни шанс обычно ниже. Попытка, не закончившаяся за 500 торговых дней, считается неудачной. «Если не везёт» значит, что 9 из 10 таких трейдеров прошли бы за эту сумму или дешевле. Пройти челлендж ещё не значит получить выплату.</p>
 </div>
 
 <script>
 	import { attempts, estimate, fromWinrate, lossesThatFit, mean, noEdge, parseR, passRange, type Plan, type Rules } from '../lib/challenge';
 	import { PRESETS } from '../data/prop-rules';
+	import { remember } from '../lib/fields';
+	import { gameResults } from '../lib/game-trades';
 	const num = (n: number, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d });
 	const pc = (x: number) => (x > 0 && x < 0.01 ? '<1%' : x < 1 && x > 0.99 ? '>99%' : `${Math.round(x * 100)}%`);
 	const plural = (n: number, one: string, few: string, many: string) => {
@@ -139,6 +149,12 @@ import { PRESETS } from '../data/prop-rules';
 			if (!(cost >= 0 && cost <= 1)) return 'Издержки на сделку: от 0 до 1R.';
 			if (!(Number.isInteger(stopAfter) && stopAfter >= 0)) return 'Стоп дня: целое число, 0 выключает правило.';
 			const t1 = v('t1') / 100, t2 = v('t2') / 100, daily = v('daily') / 100, maxLoss = v('max') / 100, minDays = v('minDays'), bestDay = v('bestDay') / 100, fee = v('fee');
+			o('rules').textContent = [
+				`Цель ${num(t1 * 100, 1)}%${t2 > 0 ? ` и ${num(t2 * 100, 1)}%` : ''}`, daily > 0 ? `день ${num(daily * 100, 1)}%` : 'без дневного лимита',
+				`всего ${num(maxLoss * 100, 1)}%${field('trailing').value === '1' ? ', трейлинг' : ''}`, minDays > 0 ? `от ${num(minDays)} дн.` : '', bestDay > 0 ? `лучший день до ${num(bestDay * 100)}%` : '',
+			].filter(Boolean).join(' · ') + '.';
+			const rulesBad = !(t1 > 0 && maxLoss > 0 && t2 >= 0 && daily >= 0 && minDays >= 0 && bestDay >= 0);
+			if (rulesBad) { o('rules').textContent = 'Правила заполнены не до конца.'; (root.querySelector('[data-rules]') as HTMLDetailsElement).open = true; }
 			if (!(t1 > 0 && t1 <= 1 && t2 >= 0 && t2 <= 1)) return 'Проверь цели по прибыли.';
 			if (!(maxLoss > 0 && maxLoss <= 1 && daily >= 0 && daily <= 1)) return 'Проверь лимиты убытка.';
 			if (!(minDays >= 0 && minDays <= 60)) return 'Минимум дней: от 0 до 60.';
@@ -160,13 +176,13 @@ import { PRESETS } from '../data/prop-rules';
 			const e = estimate(rules, plan);
 			const luck = estimate(rules, { ...plan, results: noEdge(plan.results) }).pass;
 			const [lo, hi] = passRange(rules, plan, n);
-			const exp = mean(plan.results) - plan.cost;
+			const exp = Math.round((mean(plan.results) - plan.cost) * 1000) / 1000;
 			const att = attempts(e.pass);
 
 			o('pass').textContent = pc(e.pass);
 			o('range').textContent = pc(lo) === pc(hi) ? pc(lo) : `${pc(lo).replace('%', '')}–${pc(hi)}`;
 			o('luck').textContent = pc(luck);
-			o('exp').textContent = `${exp >= 0 ? '+' : '−'}${num(Math.abs(exp), 2)}R`;
+			o('exp').textContent = `${exp > 0 ? '+' : exp < 0 ? '−' : ''}${num(Math.abs(exp), exp && Math.abs(exp) < 0.01 ? 3 : 2)}R`;
 			o('exp').dataset.sign = exp > 0 ? 'pos' : 'neg';
 			o('days').textContent = e.medianDays === null ? '—' : num(e.medianDays);
 			const far = !att || att.average > 100;
@@ -195,7 +211,7 @@ import { PRESETS } from '../data/prop-rules';
 			let level = 'warn', title = '', text = '';
 			if (exp <= 0) {
 				level = 'bad'; title = 'Пока рано.';
-				text = `Система после издержек теряет ${num(Math.abs(exp), 2)}R на сделку. Пройти можно только на везении, а на длинной дистанции счёт уйдёт в минус.`;
+				text = `${exp < 0 ? `Система после издержек теряет ${num(Math.abs(exp), 3)}R на сделку.` : 'Система после издержек ничего не зарабатывает.'} Пройти можно только на везении, а не благодаря системе.`;
 			} else if (n < 50) {
 				title = 'Мало данных.';
 				text = `${n} ${plural(n, 'сделка', 'сделки', 'сделок')} не показывают, есть ли у системы преимущество. Собери хотя бы 100 по одним правилам и вернись.`;
@@ -257,13 +273,32 @@ import { PRESETS } from '../data/prop-rules';
 			else if (RULE_FIELDS.includes(name) && field('preset').value !== 'custom') { field('preset').value = 'custom'; applyPreset(); }
 			later();
 		});
-		root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-			mode = b.dataset.mode!;
-			root.querySelectorAll<HTMLElement>('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+		const setMode = (m: string) => {
+			mode = m === 'list' ? 'list' : 'simple';
+			field('mode').value = mode;
+			root.querySelectorAll<HTMLElement>('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === mode)));
 			root.querySelectorAll<HTMLElement>('[data-pane]').forEach((x) => (x.hidden = x.dataset.pane !== mode));
-			run();
-		}));
+		};
+		const mem = remember(root, 'pfx-challenge');
+		root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.mode!); mem.save(); run(); }));
+
+		// Сделки из игры «Выживи 30 сделок», если она сохранена в этом браузере
+		const game = root.querySelector('[data-act=game]') as HTMLButtonElement;
+		const played = gameResults();
+		game.hidden = played.length < 10;
+		const fromGame = () => {
+			field('list').value = played.map((x) => x.toFixed(2)).join(' ');
+			field('cost').value = '0'; // спред в игре уже вычтен из результата
+			setMode('list'); mem.save(); run();
+			o('listinfo').textContent += ' Это твои сделки из игры, спред в них уже учтён.';
+		};
+		game.addEventListener('click', fromGame);
+
+		const query = new URLSearchParams(location.search);
+		if (query.has('w') && !query.has('mode')) field('mode').value = 'simple'; // пришли из симулятора
+		setMode(field('mode').value);
+		// Набор фирмы важнее сохранённых цифр: правила могли обновиться
 		applyPreset();
-		run();
+		if (query.get('from') === 'game' && played.length >= 10) fromGame(); else run();
 	});
 </script>

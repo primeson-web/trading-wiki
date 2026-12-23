@@ -65,3 +65,9 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).
 - Свой домен: в workflow поставить `SITE_URL=https://домен`, `BASE_PATH=/`, добавить `public/CNAME` и указать домен в Settings → Pages.
 - Превью-сборка с корня: `BASE_PATH=/ npm run build`.
+
+## Прогресс и настройки посетителя
+- Поля инструментов (`src/lib/fields.ts`) помнят последние значения в localStorage и открываются с настройками из ссылки: `/tools/monte-carlo/?w=45&rr=1.5`.
+- Результаты викторин (`src/lib/progress.ts`) отмечаются на «Начни здесь» и на главной.
+- Проверка готовности берёт сделки из игры (`src/lib/game-trades.ts`, читает сохранение `pfx-survive` версии 2). Прямая ссылка: `/tools/challenge-check/?from=game`.
+- Инструменты калькулятора позиции: `src/lib/position.ts`.

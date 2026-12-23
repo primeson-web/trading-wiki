@@ -119,6 +119,7 @@ test('тренажёр: объяснение «что было дальше» с
 	assert.equal(hit('stop-long'), 'AC');
 	assert.equal(hit('stop-short'), 'B');
 	assert.equal(hit('stop-right-loss'), 'AC');
+	assert.equal(hit('stop-range'), 'AB');
 });
 
 test('раунд: 10 разных ситуаций, по две на тему, первой идёт график', () => {
@@ -128,5 +129,43 @@ test('раунд: 10 разных ситуаций, по две на тему, �
 		assert.equal(new Set(r.map((t) => t.id)).size, 10);
 		assert.ok(r[0].chart);
 		for (const topic of Object.keys(TOPICS)) assert.equal(r.filter((t) => t.topic === topic).length, 2);
+	}
+});
+
+test('размер позиции: пары, золото, индекс, комиссия', async () => {
+	const { instrument, sizeFor, toUsd, fromPrices, INSTRUMENTS } = await import('../src/lib/position.ts');
+	const value = (id: string, rate = 1) => { const i = instrument(id); return toUsd(i.quote, rate) * i.contract * i.unit; };
+	const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+	near(value('EURUSD'), 10); near(value('USDJPY', 150), 1000 / 150); near(value('EURGBP', 1.25), 12.5); near(value('XAUUSD'), 100); near(value('GER40', 1.1), 1.1);
+	const base = { balance: 10000, risk: 0.01, commission: 0, step: 0.01 };
+	near(sizeFor({ ...base, dist: 25, unitValue: 10 }).lots, 0.4);
+	near(sizeFor({ ...base, dist: 25, unitValue: 10, commission: 7 }).lots, 0.38);
+	assert.equal(sizeFor({ ...base, balance: 100, dist: 50, unitValue: 10 }).lots, 0);
+	const p = fromPrices(1.1, 1.0975, 1.105, 0.0001) as any;
+	assert.equal(p.long, true); near(p.stop, 25); near(p.target, 50);
+	assert.equal(typeof fromPrices(1.1, 1.09, 1.08, 0.0001), 'string');
+	assert.equal((fromPrices(1.1, 1.11, null, 0.0001) as any).long, false);
+	assert.equal(new Set(INSTRUMENTS.map((x) => x.id)).size, INSTRUMENTS.length);
+});
+
+test('шанс серии: точные случаи и сверка с перебором', async () => {
+	const { streakChance, simulate } = await import('../src/lib/sim.ts');
+	assert.ok(Math.abs(streakChance(1, 0.5, 3) - 0.875) < 1e-12);
+	assert.ok(Math.abs(streakChance(2, 0.5, 3) - 3 / 8) < 1e-12);
+	assert.equal(streakChance(5, 0.5, 4), 0);
+	const rnd = mulberry32(5);
+	let hit = 0;
+	for (let i = 0; i < 20000; i++) { let s = 0; for (let t = 0; t < 200; t++) { if (rnd() < 0.4) s = 0; else if (++s === 11) { hit++; break; } } }
+	assert.ok(Math.abs(hit / 20000 - streakChance(11, 0.4, 200)) < 0.012);
+	const p = { winrate: 0.4, rr: 1.6, risk: 0.01, trades: 100, traders: 50 };
+	assert.ok(Math.abs(simulate({ ...p, cost: 0.05 }).stats.expectancyR + 0.01) < 1e-9);
+	assert.ok(simulate({ ...p, cost: 0.05 }).stats.median < simulate(p).stats.median);
+});
+
+test('раунд сначала берёт прошлые ошибки', () => {
+	const miss = new Set(['mind-fomo', 'news-swap', 'prop-funded', 'stop-gap', 'stop-range']);
+	for (let s = 0; s < 50; s++) {
+		const ids = makeRound(mulberry32(s), miss, miss).map((t) => t.id);
+		for (const id of miss) assert.ok(ids.includes(id), id);
 	}
 });

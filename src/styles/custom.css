@@ -215,3 +215,34 @@
 	:is([data-chcheck], [data-propbal]) .pfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	:is([data-chcheck], [data-propbal]) .pfx-grid :is(label:has(select), button) { grid-column: 1 / -1; }
 }
+
+/* ---------- Общие улучшения инструментов ---------- */
+@media (max-width: 50rem) {
+	h1#_top { font-size: min(var(--sl-text-h1), 7vw); }
+	:is([data-poscalc], [data-ddcalc]) .pfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	:is([data-poscalc], [data-ddcalc]) .pfx-grid label:has(select, input[type=range]) { grid-column: 1 / -1; }
+	.pfx-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
+	[data-simtool] .pfx-grid { grid-template-columns: 1fr; gap: 0.35rem; }
+	[data-simtool] .pfx-grid label { grid-template-columns: 9.5em 1fr; align-items: center; padding-right: 3.4em; gap: 0.5rem; line-height: 1.2; }
+	[data-simtool] .pfx-grid output { top: auto; }
+	[data-simtool] .pfx-fan { height: 210px; }
+}
+.pfx-result.pfx-three div:last-child { grid-column: auto; }
+.pfx-more { margin-top: 0.9rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+.pfx-more summary { cursor: pointer; min-height: 40px; align-content: center; }
+.pfx-more summary u { color: var(--sl-color-accent-high); text-underline-offset: 3px; }
+.pfx-more[open] summary { margin-bottom: 0.5rem; }
+.pfx-result b[data-was]::after { content: 'было ' attr(data-was); display: block; font-family: var(--sl-font); font-size: var(--sl-text-xs); font-weight: 400; color: #a78bfa; }
+:root[data-theme='light'] .pfx-result b[data-was]::after { color: #6a45d1; }
+.pfx-legend .was::before { border-top: 2px dashed #a78bfa; height: 0; }
+.pfx-go { font-size: var(--sl-text-sm); font-weight: 600; color: var(--sl-color-accent-high); }
+.pfx-tool button[aria-pressed=true] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); color: var(--sl-color-accent-high); }
+.pfx-again { font: inherit; font-size: var(--sl-text-sm); margin-top: 0.75rem; padding: 0.45rem 1rem; min-height: 40px; border-radius: 999px; border: 1px solid var(--sl-color-gray-5); background: transparent; color: var(--sl-color-white); cursor: pointer; }
+.pfx-again:hover { border-color: var(--sl-color-accent); }
+.pfx-again[hidden] { display: none; }
+.pfx-route { margin-top: 1rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+.pfx-route[hidden] { display: none; }
+.pfx-route p { margin: 0.5rem 0 0; }
+.pfx-route-bar { height: 8px; border-radius: 4px; background: var(--sl-color-gray-5); overflow: hidden; }
+.pfx-route-bar i { display: block; height: 100%; background: var(--sl-color-accent); }
+.sl-markdown-content ol a[data-done]::after { content: ' ✓ ' attr(data-done); color: var(--sl-color-accent-high); font-weight: 600; text-decoration: none; display: inline-block; margin-left: 0.4em; }
