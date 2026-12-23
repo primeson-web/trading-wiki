@@ -10,7 +10,7 @@ export const collections = {
 			extend: z.object({
 				// Раздел вики. Обязателен для статей в src/content/docs/wiki/.
 				section: z
-					.enum(['basics', 'orders', 'risk', 'analysis', 'psychology', 'prop'])
+					.enum(['basics', 'markets', 'orders', 'risk', 'analysis', 'economy', 'why', 'psychology', 'prop'])
 					.optional(),
 				level: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
 				// Слаги связанных статей, например "wiki/risk/r-multiple".

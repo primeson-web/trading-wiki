@@ -1,0 +1,703 @@
+{
+	"firms": [
+		{
+			"id": "ftmo",
+			"name": "FTMO",
+			"programs": [
+				{
+					"id": "1-step",
+					"name": "1-Step",
+					"source": "https://ftmo.com/en/trading-objectives/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "10%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "3%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10%, трейлинг по концу дня",
+							"confirmedAt": null
+						},
+						{
+							"id": "consistency",
+							"label": "Консистентность",
+							"value": "Лучший день не больше 50% общей прибыли, для заказов с 12.10.2026",
+							"confirmedAt": null
+						}
+					]
+				},
+				{
+					"id": "2-step",
+					"name": "2-Step",
+					"source": "https://ftmo.com/en/trading-objectives/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "10%, затем 5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10%, статичный",
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": "4",
+							"confirmedAt": null
+						}
+					]
+				},
+				{
+					"id": "2-step-swing-selected",
+					"name": "2-Step Swing, отдельные страны, покупка с 17.12.2026",
+					"source": "https://ftmo.com/en/trading-objectives/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "10%, затем 6%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "3%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10%, статичный",
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": "4",
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "fundednext",
+			"name": "FundedNext",
+			"programs": [
+				{
+					"id": "stellar-1",
+					"name": "Stellar 1-Step",
+					"source": "https://fundednext.com/general-rules/cfds/trading-objectives",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "10%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "3%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "6%, статичный",
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": "2",
+							"confirmedAt": null
+						}
+					]
+				},
+				{
+					"id": "stellar-2",
+					"name": "Stellar 2-Step",
+					"source": "https://fundednext.com/general-rules/cfds/trading-objectives",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "8%, затем 5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10%, статичный",
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": "5",
+							"confirmedAt": null
+						}
+					]
+				},
+				{
+					"id": "stellar-lite",
+					"name": "Stellar Lite",
+					"source": "https://fundednext.com/general-rules/cfds/trading-objectives",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "8%, затем 4%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "4%",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "8%, статичный",
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": "2",
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "the5ers",
+			"name": "The5ers",
+			"programs": [
+				{
+					"id": "2-step-new",
+					"name": "2-Step New, $100 000",
+					"source": "https://the5ers.com/faqs/2-step-plan-rules-specifications/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "10%, затем 5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "3% от баланса или средств на конец прошлого дня, что больше",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10% от начального баланса",
+							"confirmedAt": null
+						}
+					]
+				},
+				{
+					"id": "2-step-classic",
+					"name": "2-Step Classic, $100 000",
+					"source": "https://the5ers.com/faqs/2-step-plan-rules-specifications/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": "8%, затем 5%",
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": "3% от баланса или средств на конец прошлого дня, что больше",
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": "10% от начального баланса",
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "fundingpips",
+			"name": "FundingPips",
+			"programs": [
+				{
+					"id": "2-step",
+					"name": "2-Step",
+					"source": "https://fundingpips.com/trading-objectives",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "alphafunded",
+			"name": "Alpha Funded",
+			"programs": [
+				{
+					"id": "2-step",
+					"name": "2-Step",
+					"source": "https://faq.alphafunded.com/en/articles/9613217-drawdown-and-total-loss",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "blueguardian",
+			"name": "Blue Guardian",
+			"programs": [
+				{
+					"id": "2-step-standard",
+					"name": "2-Step Standard",
+					"source": "https://help.blueguardian.com/en/articles/18426783-2-step-standard-rules",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "fundedtradermarkets",
+			"name": "Funded Trader Markets",
+			"programs": [
+				{
+					"id": "1-step-nitro",
+					"name": "1-Step Nitro",
+					"source": "https://fundedtradermarkets.com/faq/category/1-step-nitro-evaluation",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "e8",
+			"name": "E8 Markets",
+			"programs": [
+				{
+					"id": "e8-one",
+					"name": "E8 One",
+					"source": "https://help.e8markets.com/en/articles/11775980-e8-one",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "tradeify-fx",
+			"name": "Tradeify FX",
+			"programs": [
+				{
+					"id": "classic",
+					"name": "Classic (2-Step)",
+					"source": "https://help.tradeifyfx.co/en/articles/16976076-trading-rules-overview",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "alpha-capital",
+			"name": "Alpha Capital Group",
+			"programs": [
+				{
+					"id": "alpha-pro",
+					"name": "Alpha Pro 8%/10%",
+					"source": "https://help.alphacapitalgroup.uk/en/articles/8420429-alpha-pro-8-10",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "goat",
+			"name": "Goat Funded Trader",
+			"programs": [
+				{
+					"id": "2-step-standard",
+					"name": "2-Step Standard",
+					"source": "https://help.goatfundedtrader.com/en/articles/13575169-2-step-standard",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "nys-markets",
+			"name": "NYS Markets",
+			"programs": [
+				{
+					"id": "2-step-classic",
+					"name": "2-Step Classic",
+					"source": "https://terms.nysmarkets.com/terms/cfds-ch-2step-classic",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "aquafunded",
+			"name": "AquaFunded",
+			"programs": [
+				{
+					"id": "2-step-standard",
+					"name": "2-Step Standard",
+					"source": "https://help.aquafunded.com/en/articles/15281226-2-step-standard",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "hola-prime",
+			"name": "Hola Prime",
+			"programs": [
+				{
+					"id": "2-step-prime",
+					"name": "2-Step Prime",
+					"source": "https://holaprime.com/forex/faq/hola-prime-challenges/hola-prime-2-step-prime-challenge/",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "brightfunded",
+			"name": "BrightFunded",
+			"programs": [
+				{
+					"id": "2-step-bright",
+					"name": "2-Step Bright",
+					"source": "https://help.brightfunded.com/en/articles/18450320-2-step-bright-evaluation-rules",
+					"rules": [
+						{
+							"id": "target",
+							"label": "Цель по прибыли",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "daily",
+							"label": "Дневной лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "max",
+							"label": "Общий лимит убытка",
+							"value": null,
+							"confirmedAt": null
+						},
+						{
+							"id": "days",
+							"label": "Минимум торговых дней",
+							"value": null,
+							"confirmedAt": null
+						}
+					]
+				}
+			]
+		}
+	],
+	"changes": []
+}

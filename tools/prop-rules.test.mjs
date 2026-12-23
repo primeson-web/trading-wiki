@@ -82,8 +82,17 @@ test('validate ловит источник не https и плохую дату',
 	assert.equal(validate(d).length, 3);
 });
 
+test('правило без значения допустимо только до сверки', () => {
+	const d = make(null);
+	d.firms[0].programs[0].rules[0].value = null;
+	assert.deepEqual(validate(d), []);
+	assert.equal(confirm(d, DAILY, '5%', '2026-01-08'), null);
+	d.firms[0].programs[0].rules[0].value = null;
+	assert.equal(validate(d).length, 1);
+});
+
 test('данные сайта корректны', () => {
-	assert.deepEqual(validate(JSON.parse(readFileSync(new URL('../src/data/prop-rules.json', import.meta.url)))), []);
+	assert.deepEqual(validate(JSON.parse(readFileSync(new URL('../src/data/prop-watch.json', import.meta.url)))), []);
 });
 
 test('CLI: сверка сохраняет изменение, прерванный ввод ничего не меняет', () => {
@@ -94,6 +103,15 @@ test('CLI: сверка сохраняет изменение, прерванн�
 	const before = readFileSync(file, 'utf8');
 	assert.equal(run('3%\n').status, 1);
 	assert.equal(readFileSync(file, 'utf8'), before);
+
+	const empty = make(null);
+	empty.firms[0].programs[0].rules[0].value = null;
+	writeFileSync(file, JSON.stringify(empty));
+	assert.equal(run('\n\n').status, 0);
+	const [skipped, confirmed] = JSON.parse(readFileSync(file, 'utf8')).firms[0].programs[0].rules;
+	assert.deepEqual([skipped.value, skipped.confirmedAt], [null, null]);
+	assert.ok(confirmed.confirmedAt);
+	writeFileSync(file, before);
 
 	const ok = run('3%\nзавтра\n2026-01-10\n\n\n');
 	assert.equal(ok.status, 0, ok.stderr);

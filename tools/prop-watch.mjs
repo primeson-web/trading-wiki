@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { confirm, isDate, lastFullCheck, retract, validate } from './prop-rules.mjs';
 
-const FILE = process.env.PROP_RULES_FILE ?? new URL('../src/data/prop-rules.json', import.meta.url);
+const FILE = process.env.PROP_RULES_FILE ?? new URL('../src/data/prop-watch.json', import.meta.url);
 const data = JSON.parse(readFileSync(FILE, 'utf8'));
 const today = new Date().toISOString().slice(0, 10);
 
@@ -36,14 +36,14 @@ async function check(firmId) {
 		}
 	};
 
-	console.log(`${firm.name}. Enter: совпадает. Новое значение: изменилось. «-»: пропустить.`);
+	console.log(`${firm.name}. Enter: совпадает. Новое значение: изменилось. «-»: пропустить. Правила нет: напиши «нет».`);
 	const found = [];
 	for (const program of firm.programs) {
 		console.log(`\n${program.name}\n${program.source}`);
 		for (const rule of program.rules) {
 			const draft = rule.confirmedAt ? '' : ' [черновик]';
-			const answer = await ask(`  ${rule.label}: ${rule.value}${draft} > `);
-			if (answer === '-') continue;
+			const answer = await ask(`  ${rule.label}: ${rule.value ?? 'впиши со страницы'}${draft} > `);
+			if (answer === '-' || (!answer && rule.value === null)) continue;
 			const value = answer || rule.value;
 			const details = {};
 			if (rule.confirmedAt && value !== rule.value) {
@@ -64,7 +64,7 @@ function status() {
 	for (const f of data.firms) {
 		const last = lastFullCheck(f);
 		const days = last && Math.round((Date.parse(today) - Date.parse(last)) / 864e5);
-		console.log(`${f.id.padEnd(12)} ${last ? `сверено ${last}, дней назад: ${days}` : 'сверена не полностью'}`);
+		console.log(`${f.id.padEnd(20)} ${last ? `сверено ${last}, дней назад: ${days}` : 'сверена не полностью'}`);
 	}
 }
 

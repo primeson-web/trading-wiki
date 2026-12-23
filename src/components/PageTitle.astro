@@ -5,7 +5,7 @@ import Default from '@astrojs/starlight/components/PageTitle.astro';
 const { entry } = Astro.locals.starlightRoute;
 const d = entry.data;
 const LEVEL: Record<string, string> = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
-const SECTION: Record<string, string> = { basics: 'Основы рынка', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', psychology: 'Психология', prop: 'Проп-трейдинг' };
+const SECTION: Record<string, string> = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
 // Время чтения: тело без разметки, ~170 слов в минуту
 const words = (entry.body ?? '').replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 const minutes = Math.max(2, Math.round(words / 170));
@@ -13,6 +13,25 @@ const minutes = Math.max(2, Math.round(words / 170));
 
 <div class="pfx-progress" aria-hidden="true"></div>
 <Default />
+{entry.id === 'start' && (
+	<div class="pfx-route" data-route hidden>
+		<div class="pfx-route-bar"><i></i></div>
+		<p><span data-o="count"></span> <a data-o="next"></a></p>
+	</div>
+	<script>
+		import { markRoute } from '../lib/progress';
+		const box = document.querySelector<HTMLElement>('[data-route]');
+		const links = [...document.querySelectorAll<HTMLAnchorElement>('.sl-markdown-content ol a')];
+		const { count, next } = markRoute(links);
+		if (box && count > 0) {
+			box.hidden = false;
+			box.querySelector('i')!.style.width = `${(count / links.length) * 100}%`;
+			box.querySelector('[data-o=count]')!.textContent = next ? `Викторин пройдено: ${count} из ${links.length}. Дальше:` : 'Весь маршрут пройден.';
+			const a = box.querySelector<HTMLAnchorElement>('[data-o=next]')!;
+			if (next) { a.href = next.href; a.textContent = next.textContent; } else a.remove();
+		}
+	</script>
+)}
 {d.section && (
 	<div class="pfx-meta">
 		<a href={`/wiki/${d.section}/`}>{SECTION[d.section]}</a>

@@ -1,0 +1,78 @@
+// Проверка игры: график не подглядывает в будущее, случайный игрок не получает преимущества.
+// Запуск: npm run check:game  (Node 22.18+)
+import { readFileSync } from 'node:fs';
+import { apply, limitPrice } from '../src/lib/survive.ts';
+import { review } from '../src/lib/review.ts';
+import { Feed, fedDaily, exitOn, resultR, startOf, keyOf, toDate, TFS } from '../src/lib/replay.ts';
+
+const file = (f) => readFileSync(new URL(`../src/data/${f}`, import.meta.url));
+const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+const json = (f) => JSON.parse(file(f).toString());
+const fed = ab(file('h10.bin')), fedMeta = json('h10.json'), news = json('news.json');
+let bad = 0;
+const ok = (c, s) => { if (!c) { bad++; console.error('ОШИБКА:', s); } };
+
+for (const meta of json('m5.json')) {
+	const f = new Feed(meta, ab(file(`m5/${meta.pair}.bin`)), (before) => fedDaily(fed, fedMeta, meta.pair, before));
+	for (let i = 1; i < f.n; i++) {
+		const a = f.bar(i - 1), b = f.bar(i);
+		if (!(b.t > a.t && b.l <= Math.min(b.o, b.c) && b.h >= Math.max(b.o, b.c) && b.l > 0)) { ok(false, `${meta.pair}: кривая свеча ${i}`); break; }
+	}
+	ok(startOf(f, 42, 3) === startOf(f, 42, 3), 'старт не воспроизводится');
+	// Без подглядывания: последняя свеча равна пересчёту по уже открытым 5-минуткам, а её закрытие равно текущей цене
+	for (let s = 0; s < 60; s++) {
+		const now = startOf(f, 7, s) + s * 5;
+		for (const { id } of TFS) {
+			const cs = f.candles(id, now), last = cs.at(-1), key = keyOf(id, f.bar(now).t);
+			let h = -Infinity, l = Infinity;
+			for (let i = now; i >= 0 && keyOf(id, f.bar(i).t) === key; i--) { h = Math.max(h, f.bar(i).h); l = Math.min(l, f.bar(i).l); }
+			ok(last.c === f.bar(now).c, `${meta.pair} ${id}: закрытие не равно текущей цене`);
+			ok(last.h === h && last.l === l, `${meta.pair} ${id}: свеча видит лишнее`);
+			ok(cs.every((c, i) => !i || c.t > cs[i - 1].t), `${meta.pair} ${id}: порядок свечей`);
+			const end = f.stepEnd(id, now); ok(end > now && (end + 1 >= f.n || keyOf(id, f.bar(end + 1).t) !== keyOf(id, f.bar(end).t)), `${id}: шаг не закрыл свечу`);
+		}
+	}
+	// Стык с ФРС: последний курс до архива и первая цена архива должны быть рядом
+	let gap = 0;
+	if (f.deep) {
+	const d = f.candles('D', 300), j = d.findIndex((c) => c.t >= Math.floor(meta.t0 / 288) * 288);
+	gap = Math.abs(d[j].o / d[j - 1].c - 1); ok(gap < 0.02, `${meta.pair}: стык с ФРС ${(gap * 100).toFixed(1)}%`);
+	}
+	const rows = [];
+	for (const pipsStop of [10, 30]) for (const rr of [1, 2, 3]) {
+		let sum = 0, n = 0;
+		const weeks = new Map();
+		for (let i = 300; i < f.n - 3000; i += 45) for (const dir of [1, -1]) {
+			const e = f.bar(i).c, dist = pipsStop * f.pip, p = { dir, entry: e, stop: e - dir * dist, target: e + dir * dist * rr, dist, risk: 1, open: i };
+			let x = null, k = i;
+			while (!x && ++k < f.n) x = exitOn(p, f.bar(k));
+			if (!x) continue;
+			const r = resultR(p, x.price, 0); sum += r; n++;
+			const w = Math.floor(f.bar(i).t / 288 / 28), q = weeks.get(w) ?? [0, 0]; q[0] += r; q[1]++; weeks.set(w, q);
+		}
+		// Соседние сделки живут на одном и том же движении, поэтому ошибку считаем по месяцам, а не по сделкам
+		const m = sum / n, se = Math.sqrt([...weeks.values()].reduce((a, [x, k]) => a + (x - m * k) ** 2, 0)) / n;
+		rows.push(`${pipsStop}п 1:${rr} ${m.toFixed(3)}±${se.toFixed(3)}`);
+		ok(m < Math.max(0.05, 2.5 * se), `${meta.pair}: случайный вход в плюсе ${m.toFixed(3)}R`);
+	}
+	console.log(meta.pair, meta.n, 'свечей', toDate(meta.t0).toISOString().slice(0, 10), 'стык', `${(gap * 100).toFixed(2)}%`, '| средний R до спреда:', rows.join('  '));
+	// Время: в первые 5 минут после Nonfarm размах должен быть больше, чем за полчаса до него
+	const near = (o) => { const v = news.filter((n) => n.kind === 'nfp').map((n) => f.find(n.t + o)).filter((i) => i > 0 && i < f.n).map((i) => (f.bar(i).h - f.bar(i).l) / f.pip); return v.reduce((a, b) => a + b, 0) / v.length; };
+	console.log('   размах 5 минут вокруг Nonfarm, пипсы:', [-12, -6, 0, 6, 12].map((o) => `${o * 5} мин: ${near(o).toFixed(1)}`).join(', '));
+	if (!process.argv.includes('--fixture')) ok(near(0) > 1.5 * near(-6), `${meta.pair}: время новостей не совпадает с рынком`);
+}
+// Лимит проп-фирмы: закрытие на его цене оставляет ровно разрешённый счёт
+for (const dir of [1, -1]) {
+	const p = { dir, entry: 1.1, dist: 0.002, risk: 7, stop: 1.1 - dir * 0.002, target: null, open: 0 }, spread = 0.0001;
+	const at = limitPrice(p, 10200, 9700, spread), left = apply(10200, 7, resultR(p, at, spread));
+	ok(Math.abs(left - 9700) < 1e-6, `лимит: осталось ${left}`);
+}
+// Разбор на придуманной партии: отыгрыш, крупный риск и ранний выход считаются в деньгах
+{
+	const bars = [100, 100, 100, 101, 103, 103], f = { n: 6, spread: 0, bar: (i) => ({ t: i, o: bars[i], h: bars[i], l: bars[i], c: bars[i] }) };
+	const t = (o) => ({ dir: 1, kind: 'stop', entry: 100, stop: 99, target: 102, dist: 1, ...o });
+	const v = review([t({ risk: 1, r: -1, eq: 9900, t0: 0, t1: 1, i0: 0, i1: 1 }), t({ risk: 5, r: 1, eq: 10395, t0: 2, t1: 3, i0: 2, i1: 3, kind: 'hand' })], f, []);
+	const m = Object.fromEntries(v.mistakes.map((x) => [x.tag, Math.round(x.money)]));
+	ok(m.tilt === 396 && m.fast === 495 && m.big === 396 && m.early === -990 && v.clean === 1, `разбор: ${JSON.stringify(m)}, без ошибок ${v.clean}`);
+}
+process.exit(bad ? 1 : 0);

@@ -1,10 +1,11 @@
 ---
 // «Проверь себя» из frontmatter `quiz`. Ответы проверяются в браузере.
-const { quiz } = Astro.locals.starlightRoute.entry.data;
+const { entry } = Astro.locals.starlightRoute;
+const { quiz } = entry.data;
 ---
 
 {quiz.length > 0 && (
-	<section class="pfx-quiz not-content" data-quiz aria-labelledby="quiz">
+	<section class="pfx-quiz not-content" data-quiz={entry.id} aria-labelledby="quiz">
 		<h2 id="quiz">Проверь себя</h2>
 		{quiz.map((item: { q: string; options: string[]; answer: number; why: string }, i: number) => (
 			<fieldset class="pfx-q" data-answer={item.answer}>
@@ -18,14 +19,30 @@ const { quiz } = Astro.locals.starlightRoute.entry.data;
 			</fieldset>
 		))}
 		<p class="pfx-score" aria-live="polite"></p>
+		<button type="button" class="pfx-again" hidden>Пройти ещё раз</button>
 	</section>
 )}
 
 <script>
+	import { quizDone, saveQuiz } from '../lib/progress';
 	document.querySelectorAll<HTMLElement>('[data-quiz]').forEach((root) => {
 		const qs = [...root.querySelectorAll<HTMLElement>('.pfx-q')];
 		const score = root.querySelector('.pfx-score') as HTMLElement;
+		const again = root.querySelector('.pfx-again') as HTMLButtonElement;
+		const best = quizDone()[root.dataset.quiz!];
+		if (best) score.textContent = `В прошлый раз: ${best[0]} из ${best[1]}.`;
 		let done = 0, right = 0;
+		again.addEventListener('click', () => {
+			done = right = 0;
+			again.hidden = true; score.textContent = '';
+			qs.forEach((q) => {
+				delete q.dataset.done;
+				q.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.disabled = false; b.classList.remove('ok', 'bad'); });
+				const why = q.querySelector('.pfx-why') as HTMLElement;
+				why.hidden = true; why.textContent = why.dataset.text!;
+			});
+			qs[0].querySelector('button')!.focus();
+		});
 		qs.forEach((q) => {
 			const ans = +q.dataset.answer!;
 			q.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
@@ -38,10 +55,15 @@ const { quiz } = Astro.locals.starlightRoute.entry.data;
 					q.querySelectorAll<HTMLButtonElement>('button')[ans].classList.add('ok');
 					q.querySelectorAll<HTMLButtonElement>('button').forEach((x) => (x.disabled = true));
 					const why = q.querySelector('.pfx-why') as HTMLElement;
+					why.dataset.text ??= why.textContent!;
 					why.hidden = false;
-					why.textContent = (ok ? 'Верно. ' : 'Не совсем. ') + why.textContent;
+					why.textContent = (ok ? 'Верно. ' : 'Не совсем. ') + why.dataset.text;
 					done++; if (ok) right++;
-					if (done === qs.length) score.textContent = `Результат: ${right} из ${qs.length}. ${right === qs.length ? 'Отлично, можно дальше.' : 'Перечитай раздел с ошибкой, это пригодится в реальной сделке.'}`;
+					if (done === qs.length) {
+						saveQuiz(root.dataset.quiz!, right, qs.length);
+						again.hidden = false;
+						score.textContent = `Результат: ${right} из ${qs.length}. ${right === qs.length ? 'Отлично, можно дальше.' : 'Перечитай раздел с ошибкой, это пригодится в реальной сделке.'}`;
+					}
 				}),
 			);
 		});

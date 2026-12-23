@@ -8,30 +8,22 @@
 		<label>Просадка, %<input name="dd" type="range" min="1" max="90" step="1" value="20" /><output data-o="ddv">20%</output></label>
 		<label>Риск на сделку, %<input name="risk" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="1" /></label>
 		<label>Лимит просадки, %<input name="limit" type="number" inputmode="decimal" min="1" max="99" step="0.5" value="10" /></label>
+		<label>Твой винрейт, %<input name="w" type="number" inputmode="decimal" min="1" max="99" step="1" value="40" /></label>
+		<label>За сколько сделок<input name="n" type="number" inputmode="numeric" min="1" max="2000" step="1" value="200" /></label>
 	</div>
-	<div class="pfx-result">
+	<div class="pfx-result pfx-three">
 		<div><span>Нужно, чтобы вернуться</span><b data-o="need">—</b></div>
-		<div><span>Убытков подряд до лимита</span><b data-o="streak">—</b></div>
-		<div><span>Это при винрейте 40% случается</span><b data-o="odds">—</b></div>
+		<div><span>Убытков подряд, чтобы дойти до лимита</span><b data-o="streak">—</b></div>
+		<div><span>Шанс поймать такую серию</span><b data-o="odds">—</b></div>
 	</div>
 	<div class="pfx-bars" data-o="bars" aria-hidden="true"></div>
-	<p class="pfx-tool-note">Риск считается от текущего баланса. «Случается» означает вероятность хотя бы одной такой серии подряд за 200 сделок при винрейте 40%, оценка по 5 000 прогонов.</p>
+	<p class="pfx-tool-note">Риск считается от текущего баланса. Шанс серии это вероятность хотя бы один раз поймать столько убытков подряд за выбранное число сделок. К лимиту можно прийти и без серии, поэтому это нижняя граница риска.</p>
 </div>
 
 <script>
+	import { streakChance } from '../lib/sim';
+	import { remember } from '../lib/fields';
 	const f1 = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-	function streakOdds(n: number, p: number, trades = 200, runs = 5000) {
-		let seed = 12345;
-		const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-		let hit = 0;
-		for (let r = 0; r < runs; r++) {
-			let s = 0;
-			for (let t = 0; t < trades; t++) {
-				if (rnd() < p) s = 0; else if (++s >= n) { hit++; break; }
-			}
-		}
-		return hit / runs;
-	}
 	document.querySelectorAll<HTMLElement>('[data-ddcalc]').forEach((root) => {
 		const v = (n: string) => parseFloat((root.querySelector(`[name=${n}]`) as HTMLInputElement).value.replace(',', '.'));
 		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
@@ -47,9 +39,14 @@
 			if (risk > 0 && risk < 1 && limit > 0 && limit < 1) {
 				const n = Math.ceil(Math.log(1 - limit) / Math.log(1 - risk));
 				o('streak').textContent = `${n}`;
-				o('odds').textContent = n > 60 ? 'почти никогда' : `${f1(streakOdds(n, 0.4) * 100)}%`;
+				const w = v('w') / 100, trades = Math.round(v('n')), ok = w > 0 && w < 1 && trades >= 1 && trades <= 2000;
+				const x = ok ? streakChance(n, w, trades) : 0;
+				o('odds').textContent = !ok ? '—' : x < 0.001 ? 'меньше 0,1%' : x > 0.999 ? 'почти 100%' : `${f1(x * 100)}%`;
+			} else {
+				o('streak').textContent = o('odds').textContent = '—';
 			}
 		}
+		remember(root, 'pfx-drawdown');
 		root.addEventListener('input', calc);
 		calc();
 	});

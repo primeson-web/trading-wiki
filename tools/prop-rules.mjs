@@ -1,5 +1,5 @@
 // Логика сторожа правил проп-фирм без ввода-вывода. Используют CLI (prop-watch.mjs), сайт и тесты.
-// Правила вносит человек, который открыл страницу фирмы: условия FundedNext и E8 запрещают сбор роботами.
+// Правила вносит человек, который открыл страницу фирмы: условия большинства фирм запрещают сбор роботами.
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const isDate = (s) => DATE.test(s ?? '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
@@ -118,7 +118,7 @@ export function validate(data) {
 			unique(p.rules, where);
 			https(p.source, where);
 			for (const r of p.rules) {
-				if (!r.label?.trim() || !r.value?.trim()) errors.push(`${where}/${r.id}: пустое поле`);
+				if (!r.label?.trim() || (r.value === null ? r.confirmedAt !== null : !r.value?.trim())) errors.push(`${where}/${r.id}: пустое поле`);
 				if (r.confirmedAt !== null && !isDate(r.confirmedAt)) errors.push(`${where}/${r.id}: плохая дата сверки`);
 			}
 		}

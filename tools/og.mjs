@@ -9,7 +9,7 @@ const DOCS = join(ROOT, 'src/content/docs');
 const OUT = join(ROOT, 'public/og');
 mkdirSync(OUT, { recursive: true });
 
-const SECTIONS = { basics: 'Основы рынка', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', psychology: 'Психология', prop: 'Проп-трейдинг' };
+const SECTIONS = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
 
 function walk(d) {
 	return readdirSync(d).flatMap((f) => {
@@ -28,6 +28,7 @@ const pages = walk(DOCS).map((p) => {
 	return { id, title, label };
 });
 pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек' });
+pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках' });
 
 const fonts = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-cyrillic-wght-normal.woff2`)).toString('base64'));
 const latin = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-latin-wght-normal.woff2`)).toString('base64'));

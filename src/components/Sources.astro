@@ -1,0 +1,13 @@
+---
+// Первоисточники из frontmatter `sources`.
+const { sources } = Astro.locals.starlightRoute.entry.data;
+---
+
+{sources.length > 0 && (
+	<div>
+		<h2 id="sources">Источники</h2>
+		<ul>
+			{sources.map((s: { title: string; url: string }) => <li><a href={s.url} rel="noopener">{s.title}</a></li>)}
+		</ul>
+	</div>
+)}

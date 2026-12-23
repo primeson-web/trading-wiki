@@ -79,6 +79,8 @@ export function initLab(section: HTMLElement) {
 		out.rr.textContent = `1:${(+inputs.rr.value).toFixed(1).replace('.', ',')}`;
 		out.risk.textContent = `${(+inputs.risk.value).toFixed(2).replace('.', ',').replace(/,?0+$/, '')}%`;
 		const r = simulate(p);
+		const full = section.querySelector<HTMLAnchorElement>('[data-act=full]');
+		if (full) full.search = new URLSearchParams({ w: inputs.winrate.value, rr: inputs.rr.value, risk: inputs.risk.value, n: String(TRADES) }).toString();
 		const s = r.stats;
 		out.profitable.textContent = `${Math.round(s.profitable * TRADERS)} из ${TRADERS}`;
 		out.median.textContent = signedPct(s.median);
