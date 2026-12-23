@@ -44,6 +44,7 @@ export default defineConfig({
 					],
 				},
 				{ label: 'Инструменты', items: [{ autogenerate: { directory: 'tools' } }] },
+				{ label: 'Игра «Выживи 30 сделок»', link: '/game/' },
 				{ label: 'Глоссарий', link: '/glossary/' },
 				{ label: 'Мой путь', link: '/track/' },
 				{

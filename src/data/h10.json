@@ -1,0 +1,90 @@
+[
+	{
+		"code": "EURUSD",
+		"start": "1999-01-04",
+		"weeks": 1459,
+		"offset": 0,
+		"first": 11812,
+		"scale": 10000
+	},
+	{
+		"code": "GBPUSD",
+		"start": "1975-01-06",
+		"weeks": 2711,
+		"offset": 7295,
+		"first": 23535,
+		"scale": 10000
+	},
+	{
+		"code": "AUDUSD",
+		"start": "1984-01-02",
+		"weeks": 2242,
+		"offset": 20850,
+		"first": 8975,
+		"scale": 10000
+	},
+	{
+		"code": "NZDUSD",
+		"start": "1986-01-06",
+		"weeks": 2137,
+		"offset": 32060,
+		"first": 5240,
+		"scale": 10000
+	},
+	{
+		"code": "USDJPY",
+		"start": "1975-01-06",
+		"weeks": 2711,
+		"offset": 42745,
+		"first": 30102,
+		"scale": 100
+	},
+	{
+		"code": "USDCHF",
+		"start": "1975-01-06",
+		"weeks": 2711,
+		"offset": 56300,
+		"first": 25342,
+		"scale": 10000
+	},
+	{
+		"code": "USDCAD",
+		"start": "1975-01-06",
+		"weeks": 2711,
+		"offset": 69855,
+		"first": 9917,
+		"scale": 10000
+	},
+	{
+		"code": "USDSEK",
+		"start": "1993-01-04",
+		"weeks": 1772,
+		"offset": 83410,
+		"first": 71840,
+		"scale": 10000
+	},
+	{
+		"code": "USDNOK",
+		"start": "1993-01-04",
+		"weeks": 1772,
+		"offset": 92270,
+		"first": 69710,
+		"scale": 10000
+	},
+	{
+		"code": "USDMXN",
+		"start": "1996-01-01",
+		"weeks": 1616,
+		"offset": 101130,
+		"first": 76950,
+		"scale": 10000
+	},
+	{
+		"code": "USDZAR",
+		"start": "1996-01-01",
+		"weeks": 1616,
+		"offset": 109210,
+		"first": 36425,
+		"scale": 10000
+	}
+]

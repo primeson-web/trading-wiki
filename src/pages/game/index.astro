@@ -1,0 +1,335 @@
+---
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/manrope';
+import { BRAND } from '../../consts';
+import { RISKS, MODES, TOTAL } from '../../lib/survive';
+import { TFS } from '../../lib/replay';
+import { INSTRUMENTS } from '../../lib/instruments';
+
+const title = `Игра «Выживи 30 сделок» | ${BRAND}`;
+const description = 'Листай настоящий рынок свеча за свечой, от месяца до 5 минут, с новостями. Сам решай, входить или ждать. Доживёт ли счёт до тридцатой сделки?';
+const B = import.meta.env.BASE_URL.replace(/\/$/, '');
+const canonical = new URL(`${B}/game/`, Astro.site);
+const og = new URL(`${B}/og/game.png`, Astro.site);
+const ru = (n: number) => String(n).replace('.', ',');
+---
+
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Выживи 30 сделок" />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={og} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:locale" content="ru_RU" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#05070b" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	</head>
+	<body>
+		<main class="game" data-phase="intro">
+			<header class="g-top">
+				<a class="logo" href="/">{BRAND}<span>.</span></a>
+				<div class="g-hud">
+					<span class="g-count"><b data-g="n">0</b>/{TOTAL}</span>
+					<button type="button" class="g-menu" data-act="menu">Меню</button>
+				</div>
+			</header>
+
+			<div class="g-tfs" role="group" aria-label="Таймфрейм">
+				{TFS.map((t) => <button type="button" data-tf={t.id}>{t.name}</button>)}
+				<button type="button" class="alt" data-act="view" data-g="view" aria-label="Сменить вид графика">2D</button>
+			</div>
+
+			<section class="g-stage" aria-label="График">
+				<canvas data-g="canvas" class="c3" aria-hidden="true"></canvas>
+				<canvas data-g="canvas2" class="c2" aria-hidden="true"></canvas>
+				<div class="g-axis" data-g="axis" aria-hidden="true"></div>
+				<div class="g-dots" data-g="dots"></div>
+				<div class="g-tags" data-g="tags" aria-hidden="true"></div>
+				<div class="g-acc">
+					<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
+					<div class="g-life" data-g="life"><i></i></div>
+					<small data-g="left"></small>
+				</div>
+				<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
+				<button type="button" class="g-livebtn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
+				<div class="g-toast" data-g="toast" role="status"></div>
+				<div class="g-flash" aria-hidden="true"></div>
+			</section>
+
+			<div class="g-cells" data-g="cells" aria-hidden="true">{Array.from({ length: TOTAL }, () => <i />)}</div>
+
+			<section class="g-panel">
+				<div class="p p-intro">
+					<h1>Выживи 30&nbsp;сделок</h1>
+					<p class="lead">Ты попадаешь в случайный день настоящего рынка. Листай свечи, смотри старшие графики и новости. Входить или ждать, решаешь только ты. Задача: чтобы счёт дожил до тридцатой сделки.</p>
+					<p class="invite" data-g="invite" hidden>Тебе бросили вызов: рынок начнётся с того же места, что у друга.</p>
+					<p class="invite" data-g="err" hidden>Котировки не загрузились. Проверь интернет и попробуй ещё раз.</p>
+					<noscript><p class="invite">Для игры нужен JavaScript.</p></noscript>
+					<button type="button" class="big go" data-act="resume" data-g="resume" hidden>Продолжить</button>
+					<fieldset class="pairs"><legend>Чем торгуешь</legend>
+						{INSTRUMENTS.filter((m) => m.main).map((m, i) => <label title={m.note}><input type="radio" name="pair" value={m.id} checked={i === 0} /><span>{m.name}</span></label>)}
+						<details class="more-pairs" data-g="more"><summary>Ещё валютные пары</summary><div>{INSTRUMENTS.filter((m) => !m.main).map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
+					</fieldset>
+					<div class="modes">
+						<button type="button" data-act="own"><b>{MODES.own.name}</b><span>{MODES.own.rule}</span></button>
+						<button type="button" data-act="prop"><b>{MODES.prop.name}</b><span>{MODES.prop.rule}</span></button>
+					</div>
+					<details>
+						<summary>Как устроена игра</summary>
+						<p>Котировки настоящие. Валюты: с марта 2021 по март 2022 (EUR/USD по январь 2022). Индексы и золото: 2019 год. Какой это был день, узнаешь в конце. Время как в терминале: Нью-Йорк плюс 7 часов.</p>
+						<p>Валюты: Fatouros G., Tripodi K., <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">High frequency (tick data) of historical FOREX prices</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Тики собраны в свечи от 5 минут. Всё, что раньше, это дневные курсы ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>): один курс в день, поэтому у старых свечей нет теней.</p>
+						<p>Индексы и золото: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Минутные свечи собраны в 5-минутные. Это котировки CFD, они немного отличаются от самих индексов. Истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
+						<p>SPX 500, NAS 100, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, DAX и EURO STOXX 50 и ими не одобрена.</p>
+						<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
+						<p>Спред условный, от 1 пункта на EUR/USD, 0,5 пункта на SPX 500, 30 центов на золоте. Свопов нет. Если внутри 5 минут цена задела и стоп, и цель, считается стоп. Деньги учебные, и результат игры не говорит о том, что ты заработаешь на рынке.</p>
+					</details>
+				</div>
+
+				<div class="p p-play">
+					<button type="button" class="g-news" data-act="news" data-g="news"></button>
+					<div class="time">
+						<button type="button" data-act="play" data-g="play">Пуск</button>
+						<button type="button" data-act="speed" data-g="speed" aria-label="Скорость">×1</button>
+						<button type="button" class="next" data-act="step">Следующая свеча →</button>
+					</div>
+					<div class="s s-flat">
+						<div class="duo">
+							<button type="button" class="big sell" data-act="sell">Продать ↓</button>
+							<button type="button" class="big buy" data-act="buy">Купить ↑</button>
+						</div>
+						<button type="button" class="text" data-act="jump">Перейти в другой момент рынка</button>
+					</div>
+					<div class="s s-draft">
+						<p class="tip">Тяни пунктирные линии или нажми на график</p>
+						<div class="row"><span>Риск</span><div role="group" aria-label="Риск на сделку">{RISKS.map((r) => <button type="button" data-risk={r} class:list={{ hot: r >= 5 }}>{ru(r)}%</button>)}</div></div>
+						<div class="steps">
+							<div><span>Стоп</span><button type="button" data-act="stop-" aria-label="Ближе">−</button><b data-g="stop-v"></b><button type="button" data-act="stop+" aria-label="Дальше">+</button></div>
+							<div><span>Цель</span><button type="button" data-act="rr-" aria-label="Ближе">−</button><b data-g="rr-v"></b><button type="button" data-act="rr+" aria-label="Дальше">+</button></div>
+						</div>
+						<p class="vol" data-g="vol"></p>
+						<div class="duo"><button type="button" class="big line" data-act="cancel">Не входить</button><button type="button" class="big buy" data-act="confirm" data-g="confirm">Открыть</button></div>
+					</div>
+					<div class="s s-open">
+						<p class="pl"><span data-g="pos-t"></span> <b data-g="pl"></b></p>
+						<div class="duo"><button type="button" class="big line" data-act="be" data-g="be">Стоп в безубыток</button><button type="button" class="big shut" data-act="close">Закрыть сделку</button></div>
+						<p class="vol">Тяни линии на графике. Стоп можно только приблизить.</p>
+					</div>
+				</div>
+
+				<div class="p p-end">
+					<h2 data-g="e-title"></h2>
+					<p class="r-sum" data-g="e-sum"></p>
+					<dl>
+						<div><dt>Глубже всего просел</dt><dd data-g="e-dd"></dd></div>
+						<div><dt>Прибыльных сделок</dt><dd data-g="e-win"></dd></div>
+						<div><dt>В среднем за сделку</dt><dd data-g="e-r"></dd></div>
+						<div><dt>Убытков подряд</dt><dd data-g="e-streak"></dd></div>
+					</dl>
+					<ul data-g="e-notes"></ul>
+					<div class="when"><span>Это был <b data-g="e-pair"></b></span><ul data-g="e-when"></ul></div>
+					<button type="button" class="big go" data-act="share" data-g="share">Бросить вызов другу</button>
+					<div class="duo">
+						<button type="button" class="big line" data-act="save">Скачать карточку</button>
+						<button type="button" class="big line" data-act="again">Новая игра</button>
+					</div>
+					<button type="button" class="text" data-act="same">Сыграть ещё раз с того же места</button>
+					<img data-g="e-card" alt="Карточка с результатом игры" width="1080" height="1920" />
+					<p class="more">Разобраться, почему так вышло: <a href="/wiki/risk/risk-per-trade/">риск на сделку</a>, <a href="/wiki/risk/drawdown/">просадка</a>, <a href="/tools/monte-carlo/">симулятор серий</a>.</p>
+				</div>
+				<p class="g-legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
+			</section>
+
+			<dialog class="g-sheet" data-g="sheet" aria-label="Новости">
+				<div>
+					<h3 data-g="sheet-next-h">Впереди</h3><ul data-g="sheet-next"></ul>
+					<h3 data-g="sheet-past-h">Уже вышло</h3><ul data-g="sheet-past"></ul>
+					<button type="button" class="big line" data-act="shut">Закрыть</button>
+				</div>
+			</dialog>
+		</main>
+		<script>
+			const root = document.querySelector<HTMLElement>('.game')!;
+			import('../../scripts/survive').then(({ initSurvive }) => initSurvive(root)).catch((e) => {
+				console.error(e);
+				root.classList.add('is-ready');
+				root.querySelector('.lead')!.textContent = 'Игра не загрузилась. Обнови страницу или открой её в другом браузере.';
+			});
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	:root { --bg: #05070b; --ink: #e8edf5; --mute: #93a0b2; --line: #1a2433; --bull: #19d38f; --bear: #ff4d5e; --cyan: #7fe9ff; --gold: #ffd166; --h: 'Unbounded Variable', system-ui, sans-serif; --t: 'Manrope Variable', system-ui, sans-serif; }
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	html, body { height: 100%; }
+	body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--t); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+	a { color: inherit; }
+	p, h1, h2, dl, dd, ul { margin: 0; }
+	button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+	:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+	.game { height: 100svh; display: grid; grid-template: auto auto minmax(150px, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; }
+	.g-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; min-height: 52px; }
+	.logo { font-family: var(--h); font-weight: 700; font-size: 16px; text-decoration: none; }
+	.logo span { color: var(--bull); }
+	.g-hud { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; color: var(--mute); }
+	.g-count b { color: var(--ink); font-family: var(--h); font-size: 20px; }
+	.g-menu { background: none; border: 1px solid #2b3a50; border-radius: 999px; padding: 6px 14px; min-height: 36px; font-size: 14px; }
+	[data-phase=intro] .g-hud, [data-phase=end] .g-count, .game:not([data-phase=play]) .g-stage :is(.g-acc, .g-when, .g-livebtn, .g-axis, .g-dots) { visibility: hidden; }
+	[data-phase=intro] .g-tfs, [data-phase=end] .g-tfs, [data-phase=intro] .g-cells { display: none; }
+	.g-tfs { display: flex; gap: 3px; padding: 0 10px 6px; overflow-x: auto; scrollbar-width: none; }
+	.g-tfs button { flex: 1 0 auto; min-width: 32px; min-height: 38px; padding: 0 3px; border: 1px solid transparent; border-radius: 10px; background: #0b121c; color: #b3bfce; font-size: 13px; font-weight: 600; }
+	.g-tfs button[aria-pressed=true] { border-color: var(--cyan); color: var(--ink); background: #0f2530; }
+	.g-tfs .alt { color: var(--gold); }
+
+	.g-stage { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; min-width: 0; min-height: 0; overflow: hidden; }
+	.g-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
+	.is-ready .g-stage canvas { opacity: 1; }
+	[data-phase=play] .g-stage { cursor: grab; }
+	.g-stage[data-view='3d'] .c2, .g-stage[data-view='2d'] .c3 { visibility: hidden; }
+	.g-axis { position: absolute; inset: 0; pointer-events: none; }
+	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: #8593a6; font-variant-numeric: tabular-nums; }
+	.g-axis i.x { right: auto; left: 0; top: auto; bottom: 2px; white-space: nowrap; }
+	.g-dots { position: absolute; left: 0; right: 0; bottom: 16px; height: 0; }
+	.g-dots button { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; }
+	.g-dots button::before { content: ''; display: block; width: 11px; height: 11px; margin: 0 auto; border-radius: 3px; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 10px #ffd16699; }
+	.g-tags { position: absolute; inset: 0; pointer-events: none; }
+	.g-tags span { position: absolute; right: 6px; top: 0; padding: 0 7px; border-radius: 5px; font-size: 12px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; background: #0b111aee; }
+	.g-tags .stop { background: var(--bear); color: #2a0307; }
+	.g-tags .target { background: var(--bull); color: #04140d; }
+	.g-tags .entry { background: var(--ink); color: var(--bg); }
+	[data-phase=play] .g-tags :is(.stop, .target)::before { content: '↕ '; }
+	.g-tags .held { outline: 3px solid #ffffff55; }
+	.g-tags .ghost { color: #b6c1d0; border: 1px solid #33435a; }
+	.g-acc { position: absolute; left: 16px; top: 4px; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
+	.g-acc b { font-family: var(--h); font-size: 21px; }
+	.g-acc small { color: var(--mute); font-size: 12.5px; }
+	[data-sign=pos] { color: var(--bull); } [data-sign=neg] { color: #ff7a87; }
+	.g-life { width: 150px; height: 5px; border-radius: 3px; background: #1a2433; overflow: hidden; margin: 5px 0 3px; }
+	.g-life i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--life, 1)); background: linear-gradient(90deg, var(--bear), var(--gold) 45%, var(--bull)); transition: transform .5s; }
+	.g-when { position: absolute; right: 12px; top: 4px; text-align: right; pointer-events: none; display: grid; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
+	.g-when b { font-family: var(--h); font-size: 15px; } .g-when small { font-size: 12.5px; color: var(--mute); }
+	.g-livebtn { position: absolute; right: 12px; bottom: 40px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cyan); background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
+	.g-toast { position: absolute; left: 50%; top: 74px; width: max-content; max-width: calc(100% - 32px); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; padding: 10px 16px; border-radius: 14px; background: #0f1824f2; border: 1px solid #2b3a50; font-weight: 700; text-align: center; }
+	.g-toast.on { opacity: 1; transform: translate(-50%, 0); }
+	.g-toast[data-kind=pos] { border-color: var(--bull); color: var(--bull); } .g-toast[data-kind=neg] { border-color: var(--bear); color: #ff8a96; }
+	.g-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+	.g-stage.flash .g-flash { animation: flash .7s ease-out; background: radial-gradient(ellipse at 60% 50%, transparent 30%, #ff4d5e66); }
+	[data-win=true] .g-stage.flash .g-flash { background: radial-gradient(ellipse at 60% 50%, transparent 30%, #19d38f55); }
+	@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+
+	.g-cells { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; padding: 6px 16px; }
+	.g-cells i { height: 6px; border-radius: 1px; background: #172130; }
+	.g-cells i[data-r=pos] { background: var(--bull); } .g-cells i[data-r=neg] { background: var(--bear); }
+
+	.g-panel { padding: 6px 16px calc(10px + env(safe-area-inset-bottom)); min-height: 0; overflow: auto; scrollbar-width: thin; }
+	.p { display: none; }
+	[data-phase=intro] .p-intro, [data-phase=play] .p-play, [data-phase=end] .p-end { display: grid; gap: 9px; }
+	.s { display: none; gap: 8px; } .p, .s { grid-template-columns: minmax(0, 1fr); }
+	[data-pos=flat] .s-flat, [data-pos=draft] .s-draft, [data-pos=open] .s-open { display: grid; }
+	/* одинаковая высота, чтобы график не прыгал */
+	.s-flat, .s-open { min-height: 104px; align-content: start; }
+	.g-news { width: 100%; min-height: 40px; padding: 5px 12px; text-align: left; font-size: 13px; line-height: 1.3; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+	/* пока ставишь стоп и цель, время стоит: отдаём место графику */
+	[data-pos=draft] .p-play > :is(.g-news, .time) { display: none; }
+	.tip { font-size: 13.5px; text-align: center; color: var(--gold); }
+	.g-news::before { content: '◆ '; color: var(--gold); }
+	.g-news[data-hot='1'] { border-color: #8a6d23; color: var(--ink); }
+	.time { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
+	.time button, .steps button { min-height: 44px; padding: 0 14px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14.5px; }
+	.time button[data-act=play] { min-width: 82px; } .time button[data-act=speed] { min-width: 50px; padding: 0; }
+	.time .next { border-color: #2c5a68; background: #0f2530; }
+	.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+	.steps div { display: grid; grid-template-columns: minmax(33px, 1fr) 34px minmax(46px, auto) 34px; align-items: center; gap: 3px; text-align: center; }
+	.steps span { color: var(--mute); font-size: 13px; text-align: left; } .steps b { font-size: 13.5px; font-variant-numeric: tabular-nums; } .steps button { padding: 0; font-size: 19px; min-height: 42px; }
+	.pl { text-align: center; } .pl b { font-family: var(--h); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.vol[data-bad='1'] { color: #ff8a96; }
+	.s-draft .big { font-size: 14px; } .big:disabled { opacity: .4; cursor: default; }
+	.loading .g-panel { opacity: .5; pointer-events: none; }
+	.pairs { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+	.pairs legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--mute); }
+	.pairs label { position: relative; flex: 1 0 30%; } .pairs input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+	.pairs span { display: grid; place-items: center; min-height: 42px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14.5px; }
+	.pairs input:checked + span { border-color: var(--bull); background: #0d2a20; } .pairs input:focus-visible + span { outline: 2px solid var(--cyan); }
+	.more-pairs { flex: 1 0 100%; } .more-pairs div { display: flex; flex-wrap: wrap; gap: 6px; } .more-pairs summary { font-size: 14px; color: var(--mute); }
+	.when { text-align: left; font-size: 14px; color: var(--mute); } .when b { color: var(--gold); } .when ul { gap: 2px !important; margin-top: 4px; font-size: 14px !important; }
+	.g-sheet { width: min(480px, 100%); max-width: none; max-height: 80svh; margin: auto auto 0; padding: 0; border: 1px solid #22324a; border-radius: 22px 22px 0 0; background: #0a1018; color: var(--ink); }
+	.g-sheet::backdrop { background: #02040799; }
+	.g-sheet > div { padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+	.g-sheet h3 { margin: 0; font: 600 16px var(--h); } .g-sheet ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+	.g-sheet li { display: grid; gap: 1px; font-size: 14.5px; } .g-sheet small { color: var(--gold); font-size: 13px; } .g-sheet li span { color: #b3bfce; }
+	h1, h2 { font-family: var(--h); letter-spacing: -.02em; line-height: 1.12; }
+	h1 { font-size: clamp(27px, 7.6vw, 40px); }
+	h2 { font-size: 26px; }
+	.lead { color: #c3ccd9; }
+	.invite { color: var(--gold); font-weight: 600; }
+	.ask { font-weight: 600; text-align: center; }
+	.row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
+	.row > span { color: var(--mute); font-size: 14px; }
+	.row > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+	.row button { min-height: 42px; padding: 2px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 14px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+	.row small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); }
+	.row button[aria-pressed=true] { border-color: var(--bull); background: #0d2a20; }
+	.row button.hot[aria-pressed=true] { border-color: var(--bear); background: #33101a; }
+	.vol { font-size: 13px; color: var(--mute); text-align: center; font-variant-numeric: tabular-nums; }
+	.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+	.big { min-height: 54px; border: 0; border-radius: 15px; font-family: var(--h); font-weight: 600; font-size: 16px; padding: 8px 12px; transition: transform .12s, filter .15s; }
+	.big:active { transform: scale(.97); } .big:hover { filter: brightness(1.12); }
+	.buy, .go { background: var(--bull); color: #04140d; } .sell { background: var(--bear); color: #2a0307; }
+	.shut { background: var(--ink); color: var(--bg); font-size: 14px; }
+	.line { background: none; border: 1px solid #2b3a50; font-size: 14px; }
+	.text { background: none; border: 0; color: var(--mute); font-size: 14px; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+	.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+	.modes button { text-align: left; padding: 14px; border-radius: 16px; border: 1px solid #22543f; background: linear-gradient(160deg, #0d2a20, #070c12); display: grid; gap: 4px; align-content: start; transition: border-color .2s; }
+	.modes button:last-child { border-color: #5a4a1c; background: linear-gradient(160deg, #2a230e, #070c12); }
+	.modes button:hover { border-color: var(--cyan); }
+	.modes b { font-family: var(--h); font-size: 15px; line-height: 1.25; } .modes span { font-size: 13.5px; line-height: 1.35; color: #b3bfce; }
+	details { color: #b3bfce; font-size: 14px; } summary { cursor: pointer; padding: 6px 0; color: var(--ink); } details p { margin-bottom: 8px; }
+
+	.p-result, .p-end { text-align: center; }
+	.r-title { font-weight: 600; color: var(--mute); }
+	.r-sum { font: 700 32px/1.15 var(--h); font-variant-numeric: tabular-nums; color: #ff7a87; }
+	.r-sum[data-up=true] { color: var(--bull); }
+	.p-end .r-sum { font-size: 21px; }
+	.r-pair b { color: var(--gold); }
+	.r-note { font-size: 14px; color: var(--mute); }
+	.r-note:empty { display: none; }
+	.p-end dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; text-align: left; padding: 10px 0; border-block: 1px solid var(--line); }
+	.p-end dt { font-size: 13px; color: var(--mute); } .p-end dd { font: 600 18px/1.3 var(--h); font-variant-numeric: tabular-nums; }
+	.p-end ul { padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; font-size: 15px; color: #c3ccd9; }
+	.p-end img { width: min(230px, 70%); height: auto; margin: 6px auto; border-radius: 16px; border: 1px solid var(--line); }
+	.p-end .more { font-size: 14px; color: var(--mute); }
+	.g-legal { margin-top: 8px; font-size: 12px; color: #7d8a9c; text-align: center; }
+	[data-phase=play] .g-legal { display: none; }
+
+	@media (max-width: 899px) {
+		[data-phase=intro].game { grid-template-rows: auto 0 minmax(90px, 1fr) 0 auto; }
+		[data-phase=intro] .g-stage { grid-row: 3; }
+		[data-phase=intro] .g-panel { max-height: 78svh; grid-row: 5; }
+		[data-phase=end].game { grid-template-rows: auto 0 30svh auto minmax(0, 1fr); }
+		[data-phase=end] .g-stage { grid-row: 3; } [data-phase=end] .g-cells { grid-row: 4; } [data-phase=end] .g-panel { grid-row: 5; }
+	}
+	@media (max-width: 899px) and (max-height: 700px) {
+		.row button, .steps button, .time button { min-height: 38px; } .big { min-height: 46px; } .p { gap: 6px !important; } .s-flat, .s-open { min-height: 88px; }
+	}
+	@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+		.game { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(320px, 32vw, 430px); }
+		.g-top { grid-column: 1 / -1; padding-inline: clamp(16px, 3vw, 36px); }
+		.g-tfs { grid-area: 2 / 1; } .g-tfs button { flex: 0 0 auto; min-width: 48px; } .g-stage { grid-area: 3 / 1 !important; } .g-cells { grid-area: 4 / 1; padding-block: 10px 16px; }
+		.g-panel { grid-area: 2 / 2 / 5 / 3; max-height: none !important; display: grid; align-content: safe center; padding: 16px clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
+		.p { gap: 13px !important; }
+		.g-sheet { margin: auto; border-radius: 22px; }
+	}
+	@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
