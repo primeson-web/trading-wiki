@@ -1,51 +1,58 @@
 /* Цвета и шрифты как на главной (src/pages/index.astro). */
 :root {
 	--sl-font: 'Manrope Variable', system-ui, sans-serif;
-	--sl-color-accent-low: #2f2670;
-	--sl-color-accent: #c8ff2e;
-	--sl-color-accent-high: #dcff7d;
+	--pfx-serif: 'Prata', 'Playfair Display', Georgia, serif;
 }
 :root[data-theme='dark'] {
-	--sl-color-white: #ffffff;
-	--sl-color-gray-1: #ebe8ff;
-	--sl-color-gray-2: #cbc5ec;
-	--sl-color-gray-3: #a39bcf;
-	--sl-color-gray-4: #5f5594;
-	--sl-color-gray-5: #3d3470;
-	--sl-color-gray-6: #241e48;
-	--sl-color-black: #17132e;
-	--sl-color-bg-nav: #17132e;
-	--sl-color-bg-sidebar: #17132e;
+	--sl-color-accent-low: #2c2a18;
+	--sl-color-accent: #d3ac68;
+	--sl-color-accent-high: #ecd19a;
+	--sl-color-white: #f6f0e2;
+	--sl-color-gray-1: #e9e4d5;
+	--sl-color-gray-2: #c9cdbf;
+	--sl-color-gray-3: #9dada3;
+	--sl-color-gray-4: #587065;
+	--sl-color-gray-5: #2a4439;
+	--sl-color-gray-6: #0f241c;
+	--sl-color-black: #07120e;
+	--sl-color-bg-nav: #07120e;
+	--sl-color-bg-sidebar: #07120e;
 }
 :root[data-theme='light'] {
-	--sl-color-accent-low: #dedaff;
-	--sl-color-accent: #3a2bff;
-	--sl-color-accent-high: #2013b8;
-	--sl-color-white: #17132e;
-	--sl-color-gray-6: #efedff;
-	--sl-color-gray-7: #f7f6ff;
+	--sl-color-accent-low: #e4dcc6;
+	--sl-color-accent: #1f5a45;
+	--sl-color-accent-high: #123c2d;
+	--sl-color-white: #0c1f18;
+	--sl-color-gray-1: #17291f;
+	--sl-color-gray-2: #33463c;
+	--sl-color-gray-3: #56665c;
+	--sl-color-gray-4: #8b9486;
+	--sl-color-gray-5: #cfc5ad;
+	--sl-color-gray-6: #efe7d6;
+	--sl-color-gray-7: #f5efe2;
+	--sl-color-black: #fbf7ee;
+	--sl-color-bg-nav: #f5efe2;
+	--sl-color-bg-sidebar: #f5efe2;
 }
 .sl-markdown-content h1, .sl-markdown-content h2, .sl-markdown-content h3, h1#_top, .site-title {
-	font-family: 'Unbounded Variable', system-ui, sans-serif;
-	letter-spacing: -0.03em;
+	font-family: var(--pfx-serif);
+	font-weight: 400;
+	letter-spacing: -0.01em;
 }
 
-/* ---------- Цветная шапка страницы с 3D-предметом ---------- */
-.pfx-title { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(130px, 34%, 250px); align-items: center; gap: 0.5rem; padding: clamp(1.25rem, 3.5vw, 2.25rem); border-radius: 2rem; overflow: hidden; min-height: 15rem; color: var(--fg); background: var(--bgc); --bgc: #3a2bff; --fg: #fff; }
-.pfx-title:is(.lime, .pink, .coral) { --fg: #17132e; }
-.pfx-title.lime { --bgc: #c8ff2e; }
-.pfx-title.pink { --bgc: #ffb0ea; }
-.pfx-title.coral { --bgc: #ff5436; }
-.pfx-title h1#_top { color: inherit; margin: 0; font-weight: 800; font-size: clamp(1.5rem, 3.6vw, 2.6rem); line-height: 1.08; overflow-wrap: break-word; }
-.pfx-title .obj { margin: -1.5rem -1.5rem -1.5rem 0; }
-.pfx-title .pfx-meta, .pfx-title .pfx-meta a, .pfx-title .pfx-route { color: inherit; }
-.pfx-title .pfx-meta a { border-color: currentColor; }
-.pfx-title .pfx-meta .pfx-level[class] { background: #17132e; color: #fff; }
-.pfx-title .pfx-route-bar { background: #17132e33; }
-.pfx-title .pfx-route-bar i { background: #17132e; }
+/* ---------- Шапка страницы с 3D-предметом: тёмная в обеих темах ---------- */
+.pfx-title { display: grid; grid-template-columns: minmax(0, 1fr) clamp(150px, 36%, 260px); align-items: center; gap: 0.5rem; padding: clamp(1.25rem, 3.5vw, 2.5rem); min-height: 16rem; color: #f1e9d8; background: radial-gradient(circle at 82% 45%, #1b4434, #0a1a14 58%); border-bottom: 2px solid #c9a15c; }
+.pfx-title h1#_top { color: inherit; margin: 0; font-size: clamp(1.6rem, 3.4vw, 2.6rem); line-height: 1.2; overflow-wrap: break-word; }
+.pfx-title .obj { margin: -1.25rem -1.5rem -1.25rem 0; }
+.pfx-title .pfx-meta, .pfx-title .pfx-meta a, .pfx-title .pfx-route { color: #cfd3c4; }
+.pfx-title .pfx-meta a { border-color: #c9a15c; }
+:root .pfx-title .pfx-meta .pfx-level[class] { background: none; border: 1px solid #c9a15c; border-radius: 2px; color: #ecd19a; }
+.pfx-title .pfx-route-bar { background: #2a4439; }
+.pfx-title .pfx-route-bar i { background: #d3ac68; }
+.pfx-title .pfx-route a { color: #ecd19a; }
 @media (max-width: 40rem) {
-	.pfx-title { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; border-radius: 1.5rem; }
-	.pfx-title .obj { order: -1; width: 9.5rem; margin: -1.5rem 0 -1rem -1rem; }
+	.pfx-title { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; }
+	.pfx-title .obj { order: -1; width: 11rem; margin: -0.75rem auto -0.5rem; }
 }
 .pfx-box {
 	border-inline-start: 4px solid var(--pfx-color, var(--sl-color-accent));
@@ -72,7 +79,7 @@
 
 /* ---------- Инструменты ---------- */
 .pfx-tool { border: 1px solid var(--sl-color-gray-5); border-radius: 1rem; padding: 1.25rem; margin-block: 1.75rem; background: var(--sl-color-gray-7, var(--sl-color-gray-6)); }
-.pfx-tool-head { font-family: 'Unbounded Variable', system-ui, sans-serif; font-weight: 600; font-size: var(--sl-text-lg); margin-bottom: 0.75rem; }
+.pfx-tool-head { font-family: var(--pfx-serif); font-weight: 600; font-size: var(--sl-text-lg); margin-bottom: 0.75rem; }
 .pfx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.75rem 1rem; }
 .pfx-grid label { display: grid; gap: 0.3rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); position: relative; }
 .pfx-grid input[type=number], .pfx-grid select { font: inherit; font-size: 16px; padding: 0.5rem 0.65rem; border-radius: 0.5rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-black); color: var(--sl-color-white); min-height: 44px; width: 100%; }
@@ -82,7 +89,7 @@
 .pfx-result div { background: var(--sl-color-black); padding: 0.65rem 0.8rem; display: grid; gap: 0.15rem; }
 .pfx-result div:last-child { grid-column: auto / -1; }
 .pfx-result span { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
-.pfx-result b { font-family: 'Unbounded Variable', system-ui, sans-serif; font-size: var(--sl-text-lg); font-variant-numeric: tabular-nums; color: var(--sl-color-white); }
+.pfx-result b { font-family: var(--pfx-serif); font-size: var(--sl-text-lg); font-variant-numeric: tabular-nums; color: var(--sl-color-white); }
 .pfx-result b[data-sign=pos] { color: #19d38f; }
 .pfx-result b[data-sign=neg] { color: #ff4d5e; }
 .pfx-tool-note { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); margin-top: 0.85rem !important; }
@@ -114,7 +121,7 @@
 .pfx-level.advanced { background: #3a0d14; color: #ff8a96; }
 :root[data-theme='light'] .pfx-level.intermediate { background: #fff1cc; color: #7a5200; }
 .pfx-quiz { margin-block: 2.5rem 1.5rem; padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--sl-color-gray-5); background: linear-gradient(160deg, color-mix(in srgb, var(--sl-color-accent-low) 50%, transparent), transparent 60%); }
-.pfx-quiz h2 { font-family: 'Unbounded Variable', system-ui, sans-serif; font-size: var(--sl-text-2xl); margin: 0 0 0.5rem; }
+.pfx-quiz h2 { font-family: var(--pfx-serif); font-size: var(--sl-text-2xl); margin: 0 0 0.5rem; }
 .pfx-q { border: 0; padding: 0; margin: 1.1rem 0 0; }
 .pfx-q legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; color: var(--sl-color-white); }
 .pfx-q legend span { color: var(--sl-color-gray-3); font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
@@ -132,14 +139,14 @@
 .sl-markdown-content :is(h2, h3) { scroll-margin-top: 5rem; }
 .sl-markdown-content .expressive-code { margin-block: 1.25rem; }
 .pfx-box { border-radius: 0.75rem; }
-.pfx-box-title { font-family: 'Unbounded Variable', system-ui, sans-serif; font-size: var(--sl-text-sm); letter-spacing: 0.01em; }
+.pfx-box-title { font-family: var(--pfx-serif); font-size: var(--sl-text-sm); letter-spacing: 0.01em; }
 
 /* hidden calculator fields */
 .pfx-grid label[hidden] { display: none !important; }
 
 /* ---------- Проверка готовности, проп-баланс, тренажёр ---------- */
 .pfx-tool [hidden] { display: none !important; }
-.pfx-step { font-family: 'Unbounded Variable', system-ui, sans-serif; font-size: var(--sl-text-base); font-weight: 600; margin: 1.5rem 0 0.75rem; color: var(--sl-color-white); }
+.pfx-step { font-family: var(--pfx-serif); font-size: var(--sl-text-base); font-weight: 600; margin: 1.5rem 0 0.75rem; color: var(--sl-color-white); }
 .pfx-sub { font-size: var(--sl-text-sm); font-weight: 600; margin: 1.25rem 0 0.5rem; color: var(--sl-color-white); }
 .pfx-gap { margin-top: 0.75rem; }
 .pfx-grid label { align-content: end; }
@@ -155,7 +162,7 @@
 .pfx-area { display: grid; gap: 0.3rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
 .pfx-area textarea { font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; padding: 0.65rem; border-radius: 0.5rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-black); color: var(--sl-color-white); width: 100%; resize: vertical; }
 .pfx-verdict { display: grid; gap: 0.2rem; padding: 0.85rem 1rem; border-radius: 0.75rem; border: 1px solid var(--c, var(--sl-color-gray-5)); background: color-mix(in srgb, var(--c, transparent) 12%, var(--sl-color-black)); color: var(--sl-color-white); }
-.pfx-verdict b { font-family: 'Unbounded Variable', system-ui, sans-serif; font-weight: 600; }
+.pfx-verdict b { font-family: var(--pfx-serif); font-weight: 600; }
 .pfx-verdict span { color: var(--sl-color-gray-2); font-size: var(--sl-text-sm); }
 .pfx-verdict[data-level=ok] { --c: #19d38f; }
 .pfx-verdict[data-level=warn] { --c: #e0a326; }
@@ -184,7 +191,7 @@
 .pfx-empty { text-align: center; padding: 1.5rem 1rem; border: 1px dashed var(--sl-color-gray-5); border-radius: 0.75rem; color: var(--sl-color-gray-2); display: grid; gap: 0.75rem; justify-items: center; }
 .pfx-net { display: grid; gap: 0.2rem; margin-top: 1.25rem; }
 .pfx-net span { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
-.pfx-net b { font-family: 'Unbounded Variable', system-ui, sans-serif; font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.1; color: var(--sl-color-white); font-variant-numeric: tabular-nums; }
+.pfx-net b { font-family: var(--pfx-serif); font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.1; color: var(--sl-color-white); font-variant-numeric: tabular-nums; }
 .pfx-net em { font-style: normal; color: var(--sl-color-gray-2); font-size: var(--sl-text-sm); }
 .pfx-tool [data-sign=pos] { color: #19d38f !important; }
 .pfx-tool [data-sign=neg] { color: #ff4d5e !important; }
@@ -273,3 +280,9 @@
 .pfx-route-bar { height: 8px; border-radius: 4px; background: var(--sl-color-gray-5); overflow: hidden; }
 .pfx-route-bar i { display: block; height: 100%; background: var(--sl-color-accent); }
 .sl-markdown-content ol a[data-done]::after { content: ' ✓ ' attr(data-done); color: var(--sl-color-accent-high); font-weight: 600; text-decoration: none; display: inline-block; margin-left: 0.4em; }
+
+/* Цифры в инструментах: гротеск, ровные по ширине */
+.pfx-result b, .pfx-net b { font-family: var(--sl-font); font-weight: 700; }
+:is(.pfx-tool, .pfx-quiz) { border-radius: 2px; }
+:is(.pfx-tool, .pfx-quiz) :is(button, input, select, textarea, .pfx-result, .pfx-verdict, .pfx-empty), .pfx-again { border-radius: 2px; }
+.pfx-box, .pfx-faq details { border-radius: 2px; }

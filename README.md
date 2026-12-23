@@ -50,8 +50,9 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
-- 3D-предметы: набор в `src/scripts/models.ts`, вставка через `src/components/Obj.astro` (сначала картинка, на мощных устройствах живая модель, `src/scripts/views.ts`). Предмет и цвет шапки страницы: `src/lib/page-look.ts`.
-- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без теней и живых предметов, авто-понижение при низком FPS, reduced-motion = статичный кадр).
+- Первый экран: часы в два слоя (`src/scripts/watch.ts`), жидкая маска под курсором (`src/scripts/fluid.ts`), сборка в `src/scripts/hero.ts`.
+- 3D-предметы: набор в `src/scripts/models.ts`, вставка через `src/components/Obj.astro` (сначала картинка, на мощных устройствах живая модель, `src/scripts/views.ts`). Предмет в шапке страницы: `src/lib/page-look.ts`.
+- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без живых предметов в карточках, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
 ## Игра «Выживи 30 сделок»
 - Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, лента рынка, ордера и части сделки `src/lib/replay.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.

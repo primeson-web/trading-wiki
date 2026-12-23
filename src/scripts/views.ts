@@ -9,6 +9,7 @@ export function initViews(els: HTMLElement[]) {
 	const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 	const scene = new THREE.Scene();
 	studio(renderer, scene);
+	const env = scene.environmentRotation;
 	const cam = objectCamera();
 	const views: View[] = els.map((el, i) => {
 		const cv = document.createElement('canvas');
@@ -34,17 +35,17 @@ export function initViews(els: HTMLElement[]) {
 		last = now;
 		if (document.hidden) return;
 		const t = now / 1000;
+		env.y = Math.sin(t * 0.22) * 0.4; // блики медленно идут по металлу
 		for (const v of views) {
 			if (!v.seen) continue;
 			const px = Math.min(720, Math.round(v.cv.clientWidth * Math.min(devicePixelRatio, 2)));
 			if (!px) continue;
 			if (px !== size) { renderer.setSize(px, px, false); size = px; }
 			if (v.cv.width !== px) v.cv.width = v.cv.height = px;
-			const k = 1 - Math.exp(-dt * 8);
-			v.hover += (v.want - v.hover) * k; v.rx += (v.ty * 1.1 - v.rx) * k; v.ry += (v.tx * 2.2 - v.ry) * k;
-			v.g.rotation.set(REST.x + v.rx + Math.sin(t * 0.9 + v.ph) * 0.07, REST.y + v.ry + Math.sin(t * 0.7 + v.ph) * 0.28, 0);
-			v.g.position.y = Math.sin(t * 1.3 + v.ph) * 0.05;
-			v.g.scale.setScalar(1 + v.hover * 0.1);
+			const k = 1 - Math.exp(-dt * 3);
+			v.hover += (v.want - v.hover) * k; v.rx += (v.ty * 0.35 - v.rx) * k; v.ry += (v.tx * 0.9 - v.ry) * k;
+			v.g.rotation.set(REST.x + v.rx, REST.y + v.ry + Math.sin(t * 0.28 + v.ph) * 0.4, 0);
+			v.g.scale.setScalar(1 + v.hover * 0.05);
 			v.g.visible = true;
 			renderer.render(scene, cam);
 			v.g.visible = false;

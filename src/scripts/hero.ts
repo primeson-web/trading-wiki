@@ -1,170 +1,132 @@
-// Первый экран: рой глянцевых свечей и предметов в невесомости. Они тянутся к центру, сталкиваются,
-// разлетаются от курсора и от тапа. Физика своя: каждое тело это капсула (отрезок + радиус).
-// Свечи декоративные, это не котировки.
+// Первый экран: мраморный циферблат, под которым живёт механизм. Курсор растекается по экрану жидким пятном
+// и открывает второй слой. Без курсора (телефон, покой) пятно гуляет само.
 import * as THREE from 'three';
-import { build, candle, studio, C } from './models';
+import { studio, GROUND } from './models';
+import { dial, movement } from './watch';
+import { Fluid } from './fluid';
 import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
 
-type Body = { g: THREE.Group; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; r: number; h: number; m: number; a: THREE.Vector3 };
-
 export function initHero(section: HTMLElement, canvas: HTMLCanvasElement) {
-	const tier = initialTier();
-	const high = tier === 'high';
-	const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-	renderer.setPixelRatio(maxDpr(tier));
-	const scene = new THREE.Scene();
-	const key = studio(renderer, scene, high);
-	const cam = new THREE.PerspectiveCamera(30, 1, 1, 80);
-	cam.position.z = 26;
-	const sc = key.shadow.camera;
-	sc.left = sc.bottom = -14; sc.right = sc.top = 14; sc.far = 40;
+	const high = initialTier() === 'high';
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+	renderer.setPixelRatio(Math.min(1.5, maxDpr(high ? 'high' : 'low')));
+	const outer = new THREE.Scene(), inner = new THREE.Scene();
+	studio(renderer, outer, 0.95, 1.5);
+	studio(renderer, inner, 1.2, 1.7);
+	const cam = new THREE.PerspectiveCamera(26, 1, 1, 80);
+	const A = dial(), B = movement();
+	outer.add(A.g); inner.add(B.g);
 
-	// Одинаковая раскладка при каждом заходе
-	let seed = 11;
-	const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-	const kinds = ['lime', 'coral', 'lime', 'coin', 'coral', 'lime', 'pink', 'die', 'coral', 'white', 'lime', 'smile', 'coral', 'stop', 'lime', 'coral'];
-	const small = canvas.clientWidth < 768;
-	const N = small ? 17 : high ? 34 : 24;
-	const bodies: Body[] = [];
-	for (let i = 0; i < N; i++) {
-		const kind = i < kinds.length ? kinds[i] : ['lime', 'coral', 'lime', 'coral', 'white', 'pink'][i % 6];
-		const isCandle = kind in C;
-		const s = (isCandle ? 0.72 + rnd() * 0.6 : 0.95 + rnd() * 0.25) * (small ? 0.72 : 1);
-		const g = isCandle ? candle(C[kind as keyof typeof C]) : build(kind);
-		g.scale.setScalar(s);
-		g.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
-		scene.add(g);
-		const ang = rnd() * Math.PI * 2;
-		bodies.push({
-			g, r: (isCandle ? 0.62 : 1.12) * s, h: isCandle ? 0.9 * s : 0, m: s * s * s, a: new THREE.Vector3(),
-			p: new THREE.Vector3(Math.cos(ang) * 16, Math.sin(ang) * 12, (rnd() - 0.5) * 6),
-			v: new THREE.Vector3(), w: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(3),
-		});
-	}
+	const rt = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: high ? 4 : 2 });
+	const ta = rt(), tb = rt();
+	const fluid = new Fluid(renderer, high ? 150 : 96, high ? 14 : 8);
+	const mix = new THREE.ShaderMaterial({
+		depthTest: false, depthWrite: false,
+		uniforms: { a: { value: ta.texture }, b: { value: tb.texture }, m: { value: null }, bg: { value: new THREE.Color(GROUND) }, bg2: { value: new THREE.Color('#12382b') }, line: { value: new THREE.Color('#c9a15c') }, t: { value: 0 }, asp: { value: 1 }, px: { value: new THREE.Vector2() } },
+		vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+		fragmentShader: `
+			varying vec2 v; uniform sampler2D a, b, m; uniform vec3 bg, bg2, line; uniform float t, asp; uniform vec2 px;
+			float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+			float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+			void main(){
+				vec2 e = px * 3.;
+				float d = texture2D(m, v).x;
+				vec2 g = vec2(texture2D(m, v + vec2(e.x, 0.)).x - texture2D(m, v - vec2(e.x, 0.)).x, texture2D(m, v + vec2(0., e.y)).x - texture2D(m, v - vec2(0., e.y)).x);
+				float w = max(fwidth(d), .004), k = smoothstep(.34 - w, .34 + w, d);
+				// Край работает как линза: оба слоя чуть сдвинуты вдоль наклона жидкости
+				float rim = smoothstep(.16, .34, d) * (1. - smoothstep(.34, .6, d));
+				vec2 o = v - normalize(g + 1e-5) * rim * .009 * vec2(1. / asp, 1.);
+				vec4 A = texture2D(a, o), B = texture2D(b, o);
+				// Тонкие горизонтали на фоне
+				float f = n(vec2(v.x * asp, v.y) * 1.9 + vec2(t * .016, t * .011)) * .7 + n(vec2(v.x * asp, v.y) * 4.1 - t * .013) * .3;
+				float c = f * 9., q = abs(fract(c) - .5) / max(fwidth(c), 1e-4), iso = 1. - smoothstep(.0, 1.1, q);
+				vec3 ground = mix(bg, bg2, k) + line * iso * mix(.045, .16, k);
+				vec3 col = mix(ground * (1. - A.a) + toneMapping(A.rgb), ground * (1. - B.a) + toneMapping(B.rgb), k);
+				float edge = smoothstep(.34 - w * 2.5, .34, d) * (1. - smoothstep(.34, .34 + w * 2.5, d));
+				col += line * edge * .5;
+				gl_FragColor = vec4(col, 1.);
+				#include <colorspace_fragment>
+			}`,
+	});
+	const screen = new THREE.Scene(), flat = new THREE.Camera();
+	const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mix);
+	quad.frustumCulled = false;
+	screen.add(quad);
+	renderer.setClearColor(0x000000, 0);
 
-	const home = new THREE.Vector3();
-	const spread = new THREE.Vector2(1, 1);
+	const center = new THREE.Vector2(0.5, 0.5); // центр часов на экране, 0..1
+	let radius = 0.1, span = 0.4;
 	function resize() {
 		const w = canvas.clientWidth, h = canvas.clientHeight;
 		if (!w || !h) return;
 		renderer.setSize(w, h, false);
+		const s = renderer.getDrawingBufferSize(new THREE.Vector2());
+		ta.setSize(s.x, s.y); tb.setSize(s.x, s.y);
 		cam.aspect = w / h;
-		cam.position.z = 26 * (cam.aspect > 1 ? THREE.MathUtils.clamp(1.65 / cam.aspect, 1, 1.5) : cam.aspect > 0.6 ? 1.45 : 1);
-		cam.updateProjectionMatrix();
-		const hh = Math.tan(THREE.MathUtils.degToRad(15)) * cam.position.z;
-		// Широкий экран: рой справа снизу. Телефон: между заголовком и текстом.
-		if (cam.aspect > 1) { home.set(hh * cam.aspect * (cam.aspect < 1.45 ? 0.52 : 0.44), -hh * 0.4, 0); spread.set(0.36, 0.85); }
-		else { home.set(0, hh * 0.04, 0); spread.set(1, 1); }
+		const wide = cam.aspect > 1.05;
+		// Диаметр часов в долях высоты экрана
+		const D = wide ? Math.min(0.98, cam.aspect * 0.56) : Math.min(0.5, cam.aspect * 0.86);
+		cam.position.z = 11 / (2 * Math.tan(THREE.MathUtils.degToRad(13)) * D);
+		center.set(wide ? 0.72 : 0.5, wide ? 0.47 : 0.695);
+		cam.setViewOffset(w, h, (0.5 - center.x) * w, (center.y - 0.5) * h, w, h);
+		span = D / 2; radius = D * 0.135;
+		mix.uniforms.asp.value = cam.aspect; mix.uniforms.px.value.set(1 / w, 1 / h);
+		fluid.resize(cam.aspect);
 	}
-	new ResizeObserver(resize).observe(canvas);
+	new ResizeObserver(() => { resize(); if (reducedMotion()) still(); }).observe(canvas);
 	resize();
 
-	// Указатель в плоскости z = 0
-	const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2();
-	const cur = new THREE.Vector3(99, 99, 0), prev = cur.clone(), curV = new THREE.Vector3();
-	const locate = (e: PointerEvent) => {
-		const b = canvas.getBoundingClientRect();
-		ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
-		ray.setFromCamera(ndc, cam);
-		ray.ray.intersectPlane(plane, cur);
-	};
-	section.addEventListener('pointermove', (e) => { const far = cur.x > 90; locate(e); if (far) prev.copy(cur); }, { passive: true });
-	section.addEventListener('pointerleave', () => { cur.set(99, 99, 0); prev.copy(cur); });
-	const d = new THREE.Vector3();
-	section.addEventListener('pointerdown', (e) => {
-		if ((e.target as HTMLElement).closest('a, button')) return;
-		locate(e); prev.copy(cur);
-		for (const b of bodies) {
-			d.copy(b.p).sub(cur);
-			const l = Math.max(d.length(), 0.6);
-			b.v.addScaledVector(d.normalize(), Math.min(34, 90 / l));
-			b.w.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(14);
-		}
-	});
-	let lastY = scrollY;
-	addEventListener('scroll', () => {
-		const dy = THREE.MathUtils.clamp(scrollY - lastY, -120, 120);
-		lastY = scrollY;
-		for (const b of bodies) { b.v.y += dy * 0.035; b.w.x += dy * 0.01; }
+	const cur = new THREE.Vector2(), prev = new THREE.Vector2(), ptr = new THREE.Vector2();
+	let idle = 9, tilt = new THREE.Vector2();
+	section.addEventListener('pointermove', (e) => {
+		const r = canvas.getBoundingClientRect();
+		ptr.set((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height);
+		if (idle > 1.4) prev.copy(ptr);
+		idle = 0;
 	}, { passive: true });
 
-	const UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), ca = new THREE.Vector3(), cb = new THREE.Vector3(), rel = new THREE.Vector3(), q = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3();
-	/** Ближайшие точки осей двух капсул. */
-	function closest(A: Body, B: Body) {
-		rel.copy(A.p).sub(B.p);
-		const b = A.a.dot(B.a), c = A.a.dot(rel), f = B.a.dot(rel), den = 1 - b * b;
-		let s = den > 1e-4 ? THREE.MathUtils.clamp((b * f - c) / den, -A.h, A.h) : 0;
-		const t = THREE.MathUtils.clamp(b * s + f, -B.h, B.h);
-		s = THREE.MathUtils.clamp(b * t - c, -A.h, A.h);
-		ca.copy(A.a).multiplyScalar(s); cb.copy(B.a).multiplyScalar(t); // плечи относительно центров
-	}
-	function step(dt: number) {
-		curV.copy(cur).sub(prev).divideScalar(dt).clampLength(0, 40);
+	const auto = (t: number) => cur.set(center.x + (Math.sin(t * 0.83) * 0.78 * span) / cam.aspect, center.y + Math.sin(t * 1.27 + 0.8) * 0.62 * span);
+	let was = false;
+	function advance(dt: number, t: number) {
+		idle += dt;
+		const self = idle > 1.4;
+		if (self) auto(t); else cur.copy(ptr);
+		if (self !== was) prev.copy(cur);
+		was = self;
+		// Стоячий курсор держит пятно открытым
+		fluid.stroke(prev, cur, dt, radius);
 		prev.copy(cur);
-		const damp = Math.exp(-dt * 1.5), wd = Math.exp(-dt * 0.9);
-		for (const b of bodies) {
-			b.v.x += (home.x - b.p.x) * 5 * spread.x * dt;
-			b.v.y += (home.y - b.p.y) * 5 * spread.y * dt;
-			b.v.z += -b.p.z * 9 * dt;
-			b.v.multiplyScalar(damp); b.w.multiplyScalar(wd);
-			b.p.addScaledVector(b.v, dt);
-			// Монеты, кубик и смайл поворачиваются лицом к зрителю
-			if (!b.h) b.w.addScaledVector(n.set(0, 0, 1).applyQuaternion(b.g.quaternion).cross(Z), 7 * dt);
-			const w = b.w.length();
-			if (w > 1e-4) b.g.quaternion.premultiply(q.setFromAxisAngle(n.copy(b.w).divideScalar(w), w * dt));
-			b.a.copy(UP).applyQuaternion(b.g.quaternion);
-			// Курсор: невидимый шар
-			if (cur.x < 90) {
-				const s = THREE.MathUtils.clamp(rel.copy(cur).sub(b.p).dot(b.a), -b.h, b.h);
-				ca.copy(b.a).multiplyScalar(s);
-				n.copy(b.p).add(ca).sub(cur);
-				const l = n.length() || 1, over = b.r + 1.1 - l;
-				if (over > 0) {
-					n.divideScalar(l);
-					b.p.addScaledVector(n, over * 0.35);
-					rel.copy(n).multiplyScalar(over * 9).addScaledVector(curV, 0.12);
-					b.v.add(rel); b.w.add(ca.cross(rel).multiplyScalar(0.6));
-				}
-			}
-		}
-		for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-			const A = bodies[i], B = bodies[j], R = A.r + B.r;
-			if (A.p.distanceToSquared(B.p) > (R + A.h + B.h) ** 2) continue;
-			closest(A, B);
-			n.copy(A.p).add(ca).sub(B.p).sub(cb);
-			const l = n.length() || 1e-3;
-			if (l >= R) continue;
-			n.divideScalar(l);
-			const mt = A.m + B.m, push = (R - l) * 0.5;
-			A.p.addScaledVector(n, (push * B.m) / mt); B.p.addScaledVector(n, (-push * A.m) / mt);
-			va.copy(A.w).cross(ca).add(A.v); vb.copy(B.w).cross(cb).add(B.v);
-			const vn = va.sub(vb).dot(n);
-			if (vn > 0) continue;
-			const J = -1.35 * vn;
-			A.v.addScaledVector(n, (J * B.m) / mt); B.v.addScaledVector(n, (-J * A.m) / mt);
-			A.w.add(ca.cross(n).multiplyScalar(J * 0.35)); B.w.sub(cb.cross(n).multiplyScalar(J * 0.35));
-		}
-		for (const b of bodies) { b.w.clampLength(0, 9); b.v.clampLength(0, 45); b.g.position.copy(b.p); }
+		fluid.step(dt);
+		tilt.x += ((self ? Math.sin(t * 0.3) * 0.3 : cur.x - center.x) - tilt.x) * Math.min(1, dt * 2);
+		tilt.y += ((self ? Math.cos(t * 0.23) * 0.2 : cur.y - center.y) - tilt.y) * Math.min(1, dt * 2);
 	}
+	function draw(t: number) {
+		A.tick(); B.tick(t);
+		for (const g of [A.g, B.g]) g.rotation.set(-tilt.y * 0.22, tilt.x * 0.26, 0);
+		outer.environmentRotation.y = inner.environmentRotation.y = Math.sin(t * 0.18) * 0.3 + tilt.x * 0.5;
+		mix.uniforms.t.value = t;
+		mix.uniforms.m.value = fluid.mask;
+		renderer.setRenderTarget(ta); renderer.clear(); renderer.render(outer, cam);
+		renderer.setRenderTarget(tb); renderer.clear(); renderer.render(inner, cam);
+		renderer.setRenderTarget(null); renderer.render(screen, flat);
+	}
+	function still() { for (let i = 0; i < 50; i++) advance(1 / 30, i / 30); draw(2); }
 
-	const draw = () => renderer.render(scene, cam);
-	if (reducedMotion()) {
-		for (let i = 0; i < 260; i++) step(1 / 60);
-		new ResizeObserver(draw).observe(canvas);
-		draw();
-	} else {
-		let visible = true, last = performance.now(), acc = 0;
+	if (reducedMotion()) still();
+	else {
+		let visible = true, last = performance.now(), t = 0;
 		new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
-		const guard = fpsGuard(() => { renderer.setPixelRatio(1); key.castShadow = false; resize(); });
+		const guard = fpsGuard(() => { renderer.setPixelRatio(Math.min(1, devicePixelRatio)); resize(); });
 		(function frame(now = performance.now()) {
 			requestAnimationFrame(frame);
-			const dt = Math.min((now - last) / 1000, 0.1);
+			const dt = Math.min((now - last) / 1000, 0.05);
 			last = now;
-			if (!visible || document.hidden) return;
-			acc += dt;
-			while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
+			if (!visible || document.hidden || dt <= 0) return;
+			t += dt;
+			renderer.toneMappingExposure = 1.05 * THREE.MathUtils.smoothstep(t, 0, 1.6);
+			advance(dt, t);
 			guard(dt);
-			draw();
+			draw(t);
 		})();
 	}
 	canvas.classList.add('is-ready');

@@ -28,26 +28,25 @@ const pages = walk(DOCS).map((p) => {
 	const label = sec ? `Вики · ${SECTIONS[sec]}` : parts[0] === 'wiki' ? 'Вики' : 'primeson fx';
 	return { id, title, label, look: lookOf(id, sec) };
 });
-pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек', look: ['candles', 'cobalt'] });
-pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках', look: ['gamepad', 'coral'] });
+pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек', look: 'candles' });
+pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках', look: 'vault' });
 
-const fonts = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-cyrillic-wght-normal.woff2`)).toString('base64'));
-const latin = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-latin-wght-normal.woff2`)).toString('base64'));
-
-const TONE = { cobalt: ['#3a2bff', '#fff'], lime: ['#c8ff2e', '#17132e'], pink: ['#ffb0ea', '#17132e'], coral: ['#ff5436', '#17132e'] };
+const font = (pkg, file) => readFileSync(join(ROOT, `node_modules/${pkg}/files/${file}.woff2`)).toString('base64');
+const fonts = [font('@fontsource/prata', 'prata-cyrillic-400-normal'), font('@fontsource-variable/manrope', 'manrope-cyrillic-wght-normal')];
+const latin = [font('@fontsource/prata', 'prata-latin-400-normal'), font('@fontsource-variable/manrope', 'manrope-latin-wght-normal')];
 const obj = (n) => `data:image/webp;base64,${readFileSync(join(ROOT, `public/obj/${n}.webp`)).toString('base64')}`;
 
 const html = (pg) => {
-const [name, tone] = pg.look ?? ['bubble', 'cobalt'], [bg, fg] = TONE[tone];
+const name = pg.look ?? 'candles';
 return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:U;src:url(data:font/woff2;base64,${fonts[0]})}@font-face{font-family:U;src:url(data:font/woff2;base64,${latin[0]})}
 @font-face{font-family:M;src:url(data:font/woff2;base64,${fonts[1]})}@font-face{font-family:M;src:url(data:font/woff2;base64,${latin[1]})}
-body{margin:0;width:1200px;height:630px;background:${bg};color:${fg};font-family:M;overflow:hidden;position:relative}
+body{margin:0;width:1200px;height:630px;background:radial-gradient(circle at 78% 50%,#1b4434,#07120e 55%);color:#f1e9d8;font-family:M;overflow:hidden;position:relative}
 img{position:absolute;right:-20px;top:45px;width:540px;height:540px}
 .c{position:absolute;left:64px;top:56px;bottom:56px;width:640px;display:flex;flex-direction:column}
-.l{font-size:25px;font-weight:600}
-h1{font-family:U;font-weight:800;font-size:${pg.title.length > 40 ? 50 : 62}px;line-height:1.04;letter-spacing:-.04em;margin:auto 0}
-.b{font-family:U;font-weight:700;font-size:30px}
+.l{font-size:25px;color:#a3b3a9}
+h1{font-family:U;font-weight:400;font-size:${pg.title.length > 40 ? 52 : 66}px;line-height:1.14;letter-spacing:-.015em;margin:auto 0}
+.b{font-family:U;font-size:30px;color:#d3ac68}
 </style></head><body><img src="${obj(name)}"><div class="c"><div class="l">${pg.label}</div><h1>${pg.title}</h1><div class="b">primeson fx</div></div></body></html>`;
 };
 

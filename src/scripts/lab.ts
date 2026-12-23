@@ -20,24 +20,24 @@ export function initLab(section: HTMLElement) {
 	renderer.setPixelRatio(maxDpr(tier));
 
 	const scene = new THREE.Scene();
-	const bg = new THREE.Color('#17132e');
+	const bg = new THREE.Color('#07120e');
 	scene.background = bg;
 	scene.fog = new THREE.Fog(bg, 22, 60);
 	const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 
 	// Пол и уровень старта
-	const grid = new THREE.GridHelper(60, 60, 0x342c63, 0x241e48);
+	const grid = new THREE.GridHelper(60, 60, 0x1d3a2e, 0x10231b);
 	grid.position.y = -6;
 	scene.add(grid);
 	const startPlane = new THREE.Mesh(
 		new THREE.PlaneGeometry(W + 2, D + 2),
-		new THREE.MeshBasicMaterial({ color: 0xb9b0ff, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+		new THREE.MeshBasicMaterial({ color: 0xd9b77a, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
 	);
 	startPlane.rotation.x = -Math.PI / 2;
 	scene.add(startPlane);
 	const startEdge = new THREE.LineSegments(
 		new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 2, D + 2)),
-		new THREE.LineBasicMaterial({ color: 0xb9b0ff, transparent: true, opacity: 0.35 }),
+		new THREE.LineBasicMaterial({ color: 0xd9b77a, transparent: true, opacity: 0.35 }),
 	);
 	startEdge.rotation.x = -Math.PI / 2;
 	scene.add(startEdge);
@@ -46,20 +46,20 @@ export function initLab(section: HTMLElement) {
 	scene.add(group);
 	let lines: THREE.Line[] = [];
 	let median: Line2 | null = null;
-	const medianMat = new LineMaterial({ color: 0xffb0ea, linewidth: 5 });
+	const medianMat = new LineMaterial({ color: 0xf3ead6, linewidth: 3 });
 	// Шарик на конце каждой линии: сам трейдер
-	const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshStandardMaterial({ roughness: 0.35 }), TRADERS);
+	const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ roughness: 0.3 }), TRADERS);
 	heads.frustumCulled = false;
-	scene.add(heads, new THREE.HemisphereLight(0xffffff, 0x4a3fa0, 2.4));
+	scene.add(heads, new THREE.HemisphereLight(0xffffff, 0x24382f, 2.4));
 	const sun = new THREE.DirectionalLight(0xffffff, 2);
 	sun.position.set(-6, 12, 10);
 	scene.add(sun);
 	const hm = new THREE.Matrix4();
 	let yScale = 4;
 
-	const GREEN = new THREE.Color('#c8ff2e');
-	const RED = new THREE.Color('#ff5436');
-	const DIM = new THREE.Color('#8c3340');
+	const GREEN = new THREE.Color('#d2a75e');
+	const RED = new THREE.Color('#8e3b34');
+	const DIM = new THREE.Color('#4c2522');
 
 	// UI
 	const $ = <T extends HTMLElement>(s: string) => section.querySelector(s) as T;

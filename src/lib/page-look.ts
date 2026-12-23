@@ -1,9 +1,7 @@
-// 3D-предмет и цвет шапки: по странице или по разделу вики. Используют PageTitle.astro и tools/og.mjs.
-const LOOK: Record<string, [obj: string, tone: string]> = {
-	basics: ['book', 'lime'], markets: ['ingots', 'cobalt'], orders: ['stop', 'pink'], risk: ['shield', 'coral'], analysis: ['magnifier', 'cobalt'],
-	economy: ['calendar', 'lime'], why: ['question', 'cobalt'], psychology: ['smile', 'pink'], prop: ['trophy', 'cobalt'],
-	start: ['compass', 'lime'], glossary: ['bubble', 'pink'], track: ['flag', 'pink'], about: ['smile', 'cobalt'],
-	tools: ['calculator', 'coral'], 'tools/challenge-check': ['trophy', 'lime'], 'tools/trainer': ['dumbbell', 'pink'], 'tools/prop-balance': ['coins', 'cobalt'],
-	'tools/position-size': ['calculator', 'coral'], 'tools/monte-carlo': ['die', 'cobalt'], 'tools/drawdown': ['zigzag', 'lime'],
+// 3D-предмет в шапке: по странице или по разделу вики. Используют PageTitle.astro и tools/og.mjs.
+const LOOK: Record<string, string> = {
+	basics: 'book', markets: 'ingots', orders: 'key', risk: 'vault', analysis: 'lens', economy: 'armillary', why: 'compass', psychology: 'stones', prop: 'king',
+	start: 'compass', glossary: 'book', track: 'hourglass', about: 'coin', tools: 'weights',
+	'tools/challenge-check': 'king', 'tools/trainer': 'pawn', 'tools/prop-balance': 'scales', 'tools/position-size': 'weights', 'tools/monte-carlo': 'die', 'tools/drawdown': 'steps',
 };
-export const lookOf = (id: string, section?: string) => LOOK[id] ?? LOOK[section ?? id.match(/^wiki\/([^/]+)/)?.[1] ?? ''];
+export const lookOf = (id: string, section?: string): string | undefined => LOOK[id] ?? LOOK[section ?? id.match(/^wiki\/([^/]+)/)?.[1] ?? ''];

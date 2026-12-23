@@ -1,5 +1,5 @@
 ---
-import '@fontsource-variable/unbounded';
+import '@fontsource/prata';
 import '@fontsource-variable/manrope';
 import { BRAND, TELEGRAM_URL } from '../consts';
 import Obj from '../components/Obj.astro';
@@ -23,14 +23,14 @@ import startData from '../data/start.json';
 const start = startData.slice(0, 8);
 
 const tools = [
-	{ href: '/tools/challenge-check/', obj: 'trophy', tone: 'lime', t: 'Готов ли ты к челленджу', d: 'Твоя статистика и правила фирмы → примерный шанс пройти и сколько уйдёт на попытки.' },
-	{ href: '/tools/trainer/', obj: 'dumbbell', tone: 'pink', t: 'Тренажёр для новичка', d: 'Где стоп, какой объём, входить ли перед новостью. Десять ситуаций с разбором.' },
-	{ href: '/tools/prop-balance/', obj: 'coins', tone: 'cobalt', t: 'Честный проп-баланс', d: 'Все купленные челленджи минус выплаты. Одна цифра: в плюсе ты на пропах или нет.' },
-	{ href: '/tools/position-size/', obj: 'calculator', tone: 'coral', t: 'Размер позиции', d: 'Валюты, золото и индексы. Баланс, риск и стоп → объём в лотах, залог и прибыль по цели.' },
-	{ href: '/tools/monte-carlo/', obj: 'die', tone: 'cobalt', t: 'Серии сделок', d: 'Что твоя система сделает за 100–500 сделок: разброс итогов, просадки, серии убытков.' },
-	{ href: '/tools/drawdown/', obj: 'zigzag', tone: 'ink', t: 'Просадка и восстановление', d: 'Сколько нужно заработать после минуса и сколько убытков подряд выдержит твой лимит.' },
+	{ href: '/tools/challenge-check/', obj: 'king', t: 'Готов ли ты к челленджу', d: 'Твоя статистика и правила фирмы → примерный шанс пройти и сколько уйдёт на попытки.' },
+	{ href: '/tools/trainer/', obj: 'pawn', t: 'Тренажёр для новичка', d: 'Где стоп, какой объём, входить ли перед новостью. Десять ситуаций с разбором.' },
+	{ href: '/tools/prop-balance/', obj: 'scales', t: 'Честный проп-баланс', d: 'Все купленные челленджи минус выплаты. Одна цифра: в плюсе ты на пропах или нет.' },
+	{ href: '/tools/position-size/', obj: 'weights', t: 'Размер позиции', d: 'Валюты, золото и индексы. Баланс, риск и стоп → объём в лотах, залог и прибыль по цели.' },
+	{ href: '/tools/monte-carlo/', obj: 'die', t: 'Серии сделок', d: 'Что твоя система сделает за 100–500 сделок: разброс итогов, просадки, серии убытков.' },
+	{ href: '/tools/drawdown/', obj: 'steps', t: 'Просадка и восстановление', d: 'Сколько нужно заработать после минуса и сколько убытков подряд выдержит твой лимит.' },
 ];
-const ticker = ['Без сигналов', 'Убытки на виду', 'Риск в процентах', 'Результат в R', 'Без обещаний', 'Путь с нуля'];
+
 ---
 
 <!doctype html>
@@ -50,7 +50,7 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 		<meta property="og:image:height" content="630" />
 		<meta property="og:locale" content="ru_RU" />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="theme-color" content="#3a2bff" />
+		<meta name="theme-color" content="#07120e" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="sitemap" href="/sitemap-index.xml" />
 		<script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: canonical.href, inLanguage: 'ru' })} />
@@ -68,46 +68,37 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 		</header>
 
 		<section class="hero">
-			<h1>Трейдинг<br />без&nbsp;сказок</h1>
 			<canvas id="hero-canvas" aria-hidden="true"></canvas>
 			<div class="hero-copy">
-				<p class="lead">
-					<b>Путь с&nbsp;нуля, у&nbsp;всех на&nbsp;виду.</b> Вики по трейдингу простыми словами и честный публичный трек:
-					убытки на виду так же, как прибыль.
-				</p>
+				<h1>Трейдинг<br />без&nbsp;сказок</h1>
+				<p class="lead">Путь с&nbsp;нуля, у&nbsp;всех на&nbsp;виду. Вики по трейдингу простыми словами и честный публичный трек: убытки на виду так же, как прибыль.</p>
 				<div class="cta">
-					<a class="btn lime" href="/start/">Начни здесь</a>
-					<a class="btn white" href="/game/">Играть</a>
+					<a class="btn solid" href="/start/">Начни здесь</a>
+					<a class="btn" href="/track/">Смотреть мой путь</a>
 				</div>
 			</div>
-			<p class="hero-note"><span class="tip">Раскидай их курсором. </span>Свечи декоративные, это не котировки.</p>
+			<p class="hero-note">Веди курсором: под циферблатом механизм.</p>
 		</section>
 
-		<div class="ticker" aria-hidden="true">
-			<div>{[0, 1, 2, 3].map(() => ticker.map((t) => <span>{t}</span>))}</div>
-		</div>
-
-		<section id="what" class="band white">
+		<section id="what" class="band">
 			<div class="in">
-				<h2 class="big">Что здесь</h2>
-				<div class="duo">
-					<a class="tile lime wide" href="/wiki/basics/">
-						<Obj name="book" />
-						<h3>База знаний без воды</h3>
-						<p>39 статей и 68 терминов: основы, валюты, золото, акции и индексы, новости, риск, психология и проп-трейдинг. В каждой статье пример в цифрах и типичные ошибки.</p>
+				<a class="feature" href="/wiki/basics/">
+					<Obj name="book" />
+					<div>
+						<h2>База знаний без&nbsp;воды</h2>
+						<p class="lead">39 статей и 68 терминов: основы, валюты, золото, акции и индексы, новости, риск, психология и проп-трейдинг. В каждой статье пример в цифрах и типичные ошибки.</p>
 						<span class="more">Открыть вики</span>
-					</a>
-					<a class="tile pink" href="/track/">
-						<Obj name="flag" />
-						<h3>Трек, который можно проверить</h3>
-						<p>Статистика через независимый сервис, правила риска и ежемесячные отчёты. Без отредактированных скринов.</p>
+					</div>
+				</a>
+				<a class="feature flip" href="/track/">
+					<Obj name="hourglass" />
+					<div>
+						<h2>Трек, который можно проверить</h2>
+						<p class="lead">Статистика через независимый сервис, правила риска и ежемесячные отчёты. Без отредактированных скринов.</p>
 						<span class="more">Как я веду трек</span>
-					</a>
-				</div>
-				<div class="soon">
-					<Obj name="calendar" />
-					<div><h3>Скоро: новости и экономкалендарь</h3><p>Короткие саммари событий своими словами, со ссылкой на источник и без прогнозов «куда пойдёт цена».</p></div>
-				</div>
+					</div>
+				</a>
+				<p class="soon"><b>Скоро: новости и экономкалендарь.</b> Короткие саммари событий своими словами, со ссылкой на источник и без прогнозов «куда пойдёт цена».</p>
 			</div>
 		</section>
 
@@ -142,19 +133,21 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 						<button type="button" class="link" data-act="reseed">Другие 100 трейдеров ↻</button>
 						<a data-act="full" href="/tools/monte-carlo/">Полный симулятор →</a>
 					</div>
-					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Розовая линия и «обычный итог» это медиана: половина трейдеров выше, половина ниже. «Минус половина» показывает, сколько человек хоть раз теряли половину счёта.</p>
+					<p class="note">Упрощённая модель: сделки независимы, выигрыш ровно +RR, убыток −1R, без спреда и комиссий. Риск от текущего баланса. Светлая линия и «обычный итог» это медиана: половина трейдеров выше, половина ниже. «Минус половина» показывает, сколько человек хоть раз теряли половину счёта.</p>
 				</div>
 			</div>
 		</section>
 
-		<section class="band coral game-block">
-			<div class="in split">
-				<div>
-					<h2 class="big">Выживи 30&nbsp;сделок</h2>
-					<p class="lead">Настоящий рынок, свеча за свечой, с новостями. Входить или ждать, решаешь сам. В конце увидишь, какие ошибки стоили денег. Есть график дня, проп-челлендж и дуэль с другом.</p>
-					<a class="btn ink" href="/game/">Играть</a>
-				</div>
-				<a class="game-obj" href="/game/" tabindex="-1" aria-hidden="true"><Obj name="gamepad" /></a>
+		<section class="band stone game-block">
+			<div class="in">
+				<a class="feature" href="/game/">
+					<Obj name="vault" />
+					<div>
+						<h2>Выживи 30&nbsp;сделок</h2>
+						<p class="lead">Игра на настоящем рынке, свеча за свечой, с новостями. Входить или ждать, решаешь сам. В конце увидишь, какие ошибки стоили денег. Есть график дня, проп-челлендж и дуэль с другом.</p>
+						<span class="btn solid">Играть</span>
+					</div>
+				</a>
 			</div>
 		</section>
 
@@ -176,68 +169,61 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 			</div>
 		</section>
 
-		<section class="band white">
+		<section class="band">
 			<div class="in">
-				<h2 class="big">Инструменты</h2>
-				<p class="lead">Считают за тебя то, на чём чаще всего ошибаются. Работают прямо в браузере, ничего не отправляют.</p>
+				<div class="head">
+					<h2>Инструменты</h2>
+					<p class="lead">Считают за тебя то, на чём чаще всего ошибаются. Работают прямо в браузере, ничего не отправляют.</p>
+				</div>
 				<div class="tools">
 					{tools.map((t) => (
-						<a class:list={['tile', t.tone]} href={t.href}>
+						<a href={t.href}>
 							<Obj name={t.obj} />
 							<h3>{t.t}</h3>
 							<p>{t.d}</p>
 						</a>
 					))}
 				</div>
-				<a class="btn ink" href="/tools/">Все инструменты</a>
+				<a class="btn" href="/tools/">Все инструменты</a>
 			</div>
 		</section>
 
-		<section class="band ink">
+		<section class="band ivory">
 			<div class="in">
-				<div class="split top">
-					<div>
-						<h2 class="big">Начни здесь</h2>
-						<p class="lead">Маршрут для новичка: коротко, с примерами в цифрах и вопросами в конце. Все термины коротко в <a href="/glossary/">глоссарии</a>.</p>
-					</div>
-					<Obj name="compass" />
+				<div class="head">
+					<h2>Начни здесь</h2>
+					<p class="lead">Маршрут для новичка: коротко, с примерами в цифрах и вопросами в конце. Все термины коротко в <a href="/glossary/">глоссарии</a>.</p>
 				</div>
 				<ol class="start">
-					{start.map((a, i) => (
+					{start.map((a) => (
 						<li>
 							<a href={a.href}>
-								<span class="num">{i + 1}</span>
 								<span class="st">{a.t}</span>
 								<span class="ss">{a.s}</span>
 							</a>
 						</li>
 					))}
 				</ol>
-				<div class="cta"><a class="btn lime" href="/start/">Весь маршрут</a><a class="btn line" href="/glossary/">Глоссарий</a></div>
+				<a class="btn solid" href="/start/">Весь маршрут</a>
 			</div>
 		</section>
 
-		<section class="band lime">
+		<section class="band">
 			<div class="in">
-				<h2 class="big">Правила проекта</h2>
+				<div class="head"><h2>Правила проекта</h2></div>
 				<div class="rules">
-					<div><Obj name="shield" /><h3>Без обещаний</h3><p>Никаких «заработай X» и гарантий доходности.</p></div>
-					<div><Obj name="calendar" /><h3>Убытки на виду</h3><p>Отчёты показывают минусы, просадку и ошибки.</p></div>
-					<div><Obj name="stop" /><h3>Без сигналов</h3><p>Объясняю, как думаю и считаю риск. Решения за тобой.</p></div>
-					<div><Obj name="magnifier" /><h3>Источники</h3><p>Факты, которые меняются, только со ссылкой и датой.</p></div>
+					<div><h3>Без обещаний</h3><p>Никаких «заработай X» и гарантий доходности.</p></div>
+					<div><h3>Убытки на виду</h3><p>Отчёты показывают минусы, просадку и ошибки.</p></div>
+					<div><h3>Без сигналов</h3><p>Объясняю, как думаю и считаю риск. Решения за тобой.</p></div>
+					<div><h3>Источники</h3><p>Факты, которые меняются, только со ссылкой и датой.</p></div>
 				</div>
-			</div>
-		</section>
-
-		<section class="band cobalt follow">
-			<div class="in split">
-				<div>
-					<h2 class="big">Следить за&nbsp;путём</h2>
+				<div class="follow">
+					<Obj name="coin" />
+					<h2>Следить за&nbsp;путём</h2>
 					{TELEGRAM_URL
-						? <a class="btn lime" href={TELEGRAM_URL}>Telegram-канал</a>
+						? <a class="btn solid" href={TELEGRAM_URL}>Telegram-канал</a>
 						: <p class="lead">Telegram-канал с ежемесячными отчётами скоро появится.</p>}
 				</div>
-				<Obj name="smile" />
 			</div>
 		</section>
 
@@ -292,128 +278,111 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 
 <style is:global>
 	:root {
-		--cobalt: #3a2bff; --ink: #17132e; --white: #fff; --lime: #c8ff2e; --coral: #ff5436; --pink: #ffb0ea;
-		--mute: #b7b0dd;
-		--h: 'Unbounded Variable', system-ui, sans-serif;
+		--bg: #07120e; --stone: #0c1f18; --ivory: #f1e9d8; --ink: #0c1f18; --mute: #a3b3a9; --brass: #d3ac68; --rule: #2a4439;
+		--h: 'Prata', 'Playfair Display', Georgia, serif;
 		--t: 'Manrope Variable', system-ui, sans-serif;
-		--gut: clamp(16px, 4vw, 64px);
+		--gut: clamp(20px, 5vw, 88px);
 	}
 	* { box-sizing: border-box; min-width: 0; }
-	html { scroll-behavior: smooth; color-scheme: light; }
-	body { overflow-x: clip; margin: 0; background: var(--ink); color: var(--ink); font-family: var(--t); font-size: 17px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+	html { scroll-behavior: smooth; color-scheme: dark; }
+	body { overflow-x: clip; margin: 0; background: var(--bg); color: var(--ivory); font-family: var(--t); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 	a { color: inherit; }
-	h1, h2, h3 { font-family: var(--h); line-height: 1.02; margin: 0; letter-spacing: -0.03em; text-wrap: balance; }
-	:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); }
+	h1, h2, h3 { font-family: var(--h); font-weight: 400; margin: 0; text-wrap: balance; }
+	h2 { font-size: clamp(32px, 4.6vw, 72px); line-height: 1.12; letter-spacing: -0.015em; }
+	:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 
-	.cobalt { background: var(--cobalt); color: #fff; }
-	.ink { background: var(--ink); color: #fff; }
-	.white { background: #fff; color: var(--ink); }
-	.lime { background: var(--lime); color: var(--ink); }
-	.coral { background: var(--coral); color: var(--ink); }
-	.pink { background: var(--pink); color: var(--ink); }
+	.nav { position: fixed; inset: 0 0 auto; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 68px; padding: 0 var(--gut); background: #07120ef0; border-bottom: 1px solid var(--rule); }
+	.logo { font-family: var(--h); font-size: 21px; text-decoration: none; white-space: nowrap; }
+	.logo span { color: var(--brass); }
+	.nav nav { display: flex; gap: clamp(16px, 2.6vw, 40px); font-size: 15px; font-weight: 500; }
+	.nav nav a { display: grid; place-items: center; min-height: 44px; text-decoration: none; transition: color .4s; }
+	.nav nav a:hover, .nav nav a:last-child { color: var(--brass); }
 
-	.nav { position: fixed; inset: 14px var(--gut) auto; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 6px 6px 6px 22px; border-radius: 999px; background: var(--ink); color: #fff; }
-	.logo { font-family: var(--h); font-weight: 700; font-size: 17px; text-decoration: none; white-space: nowrap; }
-	.logo span { color: var(--lime); }
-	.nav nav { display: flex; gap: 2px; font-size: 15px; font-weight: 600; }
-	.nav nav a { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; text-decoration: none; transition: background .2s, color .2s; }
-	.nav nav a:hover { background: #ffffff22; }
-	.nav nav a:last-child { background: var(--lime); color: var(--ink); }
-	.nav nav a:last-child:hover { background: #fff; }
-
-	.hero { position: relative; height: 100svh; min-height: 600px; overflow: hidden; background: var(--cobalt); color: #fff; user-select: none; -webkit-user-select: none; }
-	.hero h1 { position: absolute; left: var(--gut); top: clamp(88px, 13vh, 150px); font-weight: 800; font-size: min(11.6vw, 27vh); line-height: .95; letter-spacing: -0.05em; margin-left: -.05em; }
-	#hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-	.hero-copy { position: absolute; left: var(--gut); bottom: clamp(28px, 6vh, 64px); width: min(470px, calc(100% - 2 * var(--gut))); }
-	.hero .lead { margin: 0 0 24px; font-size: clamp(16px, 1.35vw, 20px); }
-	.hero-note { position: absolute; right: var(--gut); bottom: 20px; margin: 0; font-size: 13px; }
+	.hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; }
+	#hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 	.no-webgl #hero-canvas { display: none; }
+	.hero-copy { position: absolute; z-index: 1; left: var(--gut); top: 50%; transform: translateY(-46%); width: min(660px, calc(100% - 2 * var(--gut))); }
+	.hero h1 { font-size: clamp(44px, 6.9vw, 116px); line-height: 1.04; letter-spacing: -0.025em; margin-left: -.03em; }
+	.hero .lead { max-width: min(27em, 36vw); margin: clamp(20px, 3vh, 34px) 0 clamp(26px, 4vh, 44px); }
+	.hero-note { position: absolute; right: var(--gut); bottom: 20px; margin: 0; font-size: 13px; color: var(--mute); }
 
-	.lead { font-size: clamp(17px, 1.5vw, 21px); line-height: 1.45; max-width: 34em; margin: 0 0 32px; }
-	.big { font-weight: 800; font-size: clamp(38px, 7.6vw, 124px); letter-spacing: -0.05em; margin: 0 0 .4em -.04em; }
-	.cta { display: flex; flex-wrap: wrap; gap: 10px; }
-	.btn { display: inline-grid; place-items: center; min-height: 56px; padding: 0 30px; border-radius: 999px; font-family: var(--h); font-weight: 600; font-size: 16px; text-decoration: none; transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
-	.btn:hover { transform: scale(1.06) rotate(-2deg); }
-	.btn:active { transform: scale(.97); }
-	.btn.line { box-shadow: inset 0 0 0 2px #fff; }
+	.lead { font-size: clamp(17px, 1.3vw, 20px); line-height: 1.6; max-width: 32em; margin: 0; color: #d5d6c8; }
+	.cta { display: flex; flex-wrap: wrap; gap: 14px; }
+	.btn { display: inline-grid; place-items: center; min-height: 56px; padding: 0 34px; border: 1px solid var(--brass); border-radius: 2px; font-weight: 600; font-size: 16px; color: var(--brass); text-decoration: none; transition: background .5s, color .5s, border-color .5s; }
+	.btn:hover { background: var(--brass); color: var(--bg); }
+	.btn.solid { background: linear-gradient(100deg, #b98d4b, #ecd19a 48%, #bd9250); background-size: 220% 100%; border-color: transparent; color: #14100a; transition: background-position .9s; }
+	.btn.solid:hover, a:hover > div > .btn.solid { background-position: 100% 0; }
 
-	.ticker { overflow: hidden; background: var(--lime); padding: 16px 0; }
-	.ticker div { display: flex; width: max-content; animation: tick 40s linear infinite; }
-	.ticker span { font-family: var(--h); font-weight: 700; font-size: clamp(18px, 2vw, 28px); letter-spacing: -0.03em; white-space: nowrap; }
-	.ticker span::after { content: ''; display: inline-block; width: .5em; height: .9em; margin: 0 1em -.08em; border-radius: .16em; background: var(--coral); }
-	.ticker span:nth-child(even)::after { background: var(--cobalt); height: .6em; margin-bottom: .05em; }
-	@keyframes tick { to { transform: translateX(-50%); } }
+	.band { padding: clamp(80px, 10vw, 168px) var(--gut); }
+	.stone { background: var(--stone); }
+	.ivory { background: var(--ivory); color: var(--ink); }
+	.ivory .lead { color: #36493f; }
+	.in { max-width: 1400px; margin: 0 auto; }
+	.head { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 24px 64px; margin-bottom: clamp(36px, 5vw, 72px); }
 
-	.band { padding: clamp(72px, 10vw, 150px) var(--gut); overflow: clip; }
-	.in { max-width: 1440px; margin: 0 auto; }
-	.split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: clamp(16px, 4vw, 64px); }
+	.feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 7vw, 120px); text-decoration: none; }
+	.feature + .feature { margin-top: clamp(56px, 6vw, 96px); }
+	.feature .obj { width: min(100%, 560px); justify-self: center; }
+	.feature.flip .obj { order: 1; }
+	.feature .lead { margin: 26px 0 32px; }
+	.more { font-weight: 600; color: var(--brass); padding-bottom: 6px; background: linear-gradient(var(--brass), var(--brass)) 0 100% / 100% 1px no-repeat; transition: background-size .6s; }
+	a:hover .more { background-size: 40% 1px; }
+	.soon { margin: clamp(56px, 6vw, 96px) 0 0; padding-top: 28px; border-top: 1px solid var(--rule); color: var(--mute); }
+	.soon b { color: var(--ivory); font-weight: 600; }
 
-	.tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 420px; padding: clamp(22px, 2.2vw, 36px); border-radius: 36px; overflow: hidden; text-decoration: none; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), border-radius .35s; }
-	.tile:hover { transform: translateY(-6px) rotate(-.6deg); border-radius: 56px; }
-	.tile .obj { position: absolute; right: -4%; top: -5%; width: min(74%, 340px); }
-	.tile h3, .tile p, .tile .more { position: relative; }
-	.tile h3 { font-size: clamp(22px, 2vw, 30px); font-weight: 700; margin-bottom: 12px; }
-	.tile p { margin: 0; max-width: 32em; font-size: 16px; }
-	.more { font-weight: 800; margin-top: 18px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+	.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-bottom: 48px; background: var(--rule); border-block: 1px solid var(--rule); }
+	.tools a { background: var(--bg); padding: clamp(24px, 2.6vw, 44px); text-decoration: none; transition: background .6s; }
+	.tools a:hover { background: var(--stone); }
+	.tools a:nth-child(3n + 1) { padding-left: 0; }
+	.tools a:nth-child(3n) { padding-right: 0; }
+	.tools .obj { width: min(78%, 280px); margin: 0 auto 28px; }
+	.tools h3 { font-size: clamp(21px, 1.8vw, 28px); line-height: 1.25; margin-bottom: 12px; }
+	.tools p { margin: 0; font-size: 16px; color: var(--mute); }
 
-	.duo { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
-	.duo .tile { min-height: clamp(480px, 44vw, 640px); }
-	.duo .tile .obj { width: min(82%, 460px); }
-	.duo .wide .obj { right: 0; }
-	.duo .wide h3 { font-size: clamp(26px, 3.4vw, 52px); }
-	.soon { display: flex; align-items: center; gap: 24px; margin-top: 18px; padding: 12px clamp(22px, 2.2vw, 36px); border-radius: 36px; background: #efedff; }
-	.soon .obj { flex: none; width: 130px; }
-	.soon h3 { font-size: 20px; margin-bottom: 6px; }
-	.soon p { margin: 0; }
-
-	.game-obj { display: block; margin: -8% -12% -8% -6%; }
-	.game-block .big { font-size: clamp(38px, 7vw, 116px); }
-
-	.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 32px; }
-
-	.path { position: relative; height: calc(var(--phases) * 80vh + 60vh); background: var(--pink); }
+	.path { position: relative; height: calc(var(--phases) * 80vh + 60vh); }
 	.path-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 	#path-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-	.path-head { position: absolute; z-index: 2; top: clamp(88px, 12vh, 130px); left: var(--gut); max-width: 480px; }
-	.path-head h2 { font-weight: 800; font-size: clamp(52px, 10vw, 160px); letter-spacing: -0.05em; margin-bottom: 14px; }
-	.path-head p { margin: 0; font-size: 18px; font-weight: 500; }
-	.phase-label { position: absolute; left: 0; top: 0; z-index: 3; width: min(340px, calc(100vw - 32px)); padding: 22px 24px; border-radius: 28px; background: #fff; color: var(--ink); opacity: 0; pointer-events: none; display: grid; gap: 6px; }
-	.phase-label .pn { font-weight: 700; font-size: 14px; }
-	.phase-label strong { font-family: var(--h); font-size: 26px; line-height: 1.05; letter-spacing: -0.03em; }
-	.phase-label .pw { font-weight: 700; color: var(--cobalt); }
-	.phase-label.now { background: var(--cobalt); color: #fff; }
-	.phase-label.now .pw { color: var(--lime); }
+	.path-head { position: absolute; z-index: 2; top: clamp(100px, 14vh, 150px); left: var(--gut); max-width: 440px; }
+	.path-head h2 { font-size: clamp(44px, 6.4vw, 104px); margin-bottom: 14px; }
+	.path-head p { margin: 0; color: #d5d6c8; }
+	.phase-label { position: absolute; left: 0; top: 0; z-index: 3; width: min(340px, calc(100vw - 32px)); padding-top: 18px; border-top: 1px solid var(--rule); opacity: 0; pointer-events: none; display: grid; gap: 8px; }
+	.phase-label .pn { font-size: 15px; color: var(--mute); }
+	.phase-label strong { font-family: var(--h); font-weight: 400; font-size: clamp(28px, 2.6vw, 40px); line-height: 1.15; }
+	.phase-label .pw { color: var(--brass); }
+	.phase-label .pt { color: #d5d6c8; }
+	.phase-label.now { border-color: var(--brass); }
+	.phase-label.now .pn { color: var(--brass); }
 	.no-webgl .path { height: auto; }
 	.no-webgl .path-sticky { position: static; height: auto; padding: 100px var(--gut); }
 	.no-webgl .path-head { position: static; }
-	.no-webgl .phase-label { position: static; opacity: 1; margin-top: 12px; }
+	.no-webgl .phase-label { position: static; opacity: 1; margin-top: 24px; }
 
-	.lab { color: #fff; background: var(--ink); }
+	.lab { color: var(--ivory); background: var(--bg); }
 	.lab { position: relative; height: 280vh; }
 	.lab-sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 	.lab canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-	.lab-panel { position: absolute; z-index: 2; left: clamp(16px, 4vw, 56px); top: 50%; transform: translateY(-50%); width: min(430px, 92vw); max-height: calc(100svh - 110px); overflow: auto; padding: 24px; border: 1px solid #3b3270; border-radius: 22px; background: #1f1a3df2; backdrop-filter: blur(10px); scrollbar-width: thin; }
+	.lab-panel { position: absolute; z-index: 2; left: clamp(16px, 4vw, 56px); top: 50%; transform: translateY(-50%); width: min(430px, 92vw); max-height: calc(100svh - 110px); overflow: auto; padding: 24px; border: 1px solid #244537; border-radius: 2px; background: #0a1a14f2; backdrop-filter: blur(10px); scrollbar-width: thin; }
 	.lab-panel h2 { font-size: clamp(24px, 2.6vw, 32px); margin-bottom: 10px; }
 	.lab-lead { color: var(--mute); font-size: 15px; margin: 0 0 14px; }
 	.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-	.presets button, .link { font: inherit; font-size: 13px; color: #fff; background: #2b2454; border: 1px solid #453b80; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
-	.presets button:hover, .link:hover { border-color: var(--lime); }
+	.presets button, .link { font: inherit; font-size: 13px; color: var(--ivory); background: #11281f; border: 1px solid #2f5444; border-radius: 2px; padding: 6px 12px; cursor: pointer; }
+	.presets button:hover, .link:hover { border-color: var(--brass); }
 	.ctl { display: grid; gap: 2px; margin-block: 8px; font-size: 14px; color: var(--mute); }
 	.ctl span { display: flex; justify-content: space-between; }
-	.ctl b { color: #fff; font-variant-numeric: tabular-nums; }
-	.ctl input { width: 100%; accent-color: var(--lime); height: 28px; }
-	.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 14px 0 10px; background: #3b3270; border: 1px solid #3b3270; border-radius: 14px; overflow: hidden; }
-	.stats div { background: #17132e; padding: 10px; }
+	.ctl b { color: var(--ivory); font-variant-numeric: tabular-nums; }
+	.ctl input { width: 100%; accent-color: var(--brass); height: 28px; }
+	.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 14px 0 10px; background: #244537; border: 1px solid #244537; border-radius: 0; overflow: hidden; }
+	.stats div { background: #07120e; padding: 10px; }
 	.stats dt { font-size: 11.5px; color: var(--mute); line-height: 1.25; min-height: 2.5em; }
-	.stats dd { margin: 4px 0 0; font-family: var(--h); font-size: 18px; font-variant-numeric: tabular-nums; }
-	.verdict { font-size: 14.5px; margin: 0 0 10px; color: #e9e6ff; min-height: 3em; }
+	.stats dd { margin: 4px 0 0; font-family: var(--t); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+	.verdict { font-size: 14.5px; margin: 0 0 10px; color: #efe6d2; min-height: 3em; }
 	.lab-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
-	.lab-foot a { color: var(--lime); text-decoration: none; font-weight: 600; }
-	.note { font-size: 12px; color: #9d95cc; margin: 12px 0 0; }
+	.lab-foot a { color: var(--brass); text-decoration: none; font-weight: 600; }
+	.note { font-size: 12px; color: #8fa398; margin: 12px 0 0; }
 	@media (max-width: 760px) {
 		.lab { height: 240vh; }
 		.lab canvas { top: 52px; height: calc(42% - 40px); }
-		.lab-panel { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 64%; border-radius: 20px 20px 0 0; padding: 16px; }
+		.lab-panel { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 64%; border-radius: 0; padding: 16px; }
 		.lab-lead, .note { display: none; }
 		.lab-panel h2 { font-size: 17px; }
 		.presets { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
@@ -440,67 +409,60 @@ const ticker = ['Без сигналов', 'Убытки на виду', 'Рис
 	.no-webgl .lab { height: auto; }
 	.no-webgl .lab-sticky { position: static; height: auto; }
 	.no-webgl .lab-panel { position: static; transform: none; margin: 40px auto; max-height: none; }
-	.top .obj { width: min(100%, 380px); justify-self: end; margin-block: -40px; }
-	.start { list-style: none; padding: 0; margin: 24px 0 36px; border-top: 2px solid #4a4180; }
-	.start a { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; align-items: center; gap: clamp(10px, 2vw, 32px); padding: clamp(14px, 1.5vw, 24px) clamp(4px, 1vw, 16px); border-bottom: 2px solid #4a4180; text-decoration: none; transition: background .2s, color .2s, padding .3s; }
-	.start .num, .start .st { font-family: var(--h); font-weight: 600; font-size: clamp(18px, 2.3vw, 34px); letter-spacing: -0.03em; line-height: 1.15; }
-	.start .num { color: var(--lime); }
-	.start .ss { font-size: 15px; color: var(--mute); }
-	.start a:hover { background: var(--lime); color: var(--ink); padding-left: clamp(14px, 2.4vw, 40px); }
-	.start a:hover :is(.num, .ss) { color: var(--ink); }
-	.start a[data-done] .st::after { content: ' ✓'; color: var(--lime); }
-	.start a[data-done]:hover .st::after { color: var(--ink); }
+	.start { list-style: none; padding: 0; margin: 0 0 48px; border-top: 1px solid #b9ad93; }
+	.start a { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: clamp(16px, 1.6vw, 26px) 0; border-bottom: 1px solid #b9ad93; text-decoration: none; transition: padding .6s, color .4s; }
+	.start .st { font-family: var(--h); font-size: clamp(20px, 2.2vw, 34px); line-height: 1.25; }
+	.start .ss { font-size: 15px; color: #55655b; white-space: nowrap; }
+	.start a:hover { padding-left: 20px; color: #7a5518; }
+	.start a[data-done] .st::after { content: ' ✓'; color: #7a5518; }
 
-	.rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 40px); }
-	.rules .obj { width: min(100%, 260px); margin: 0 auto 8px -8%; }
-	.rules h3 { font-size: clamp(19px, 1.7vw, 26px); margin-bottom: 10px; }
-	.rules p { margin: 0; }
-	.follow .lead { margin: 0; }
-	.follow .obj { width: min(100%, 440px); justify-self: end; margin-block: -6%; }
+	.rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(24px, 3vw, 56px); }
+	.rules div { border-top: 1px solid var(--brass); padding-top: 24px; }
+	.rules h3 { font-size: clamp(21px, 1.7vw, 27px); margin-bottom: 12px; }
+	.rules p { margin: 0; color: var(--mute); }
+	.follow { display: grid; justify-items: center; text-align: center; gap: 22px; margin-top: clamp(80px, 10vw, 160px); }
+	.follow .obj { width: min(80%, 360px); }
 
-	.foot { padding: 48px var(--gut); color: var(--mute); font-size: 14px; }
+	.foot { padding: 48px var(--gut); border-top: 1px solid var(--rule); color: var(--mute); font-size: 14px; }
 	.foot p { max-width: 70em; margin: 0; }
 	.foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 20px 0; }
-	.foot a { color: #fff; }
+	.foot a { color: var(--ivory); }
 
+	@media (hover: none) { .hero-note { display: none; } }
 	@media (max-width: 1000px) {
 		.tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.tools a:nth-child(n) { padding-inline: 24px; }
 		.rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
+	@media (max-width: 1000px) and (orientation: portrait), (max-width: 760px) {
+		.hero-copy { top: auto; bottom: 56px; transform: none; }
+		.hero::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #07120ed9 45%, var(--bg) 85%); pointer-events: none; }
+		.hero-note { left: var(--gut); right: auto; bottom: 16px; z-index: 1; }
+		.hero .lead { max-width: 27em; margin: 16px 0 24px; }
+	}
 	@media (max-width: 760px) {
-		.nav { inset: 10px 10px auto; padding-left: 16px; }
+		.nav { height: 60px; gap: 10px; }
+		.nav nav { gap: 16px; font-size: 14px; }
 		.nav nav a:first-child, .nav nav a:nth-child(4) { display: none; }
-		.nav nav a { padding: 0 9px; font-size: 13.5px; }
-		.nav nav a:last-child { padding: 0 16px; }
-		.logo { font-size: 13.5px; }
-		.hero h1 { top: 84px; font-size: 13.2vw; }
-		.hero-copy { bottom: 44px; }
-		.hero-note { left: var(--gut); right: auto; bottom: 14px; }
-		.hero-note .tip { display: none; }
-		.hero .lead { margin-bottom: 18px; }
-		.btn { min-height: 52px; padding: 0 24px; font-size: 15px; }
-		.big, .game-block .big { font-size: 11vw; }
-		.split, .duo { grid-template-columns: minmax(0, 1fr); }
-		.tile { border-radius: 28px; min-height: 380px; }
-		.duo .tile { min-height: 470px; }
-		.duo .tile .obj { width: 78%; }
-		.soon { border-radius: 28px; gap: 14px; }
-		.soon .obj { width: 84px; }
-		.game-obj { order: -1; width: 84%; margin: -40px auto -30px; }
-		.top .obj, .follow .obj { order: -1; width: 220px; justify-self: start; margin: -30px 0 -20px -20px; }
-		.phase-label { padding: 18px 20px; }
-		.path-head p { font-size: 16px; max-width: 20em; }
+		.logo { font-size: 17px; }
+		.hero .cta { gap: 10px; }
+		.hero .btn { padding: 0 16px; min-height: 52px; font-size: 15px; }
+		.head { grid-template-columns: minmax(0, 1fr); }
+		.feature { grid-template-columns: minmax(0, 1fr); }
+		.feature .obj { width: min(82%, 340px); }
+		.feature.flip .obj { order: 0; }
+		.path-head p { max-width: 20em; }
 		.start .ss { display: none; }
 	}
 	@media (max-width: 620px) {
 		.tools { grid-template-columns: minmax(0, 1fr); }
-		.tools .tile { min-height: 330px; }
-		.tools .tile .obj { width: 220px; }
+		.tools a:nth-child(n) { padding-inline: 0; }
+		.tools .obj { width: 220px; }
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		@supports (animation-timeline: view()) {
-			.big { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; transform-origin: 0 100%; }
-			@keyframes rise { from { transform: translateY(40%) rotate(4deg); } }
+			.feature .obj { animation: drift linear both; animation-timeline: view(); }
+			@keyframes drift { from { transform: translateY(8%); } to { transform: translateY(-8%); } }
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
