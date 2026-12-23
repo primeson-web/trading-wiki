@@ -13,6 +13,7 @@ npx wrangler deploy   # деплой на Cloudflare (Workers static assets)
 
 ```bash
 npm run gen   # статьи из tools/articles_*.py + глоссарий из tools/glossary.py
+npm run objects # картинки 3D-предметов в public/obj/ из src/scripts/models.ts (нужен Chromium)
 npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium: npx playwright install chromium)
 ```
 
@@ -49,7 +50,8 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
-- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
+- 3D-предметы: набор в `src/scripts/models.ts`, вставка через `src/components/Obj.astro` (сначала картинка, на мощных устройствах живая модель, `src/scripts/views.ts`). Предмет и цвет шапки страницы: `src/lib/page-look.ts`.
+- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без теней и живых предметов, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
 ## Игра «Выживи 30 сделок»
 - Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, лента рынка, ордера и части сделки `src/lib/replay.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.

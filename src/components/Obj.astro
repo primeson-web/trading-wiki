@@ -1,0 +1,27 @@
+---
+// 3D-предмет. Сразу видна картинка, на мощных устройствах её сменяет живая модель.
+interface Props { name: string; eager?: boolean }
+const { name, eager } = Astro.props;
+---
+
+<span class="obj" data-obj={name} aria-hidden="true"><img src={`/obj/${name}.webp`} width="480" height="480" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
+
+<style is:global>
+	.obj { position: relative; display: block; aspect-ratio: 1; pointer-events: none; }
+	.obj > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+	.obj.live img { visibility: hidden; }
+	@media (prefers-reduced-motion: no-preference) {
+		.obj:not(.live) img { animation: obj-bob 5s ease-in-out infinite alternate; }
+		@keyframes obj-bob { from { transform: translateY(-2%) rotate(-3deg); } to { transform: translateY(2%) rotate(3deg); } }
+	}
+</style>
+
+<script>
+	import { initialTier, reducedMotion } from '../scripts/quality';
+	const els = [...document.querySelectorAll<HTMLElement>('.obj')];
+	if (els.length && initialTier() === 'high' && !reducedMotion() && document.createElement('canvas').getContext('webgl2')) {
+		const load = () => import('../scripts/views').then(({ initViews }) => initViews(els));
+		const go = () => ('requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 200));
+		if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+	}
+</script>

@@ -1,24 +1,51 @@
 /* Цвета и шрифты как на главной (src/pages/index.astro). */
 :root {
 	--sl-font: 'Manrope Variable', system-ui, sans-serif;
-	--sl-color-accent-low: #0b2e24;
-	--sl-color-accent: #19d38f;
-	--sl-color-accent-high: #b8f0dc;
+	--sl-color-accent-low: #2f2670;
+	--sl-color-accent: #c8ff2e;
+	--sl-color-accent-high: #dcff7d;
 }
 :root[data-theme='dark'] {
-	--sl-color-black: #05070b;
-	--sl-color-gray-6: #0b111a;
-	--sl-color-bg-nav: #070a10;
-	--sl-color-bg-sidebar: #070a10;
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #ebe8ff;
+	--sl-color-gray-2: #cbc5ec;
+	--sl-color-gray-3: #a39bcf;
+	--sl-color-gray-4: #5f5594;
+	--sl-color-gray-5: #3d3470;
+	--sl-color-gray-6: #241e48;
+	--sl-color-black: #17132e;
+	--sl-color-bg-nav: #17132e;
+	--sl-color-bg-sidebar: #17132e;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #dedaff;
+	--sl-color-accent: #3a2bff;
+	--sl-color-accent-high: #2013b8;
+	--sl-color-white: #17132e;
+	--sl-color-gray-6: #efedff;
+	--sl-color-gray-7: #f7f6ff;
 }
 .sl-markdown-content h1, .sl-markdown-content h2, .sl-markdown-content h3, h1#_top, .site-title {
 	font-family: 'Unbounded Variable', system-ui, sans-serif;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.03em;
 }
-:root[data-theme='light'] {
-	--sl-color-accent-low: #c9f2e2;
-	--sl-color-accent: #0a8a63;
-	--sl-color-accent-high: #063d2c;
+
+/* ---------- Цветная шапка страницы с 3D-предметом ---------- */
+.pfx-title { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(130px, 34%, 250px); align-items: center; gap: 0.5rem; padding: clamp(1.25rem, 3.5vw, 2.25rem); border-radius: 2rem; overflow: hidden; min-height: 15rem; color: var(--fg); background: var(--bgc); --bgc: #3a2bff; --fg: #fff; }
+.pfx-title:is(.lime, .pink, .coral) { --fg: #17132e; }
+.pfx-title.lime { --bgc: #c8ff2e; }
+.pfx-title.pink { --bgc: #ffb0ea; }
+.pfx-title.coral { --bgc: #ff5436; }
+.pfx-title h1#_top { color: inherit; margin: 0; font-weight: 800; font-size: clamp(1.5rem, 3.6vw, 2.6rem); line-height: 1.08; overflow-wrap: break-word; }
+.pfx-title .obj { margin: -1.5rem -1.5rem -1.5rem 0; }
+.pfx-title .pfx-meta, .pfx-title .pfx-meta a, .pfx-title .pfx-route { color: inherit; }
+.pfx-title .pfx-meta a { border-color: currentColor; }
+.pfx-title .pfx-meta .pfx-level[class] { background: #17132e; color: #fff; }
+.pfx-title .pfx-route-bar { background: #17132e33; }
+.pfx-title .pfx-route-bar i { background: #17132e; }
+@media (max-width: 40rem) {
+	.pfx-title { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; border-radius: 1.5rem; }
+	.pfx-title .obj { order: -1; width: 9.5rem; margin: -1.5rem 0 -1rem -1rem; }
 }
 .pfx-box {
 	border-inline-start: 4px solid var(--pfx-color, var(--sl-color-accent));
@@ -76,7 +103,7 @@
 .pfx-bars span { font-variant-numeric: tabular-nums; min-width: 9.5em; text-align: right; }
 
 /* ---------- Статьи: мета, прогресс, квиз ---------- */
-.pfx-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 100; background: linear-gradient(90deg, #19d38f, #7fe9ff); transform-origin: 0 50%; transform: scaleX(0); animation: pfx-grow linear both; animation-timeline: scroll(root); }
+.pfx-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 100; background: var(--sl-color-accent); transform-origin: 0 50%; transform: scaleX(0); animation: pfx-grow linear both; animation-timeline: scroll(root); }
 @keyframes pfx-grow { to { transform: scaleX(1); } }
 @supports not (animation-timeline: scroll()) { .pfx-progress { display: none; } }
 .pfx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin-top: 0.75rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
@@ -218,7 +245,7 @@
 
 /* ---------- Общие улучшения инструментов ---------- */
 @media (max-width: 50rem) {
-	h1#_top { font-size: min(var(--sl-text-h1), 7vw); }
+	h1#_top { font-size: min(var(--sl-text-h1), 6.6vw); }
 	:is([data-poscalc], [data-ddcalc]) .pfx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	:is([data-poscalc], [data-ddcalc]) .pfx-grid label:has(select, input[type=range]) { grid-column: 1 / -1; }
 	.pfx-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }

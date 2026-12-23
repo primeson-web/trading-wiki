@@ -1,6 +1,9 @@
 // «Лаборатория»: 100 трейдеров с одной и той же системой. Каждая линия это кривая капитала
 // одного трейдера на 200 сделок. Линии прорисовываются по скроллу; параметры меняются слайдерами.
 import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { simulate, type SimParams, pct, signedPct } from '../lib/sim';
 import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
 
@@ -17,24 +20,24 @@ export function initLab(section: HTMLElement) {
 	renderer.setPixelRatio(maxDpr(tier));
 
 	const scene = new THREE.Scene();
-	const bg = new THREE.Color('#05070b');
+	const bg = new THREE.Color('#17132e');
 	scene.background = bg;
 	scene.fog = new THREE.Fog(bg, 22, 60);
 	const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 
 	// Пол и уровень старта
-	const grid = new THREE.GridHelper(60, 60, 0x14202e, 0x0b131d);
+	const grid = new THREE.GridHelper(60, 60, 0x342c63, 0x241e48);
 	grid.position.y = -6;
 	scene.add(grid);
 	const startPlane = new THREE.Mesh(
 		new THREE.PlaneGeometry(W + 2, D + 2),
-		new THREE.MeshBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+		new THREE.MeshBasicMaterial({ color: 0xb9b0ff, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
 	);
 	startPlane.rotation.x = -Math.PI / 2;
 	scene.add(startPlane);
 	const startEdge = new THREE.LineSegments(
 		new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 2, D + 2)),
-		new THREE.LineBasicMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.35 }),
+		new THREE.LineBasicMaterial({ color: 0xb9b0ff, transparent: true, opacity: 0.35 }),
 	);
 	startEdge.rotation.x = -Math.PI / 2;
 	scene.add(startEdge);
@@ -42,12 +45,21 @@ export function initLab(section: HTMLElement) {
 	const group = new THREE.Group();
 	scene.add(group);
 	let lines: THREE.Line[] = [];
-	let median: THREE.Line | null = null;
+	let median: Line2 | null = null;
+	const medianMat = new LineMaterial({ color: 0xffb0ea, linewidth: 5 });
+	// Шарик на конце каждой линии: сам трейдер
+	const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshStandardMaterial({ roughness: 0.35 }), TRADERS);
+	heads.frustumCulled = false;
+	scene.add(heads, new THREE.HemisphereLight(0xffffff, 0x4a3fa0, 2.4));
+	const sun = new THREE.DirectionalLight(0xffffff, 2);
+	sun.position.set(-6, 12, 10);
+	scene.add(sun);
+	const hm = new THREE.Matrix4();
 	let yScale = 4;
 
-	const GREEN = new THREE.Color('#19d38f');
-	const RED = new THREE.Color('#ff4d5e');
-	const DIM = new THREE.Color('#5a2a33');
+	const GREEN = new THREE.Color('#c8ff2e');
+	const RED = new THREE.Color('#ff5436');
+	const DIM = new THREE.Color('#8c3340');
 
 	// UI
 	const $ = <T extends HTMLElement>(s: string) => section.querySelector(s) as T;
@@ -118,6 +130,7 @@ export function initLab(section: HTMLElement) {
 			const ruined = r.maxDD[i] >= 0.5 && final < 0.6;
 			const c = final > 1 ? GREEN : ruined ? DIM : RED;
 			const m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: final > 1 ? 0.75 : 0.55 });
+			heads.setColorAt(i, c);
 			const line = new THREE.Line(g, m);
 			group.add(line);
 			return line;
@@ -132,9 +145,8 @@ export function initLab(section: HTMLElement) {
 			mp[t * 3 + 1] = Math.log(col[TRADERS >> 1]) * yScale;
 			mp[t * 3 + 2] = D / 2 + 0.8;
 		}
-		const mg = new THREE.BufferGeometry();
-		mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-		median = new THREE.Line(mg, new THREE.LineBasicMaterial({ color: 0xffc14d }));
+		if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+		median = new Line2(new LineGeometry().setPositions(mp), medianMat);
 		group.add(median);
 		applyDraw(drawn);
 		if (reduced) render();
@@ -144,7 +156,13 @@ export function initLab(section: HTMLElement) {
 	function applyDraw(f: number) {
 		const n = Math.max(2, Math.floor(f * (TRADES + 1)));
 		for (const l of lines) l.geometry.setDrawRange(0, n);
-		median?.geometry.setDrawRange(0, n);
+		if (median) median.geometry.instanceCount = n - 1;
+		lines.forEach((l, i) => {
+			const a = l.geometry.attributes.position;
+			hm.setPosition(a.getX(n - 1), a.getY(n - 1), a.getZ(n - 1));
+			heads.setMatrixAt(i, hm);
+		});
+		heads.instanceMatrix.needsUpdate = true;
 	}
 
 	for (const el of Object.values(inputs)) el.addEventListener('input', rebuild);
