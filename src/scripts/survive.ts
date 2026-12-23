@@ -9,6 +9,7 @@ import { apply, dayFloor, isDead, isPassed, limitPrice, summarize, DAILY, MAX_LE
 import { review, TAGS, type Review } from '../lib/review';
 import { bollinger, ema, prevDay, INDICATORS, type IndicatorId } from '../lib/indicators';
 import { restore, type Drawing } from '../lib/draw';
+import { fixLook, light, NEON, samePaint, THEMES, type ColorKey, type Look } from '../lib/look';
 import { createDraw } from './survive-draw';
 import { createOver, type Layer } from './survive-over';
 import { create2d, create3d, type Chart, type Level } from './survive-chart';
@@ -31,7 +32,7 @@ interface Save { v: 2; seed: number; pair: string; mode: Mode; segment: number; 
 interface Rival { n: number; final: number }
 /** Короткая запись о прошлой партии. r: результаты сделок, их читает проверка готовности. */
 interface Log { d: string; pair: string; mode: Mode; daily?: boolean; final: number; clean: number; r: number[] }
-const KEY = 'pfx-survive', DAILY_KEY = 'pfx-survive-day', LOG = 'pfx-survive-log', IND = 'pfx-survive-ind', VIEW = 'pfx-survive-view';
+const KEY = 'pfx-survive', DAILY_KEY = 'pfx-survive-day', LOG = 'pfx-survive-log', IND = 'pfx-survive-ind', VIEW = 'pfx-survive-view', LOOK = 'pfx-survive-look';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dayNo = (d: string) => Math.round(Date.parse(d) / 86400000);
 /** У всех в этот день один и тот же рынок. */
@@ -98,8 +99,11 @@ export function initSurvive(root: HTMLElement) {
 	const ind = new Set<IndicatorId>(read<IndicatorId[]>(IND, []).filter((x) => INDICATORS.some((q) => q.id === x)));
 	const over2d = createOver($<HTMLCanvasElement>('over'));
 	let layer: Layer = { strokes: [], marks: [] };
+	let look: Look = fixLook(read<unknown>(LOOK, null));
+	/** Масштаб цены, если игрок сдвинул график сам. null: подбирается по свечам. */
+	let scale: { lo: number; hi: number } | null = null;
 	/** grab: на сколько палец промахнулся мимо линии. edge: палец у края, масштаб пора раздвинуть. */
-	let drag: { x: number; y: number; off: number; line: 'stop' | 'target' | null; slots: number; gap: number; grab: number; edge: boolean; moved: boolean } | null = null;
+	let drag: { x: number; y: number; off: number; line: 'stop' | 'target' | null; slots: number; gap: number; grab: number; edge: boolean; moved: boolean; range: { lo: number; hi: number }; perPx: number; axis: boolean; spin: boolean; turn: number; tilt: number } | null = null;
 
 	const eq = () => g!.trades.at(-1)?.eq ?? START;
 	const T = () => feed.bar(g!.now).t;
@@ -210,12 +214,15 @@ export function initSurvive(root: HTMLElement) {
 		// ось цены и времени
 		let lo = Infinity, hi = -Infinity;
 		for (const b of win) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
+		// Цена ушла за край сдвинутого графика: возвращаем автоматический масштаб
+		if (scale && live && !drag && playing && (price() > scale.hi || price() < scale.lo)) scale = null;
+		if (scale) ({ lo, hi } = scale);
 		const raw = (hi - lo) / 4 || feed.pip, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw)!;
-		const labels: HTMLElement[] = [];
+		const labels: HTMLElement[] = [], gridV: number[] = [], gridI: number[] = [];
 		const dec = Math.max(0, Math.min(f, -Math.floor(Math.log10(step) + 1e-9)));
-		for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const el = document.createElement('i'); el.dataset.v = String(v); el.textContent = v.toFixed(dec); labels.push(el); }
+		for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const el = document.createElement('i'); el.dataset.v = String(v); el.textContent = v.toFixed(dec); labels.push(el); gridV.push(v); }
 		const every = Math.ceil(slots / (stage.clientWidth < 600 ? 3 : 6));
-		for (let i = Math.floor(every / 2); i < win.length; i += every) { const el = document.createElement('i'); el.className = 'x'; el.dataset.i = String(i); el.textContent = ago(win[i].t, tf); labels.push(el); }
+		for (let i = Math.floor(every / 2); i < win.length; i += every) { const el = document.createElement('i'); el.className = 'x'; el.dataset.i = String(i); el.textContent = ago(win[i].t, tf); labels.push(el); gridI.push(i); }
 		axis.replaceChildren(...labels);
 
 		// новости: только уже вышедшие
@@ -228,16 +235,17 @@ export function initSurvive(root: HTMLElement) {
 		}
 		dots.replaceChildren(...marks.map((m) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Новость: ${m.list[0].title}`); b.onclick = () => openNews(m.list); return b; }));
 
-		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap, hold: (!!drag?.line && !drag.edge) || D.held(), flat: ind.size > 0 || D.flat() });
+		chart.set({ candles: win, slots, split, levels, live, span: feed.pip * 6, snap, hold: (!!drag?.line && !drag.edge) || D.held(), flat: ind.size > 0 || D.flat(), strict: D.aiming(), range: scale, gridV, gridI });
 		overlay(win, tf);
 		if (reducedMotion() || flat) top();
 		$('live-btn').hidden = live;
+		$('auto').hidden = !scale;
 	}
 
 	const D = createDraw({
 		root, stage,
 		scene: () => ({
-			chart, canvas: $<HTMLCanvasElement>(flat ? 'canvas2' : 'canvas'), bars, from, slots, tf: g!.tf, pip: feed.pip, price: (v) => v.toFixed(digits()),
+			chart, canvas: $<HTMLCanvasElement>(flat ? 'canvas2' : 'canvas'), bars, from, slots, tf: g!.tf, pip: feed.pip, bg: look.bg, price: (v) => v.toFixed(digits()),
 			when: (t) => (t <= T() ? ago(t, g!.tf) : t - T() < DAY * 5 ? `${wd(t)} ${hm(t)}` : `через ${Math.round((t - T()) / DAY)} дн.`),
 			exact(b, high) {
 				// 5-минутка, на которой внутри свечи была вершина. Только из уже прошедших
@@ -331,6 +339,7 @@ export function initSurvive(root: HTMLElement) {
 		if (over()) return;
 		if (g!.pos || busy) return;
 		D.close();
+		scale = null;
 		playing = false; off = 0;
 		$('toast').classList.remove('on');
 		// Стоп по умолчанию: полтора обычных размаха свечи выбранного таймфрейма, но не ближе восьми спредов
@@ -421,7 +430,7 @@ export function initSurvive(root: HTMLElement) {
 		g!.segment++;
 		g!.now = startOf(feed, g!.seed, g!.segment);
 		g!.starts.push(g!.now);
-		g!.draw = []; D.reset(); g!.day0 = undefined; newDay();
+		g!.draw = []; D.reset(); scale = null; g!.day0 = undefined; newDay();
 		off = 0; store(); refresh(true);
 		toast(ended ? 'Архив закончился. Перенёс тебя в другой момент.' : 'Другой момент рынка');
 	}
@@ -607,7 +616,7 @@ export function initSurvive(root: HTMLElement) {
 			if (id !== runId) return;
 			feed = f; g = make(f);
 			news = NEWS.filter((n) => n.cur.some((c) => byId(pair)!.cur.includes(c)));
-			draft = null; off = 0; playing = false; busy = false;
+			draft = null; off = 0; scale = null; playing = false; busy = false;
 			setPhase('play');
 			D.reset(); newDay();
 			store(); refresh(true);
@@ -673,13 +682,41 @@ export function initSurvive(root: HTMLElement) {
 	function toolsHud() {
 		root.querySelectorAll<HTMLElement>('[data-ind]').forEach((b) => b.setAttribute('aria-pressed', String(ind.has(b.dataset.ind as IndicatorId))));
 	}
+	// ---------- Внешний вид ----------
+	function applyLook() {
+		for (const c of [c2, c3]) c?.look(look);
+		stage.style.setProperty('--bg', look.bg);
+		stage.dataset.light = light(look.bg) > 0.5 ? '1' : '';
+	}
+	function setLook(p: Partial<Look>) {
+		look = fixLook({ ...look, ...p }); write(LOOK, look);
+		applyLook(); lookHud(); render();
+	}
+	function lookHud() {
+		root.querySelectorAll<HTMLElement>('[data-theme-id]').forEach((b) => b.setAttribute('aria-pressed', String(samePaint(THEMES.find((x) => x.id === b.dataset.themeId)!.look, look))));
+		root.querySelectorAll<HTMLInputElement>('[data-look]').forEach((el) => { el.value = String(look[el.dataset.look as keyof Look] ?? 0); });
+		for (const [k, v] of [['look-grid', look.showGrid], ['look-edges', look.edges], ['look-fx', look.fx]] as const) $(k).setAttribute('aria-pressed', String(v));
+		$('edge-row').hidden = !look.edges;
+	}
+	root.addEventListener('input', (e) => {
+		const el = e.target as HTMLInputElement, k = el.dataset.look as keyof Look | undefined;
+		if (!k) return;
+		if (el.type === 'range') return setLook({ [k]: +el.value });
+		// Тень и граница того же цвета, что тело, меняются вместе с ним. Отдельный цвет не трогаем
+		const next: Partial<Look> = { [k]: el.value };
+		if (k === 'up' || k === 'down') for (const q of (k === 'up' ? ['wickUp', 'edgeUp'] : ['wickDown', 'edgeDown']) as ColorKey[]) if (look[q] === look[k]) next[q] = el.value;
+		setLook(next);
+	});
 	const acts: Record<string, () => void> = {
 		buy: () => propose(1), sell: () => propose(-1), confirm: open, cancel: () => { draft = null; refresh(); }, close: closeByHand,
 		be: () => { const p = g!.pos; if (p) { p.stop = p.entry; store(); refresh(); } },
 		step: () => { playing = false; step(); },
 		play: () => { playing = !playing; draft = null; refresh(); if (playing) run(); },
 		speed: () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('speed').textContent = `×${speed}`; },
-		jump: () => jump(), live: () => { off = 0; render(true); }, news: () => openNews(),
+		jump: () => jump(), live: () => { off = 0; scale = null; render(true); }, auto: () => { scale = null; render(); },
+		look: () => { $<HTMLDialogElement>('tools').close(); lookHud(); $<HTMLDialogElement>('look').showModal(); }, 'look-shut': () => $<HTMLDialogElement>('look').close(),
+		'look-grid': () => setLook({ showGrid: !look.showGrid }), 'look-edges': () => setLook({ edges: !look.edges }), 'look-fx': () => setLook({ fx: !look.fx }),
+		'look-cam': () => setLook({ turn: null, tilt: NEON.tilt }), 'look-reset': () => setLook({ ...NEON }), news: () => openNews(),
 		'stop-': () => { setStop(Math.abs(price() - draft!.stop) * 0.9); refresh(); }, 'stop+': () => { setStop(Math.abs(price() - draft!.stop) * 1.1); refresh(); },
 		'rr-': () => { setRr(Math.round((g!.rr - 0.5) * 2) / 2); refresh(); }, 'rr+': () => { setRr(Math.round((g!.rr + 0.5) * 2) / 2); refresh(); },
 		view: () => {
@@ -687,7 +724,7 @@ export function initSurvive(root: HTMLElement) {
 			flat = !flat; chart.active = false; chart = flat ? c2 : c3; chart.active = true;
 			stage.dataset.view = flat ? '2d' : '3d';
 			try { localStorage.setItem(VIEW, stage.dataset.view); } catch { /* без сохранения */ }
-			$('view').textContent = flat ? '3D' : '2D';
+			viewHud();
 			requestAnimationFrame(() => render(true));
 		},
 		own: () => begin('own'), prop: () => begin('prop'), daily: playDaily,
@@ -697,18 +734,20 @@ export function initSurvive(root: HTMLElement) {
 		again: () => start(g!.mode, newSeed(), g!.pair), same: () => (g!.daily ? intro() : start(g!.mode, g!.seed, g!.pair, { rival: g!.rival })),
 		menu: intro, share, save: saveCard, shut: () => $<HTMLDialogElement>('sheet').close(),
 	};
-	$('view').textContent = flat ? '3D' : '2D';
+	const viewHud = () => { $('view').textContent = flat ? '3D' : '2D'; $('look-3d').hidden = flat; $('look-view').textContent = flat ? 'Включить 3D' : 'Включить 2D'; $('look-view').hidden = !c3; };
+	viewHud();
 	$('view').hidden = !c3;
 	root.addEventListener('click', (e) => {
 		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-		if (!b) { if (e.target === $('sheet')) acts.shut(); if (e.target === $('tools') || e.target === $('list')) (e.target as HTMLDialogElement).close(); return; }
+		if (!b) { if (e.target === $('sheet')) acts.shut(); if (e.target === $('tools') || e.target === $('list') || e.target === $('look')) (e.target as HTMLDialogElement).close(); return; }
 		if (D.click(b)) return;
 		if (b.dataset.act) acts[b.dataset.act]();
 		else if (b.dataset.tf && g) {
-			g.tf = b.dataset.tf as Tf; off = 0; store(); refresh(true);
+			g.tf = b.dataset.tf as Tf; off = 0; scale = null; store(); refresh(true);
 			if (!feed.deep && (g.tf === 'W' || g.tf === 'MN')) toast('У этого инструмента история в архиве короткая, свечей мало');
 		}
 		else if (b.dataset.ind) { const k = b.dataset.ind as IndicatorId; if (!ind.delete(k)) ind.add(k); write(IND, [...ind]); toolsHud(); refresh(); }
+		else if (b.dataset.themeId) { const { turn, tilt, body, showGrid, fx } = look; setLook({ ...THEMES.find((x) => x.id === b.dataset.themeId)!.look, turn, tilt, body, showGrid, fx }); }
 		else if (b.dataset.trade) showTrade(+b.dataset.trade);
 		else if (b.dataset.risk && g) { g.risk = +b.dataset.risk; store(); refresh(); }
 	});
@@ -723,6 +762,13 @@ export function initSurvive(root: HTMLElement) {
 		else draft!.target = px + draft!.dir * Math.max(minDist(), d);
 		g!.rr = Math.abs(draft!.target - px) / Math.abs(px - draft!.stop);
 	}
+	/** Что понадобится, чтобы двигать цену: видимые цены и сколько цены в одном пикселе. */
+	function hold0(e: PointerEvent, one: boolean) {
+		const range = chart.range(), px = chart.yOf(range.lo) - chart.yOf(range.hi);
+		return { range, perPx: (range.hi - range.lo) / Math.max(1, px), axis: one && e.clientX - stage.getBoundingClientRect().left > stage.clientWidth - 54, spin: one && e.button === 2 && !flat, turn: look.turn ?? 7, tilt: look.tilt };
+	}
+	stage.addEventListener('contextmenu', (e) => e.preventDefault());
+	stage.addEventListener('dblclick', () => { if (phase === 'play' && scale && !D.aiming()) acts.auto(); });
 	const zoom = (n: number) => { slots = Math.round(Math.min(160, Math.max(24, n))); render(true); };
 	stage.addEventListener('pointerdown', (e) => {
 		if (phase !== 'play' || (e.target as HTMLElement).closest('button')) return;
@@ -731,7 +777,7 @@ export function initSurvive(root: HTMLElement) {
 		const y = e.clientY - stage.getBoundingClientRect().top;
 		const near = levels.filter((l) => (l.kind === 'stop' || l.kind === 'target') && Math.abs(lineY(l) - y) < 26).sort((a, b) => Math.abs(lineY(a) - y) - Math.abs(lineY(b) - y))[0];
 		const line = near && touches.size === 1 && !playing && !busy && (draft || g!.pos) ? (near.kind as 'stop' | 'target') : null;
-		drag = { x: e.clientX, y: e.clientY, off, line, slots, gap: gap(), grab: line ? chart.yOf(near.v) - y : 0, edge: false, moved: touches.size > 1 };
+		drag = { x: e.clientX, y: e.clientY, off, line, slots, gap: gap(), grab: line ? chart.yOf(near.v) - y : 0, edge: false, moved: touches.size > 1, ...hold0(e, !line && touches.size === 1) };
 		if (line) { navigator.vibrate?.(8); render(); }
 	});
 	stage.addEventListener('pointermove', (e) => {
@@ -751,8 +797,20 @@ export function initSurvive(root: HTMLElement) {
 			refresh();
 			return;
 		}
-		if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
+		const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+		if (Math.hypot(dx, dy) > 8) drag.moved = true;
 		if (!drag.moved) return;
+		if (drag.spin) { // правая кнопка мыши поворачивает сцену
+			setLook({ turn: drag.turn - dx * 0.2, tilt: drag.tilt + dy * 0.15 });
+			return;
+		}
+		if (drag.axis) { // шкала цены справа: тянем вверх или вниз, свечи становятся выше или ниже
+			const { lo, hi } = drag.range, m = (lo + hi) / 2, half = ((hi - lo) / 2) * Math.exp(Math.max(-2.5, Math.min(2.5, dy * 0.007)));
+			scale = { lo: m - half, hi: m + half };
+			render(); return;
+		}
+		// Вверх и вниз график едет только после явного движения, иначе при листании терялся бы масштаб
+		if (scale || (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 0.7)) scale = { lo: drag.range.lo + dy * drag.perPx, hi: drag.range.hi + dy * drag.perPx };
 		off = Math.max(0, drag.off + (e.clientX - drag.x) / (stage.clientWidth / slots));
 		render(true);
 	});
@@ -762,7 +820,7 @@ export function initSurvive(root: HTMLElement) {
 		if (!drag) return;
 		const { line, moved } = drag, tap = e.type === 'pointerup' && !line && !moved && !touches.size;
 		const rest = [...touches.values()][0];
-		drag = rest ? { ...drag, x: rest.clientX, y: rest.clientY, off, line: null, gap: 0, moved: true } : null;
+		drag = rest ? { ...drag, ...hold0(rest, false), x: rest.clientX, y: rest.clientY, off, line: null, gap: 0, moved: true } : null;
 		// Короткое нажатие по графику ставит туда стоп или цель: с какой стороны от цены, та линия и переедет
 		if (tap && draft && off < 0.5) {
 			const v = chart.valueAt(e.clientY - stage.getBoundingClientRect().top);
@@ -789,6 +847,7 @@ export function initSurvive(root: HTMLElement) {
 	});
 	document.addEventListener('visibilitychange', () => { if (document.hidden && playing) { playing = false; hud(); } });
 	new ResizeObserver(() => { render(); if (phase === 'end' && flat) over2d(chart, layer); }).observe(stage);
+	applyLook();
 	intro();
 	root.classList.add('is-ready');
 }

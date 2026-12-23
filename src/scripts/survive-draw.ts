@@ -1,10 +1,11 @@
 // Рисование на графике игры: пальцем и мышью. Геометрия и правка точек: src/lib/draw.ts.
 import { COLORS, DASHES, dirOf, distance, hasText, moveHandle, shape, shift, simplify, TimeAxis, toolOf, TOOLS, type Drawing, type Kind, type Pt, type Shape, type View, type XY } from '../lib/draw';
+import { inkOn, light } from '../lib/look';
 import type { Bar, Tf } from '../lib/replay';
 import type { Chart } from './survive-chart';
 
 /** Что происходит на графике сейчас. */
-export interface Scene { chart: Chart; canvas: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
+export interface Scene { chart: Chart; canvas: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
 interface Host {
 	root: HTMLElement; stage: HTMLElement;
 	scene(): Scene;
@@ -234,19 +235,21 @@ export function createDraw(host: Host) {
 
 	// ---------- Рисуем ----------
 	function paintShape(c: CanvasRenderingContext2D, o: Drawing, s: Shape, glow: boolean) {
+		// Белым по белому не видно: на светлом фоне основной цвет становится тёмным
+		const bg = host.scene().bg, main = light(bg) > 0.5 && o.color === COLORS[0] ? '#1d2733' : o.color, tint = (x?: string) => (!x || x === o.color ? main : x);
 		c.save();
 		c.lineJoin = c.lineCap = 'round';
 		for (const m of s.prims) {
-			if (m.k === 'poly') { c.globalAlpha = m.alpha; c.fillStyle = m.color ?? o.color; trace(c, m.pts); c.closePath(); c.fill(); continue; }
+			if (m.k === 'poly') { c.globalAlpha = m.alpha; c.fillStyle = tint(m.color); trace(c, m.pts); c.closePath(); c.fill(); continue; }
 			if (m.k === 'text') {
 				c.globalAlpha = 1; c.font = `600 ${m.size}px 'Manrope Variable', system-ui, sans-serif`; c.textBaseline = 'middle';
 				const w = c.measureText(m.s).width, x = m.align === 'left' ? m.x : m.align === 'right' ? m.x - w - 5 : m.x - w / 2, y = m.align === 'center' && !m.bg ? m.y - 10 : m.y;
-				if (m.bg) { c.fillStyle = m.bg; c.beginPath(); c.roundRect(x - 5, y - m.size * 0.75, w + 10, m.size * 1.5, 4); c.fill(); } else { c.strokeStyle = '#05070bcc'; c.lineWidth = 3; c.setLineDash([]); c.strokeText(m.s, x, y); }
-				c.fillStyle = m.color ?? o.color; c.fillText(m.s, x, y);
+				if (m.bg) { c.fillStyle = tint(m.bg); c.beginPath(); c.roundRect(x - 5, y - m.size * 0.75, w + 10, m.size * 1.5, 4); c.fill(); } else { c.strokeStyle = `${bg}cc`; c.lineWidth = 3; c.setLineDash([]); c.strokeText(m.s, x, y); }
+				c.fillStyle = m.color ?? (m.bg ? inkOn(tint(m.bg)) : main); c.fillText(m.s, x, y);
 				continue;
 			}
 			const w = m.w ?? o.w;
-			c.strokeStyle = o.color;
+			c.strokeStyle = main;
 			if (glow) { c.globalAlpha = 0.28; c.lineWidth = w + 7; c.setLineDash([]); trace(c, m.pts); c.stroke(); }
 			c.globalAlpha = m.alpha ?? 1; c.lineWidth = w; c.setLineDash(DASHES[m.dash ?? o.dash].map((x) => x * (0.7 + w * 0.15)));
 			trace(c, m.pts); c.stroke();
@@ -270,7 +273,7 @@ export function createDraw(host: Host) {
 		if (aim && tool !== 'brush') {
 			const last = sketch?.p[sketch.p.length - 1], q = press?.mode === 'handle' ? ([aim[0] + press.grab[0], aim[1] + press.grab[1]] as XY) : aim;
 			const pt = press?.mode === 'place' && last && need() > 1 ? last : point(q, !!press?.touch), [x, y] = V.at(V.axis.slot(pt.t), pt.v);
-			c.save(); c.strokeStyle = '#7fe9ff'; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 4]);
+			c.save(); c.strokeStyle = light(host.scene().bg) > 0.5 ? '#0b6f8a' : '#7fe9ff'; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 4]);
 			trace(c, [[x, 0], [x, V.h]]); c.stroke(); trace(c, [[0, y], [V.w, y]]); c.stroke(); c.restore();
 			c.font = "600 11px 'Manrope Variable', system-ui, sans-serif"; c.textBaseline = 'middle';
 			const s = V.price(pt.v), w = c.measureText(s).width;
@@ -288,7 +291,7 @@ export function createDraw(host: Host) {
 		const up = press.now[1] > LOUPE + 56, left = up ? Math.min(W - LOUPE - 6, Math.max(6, press.now[0] - LOUPE / 2)) : press.now[0] > W / 2 ? press.now[0] - LOUPE - 50 : press.now[0] + 50;
 		loupe.style.transform = `translate(${Math.min(W - LOUPE - 6, Math.max(6, left))}px, ${up ? press.now[1] - LOUPE - 48 : 8}px)`;
 		lc.setTransform(dpr, 0, 0, dpr, 0, 0);
-		lc.fillStyle = '#05070b'; lc.fillRect(0, 0, LOUPE, LOUPE);
+		lc.fillStyle = host.scene().bg; lc.fillRect(0, 0, LOUPE, LOUPE);
 		for (const src of [host.scene().canvas, $<HTMLCanvasElement>('over')]) {
 			const k = src.width / (src.clientWidth || 1), s = LOUPE / ZOOM;
 			lc.drawImage(src, (x - s / 2) * k, (y - s / 2) * k, s * k, s * k, 0, 0, LOUPE, LOUPE);
@@ -403,6 +406,8 @@ export function createDraw(host: Host) {
 		down, move, up, tap, leave, paint, busy, click, key, hud,
 		/** Масштаб цены не должен прыгать под пальцем. */
 		held: () => !!press, flat: () => on || busy() || (wide.matches && root.dataset.phase === 'play'),
+		/** Инструмент в руке: камера стоит прямо. */
+		aiming: () => !!tool,
 		close: () => { if (on || tool || sel !== null) open(false); },
 		reset: () => { undo = []; redo = []; tool = null; sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; on = false; hud(); },
 		selected: () => find(sel),

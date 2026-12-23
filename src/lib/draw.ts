@@ -119,6 +119,8 @@ const plural = (n: number) => { const a = n % 10, b = n % 100; return a === 1 &&
 export function shape(o: Drawing, V: View): Shape {
 	const free = o.kind === 'brush', xs = o.p.map((p) => V.axis.slot(p.t, free)), q = o.p.map((p, i) => V.at(xs[i], p.v));
 	const prims: Prim[] = [], [a, b] = q, far = (V.w + V.h) * 3;
+	/** Прямая через точку вдоль цены или времени. Сцену можно повернуть, поэтому направление берём у графика. */
+	const flatTo = V.at(xs[0] + 8, o.p[0].v), corner = (i: number, k: number): XY => V.at(xs[i], o.p[k].v);
 	const line = (...pts: XY[]) => prims.push({ k: 'line', pts });
 	const say = (x: number, y: number, s: string | undefined, align: 'left' | 'center' | 'right' = 'left', extra = {}) => { if (s) prims.push({ k: 'text', x, y, s, size: 12, align, ...extra }); };
 	switch (o.kind) {
@@ -129,17 +131,20 @@ export function shape(o: Drawing, V: View): Shape {
 		case 'ray': line(a, past(a, b, far)); say(...mid(a, b), o.text, 'center'); break;
 		case 'line': line(past(b, a, far), past(a, b, far)); say(...mid(a, b), o.text, 'center'); break;
 		case 'hline': case 'hray': {
-			const x = o.kind === 'hline' ? 0 : a[0];
-			line([x, a[1]], [V.w, a[1]]);
-			say(Math.max(x, 0) + 60, a[1] - 9, o.text);
-			prims.push({ k: 'text', x: V.w - 6, y: a[1], s: V.price(o.p[0].v), size: 11, align: 'right', bg: o.color, color: '#05070b' });
-			return { prims, handles: [[o.kind === 'hline' ? V.w / 2 : a[0], a[1]]] };
+			const slope = (flatTo[1] - a[1]) / (flatTo[0] - a[0] || 1), yAt = (x: number) => a[1] + (x - a[0]) * slope, x = o.kind === 'hline' ? 0 : a[0];
+			line([x, yAt(x)], [Math.max(V.w, x), yAt(Math.max(V.w, x))]);
+			say(Math.max(x, 0) + 60, yAt(Math.max(x, 0) + 60) - 9, o.text);
+			prims.push({ k: 'text', x: V.w - 6, y: yAt(V.w - 6), s: V.price(o.p[0].v), size: 11, align: 'right', bg: o.color });
+			return { prims, handles: [o.kind === 'hline' ? [V.w / 2, yAt(V.w / 2)] : a] };
 		}
-		case 'vline': line([a[0], 0], [a[0], V.h]); say(a[0] + 6, V.h * 0.72, o.text); say(a[0], V.h - 30, V.when(o.p[0].t), 'center', { bg: o.color, color: '#05070b', size: 11 }); return { prims, handles: [[a[0], V.h / 2]] };
+		case 'vline': {
+			const up = V.at(xs[0], o.p[0].v * 1.001), xAt = (y: number) => a[0] + ((y - a[1]) * (up[0] - a[0])) / (up[1] - a[1] || 1);
+			line([xAt(0), 0], [xAt(V.h), V.h]); say(xAt(V.h * 0.72) + 6, V.h * 0.72, o.text); say(xAt(V.h - 30), V.h - 30, V.when(o.p[0].t), 'center', { bg: o.color, size: 11 }); return { prims, handles: [[xAt(V.h / 2), V.h / 2]] };
+		}
 		case 'rect': {
-			const pts: XY[] = [a, [b[0], a[1]], b, [a[0], b[1]]];
+			const c = corner(1, 0), d = corner(0, 1), pts: XY[] = [a, c, b, d];
 			prims.push({ k: 'poly', pts, alpha: 0.14 }); line(...pts, a); say(Math.min(a[0], b[0]) + 6, Math.min(a[1], b[1]) + 11, o.text);
-			return { prims, handles: [a, b, [a[0], b[1]], [b[0], a[1]], [(a[0] + b[0]) / 2, a[1]], [(a[0] + b[0]) / 2, b[1]], [a[0], (a[1] + b[1]) / 2], [b[0], (a[1] + b[1]) / 2]] };
+			return { prims, handles: [a, b, d, c, mid(a, c), mid(d, b), mid(a, d), mid(c, b)] };
 		}
 		case 'channel': {
 			const d = o.d ?? 0, c = V.at(xs[0], o.p[0].v + d), e = V.at(xs[1], o.p[1].v + d);
@@ -163,19 +168,19 @@ export function shape(o: Drawing, V: View): Shape {
 			break;
 		}
 		case 'long': case 'short': {
-			const e = o.p[0].v, tp = o.p[1].v, sl = o.d ?? e, [x0, x1] = [a[0], V.at(xs[1], e)[0]], y = (v: number) => V.at(xs[0], v)[1], m = (x0 + x1) / 2;
-			const box = (v: number, color: string) => prims.push({ k: 'poly', pts: [[x0, a[1]], [x1, a[1]], [x1, y(v)], [x0, y(v)]], color, alpha: 0.2 });
+			const e = o.p[0].v, tp = o.p[1].v, sl = o.d ?? e, z = V.at(xs[1], e), m = (xs[0] + xs[1]) / 2, c = V.at(m, e);
+			const box = (v: number, color: string) => prims.push({ k: 'poly', pts: [a, z, V.at(xs[1], v), V.at(xs[0], v)], color, alpha: 0.2 });
 			box(tp, '#19d38f'); box(sl, '#ff4d5e');
-			line([x0, a[1]], [x1, a[1]]);
-			const out = (v: number) => (y(v) < a[1] ? -11 : 11), pc = (v: number) => ru(Math.abs(v / e - 1) * 100);
-			say(m, y(tp) + out(tp), `Цель ${V.pips(Math.abs(tp - e))}, ${pc(tp)}%`, 'center', { size: 11, bg: '#0d3b2b', color: '#7ff0c4' });
-			say(m, y(sl) + out(sl), `Стоп ${V.pips(Math.abs(sl - e))}, ${pc(sl)}%`, 'center', { size: 11, bg: '#43141b', color: '#ffb3ba' });
-			say(m, a[1], `1:${ru(Math.abs((tp - e) / (sl - e || 1e-9)), 1)}`, 'center', { size: 11, bg: '#101a27', color: '#e8edf5' });
-			return { prims, handles: [[x0, a[1]], [m, y(tp)], [m, y(sl)], [x1, a[1]]] };
+			line(a, z);
+			const top = V.at(m, tp), low = V.at(m, sl), out = (q: XY) => q[1] + (q[1] < c[1] ? -11 : 11), pc = (v: number) => ru(Math.abs(v / e - 1) * 100);
+			say(top[0], out(top), `Цель ${V.pips(Math.abs(tp - e))}, ${pc(tp)}%`, 'center', { size: 11, bg: '#0d3b2b', color: '#7ff0c4' });
+			say(low[0], out(low), `Стоп ${V.pips(Math.abs(sl - e))}, ${pc(sl)}%`, 'center', { size: 11, bg: '#43141b', color: '#ffb3ba' });
+			say(...c, `1:${ru(Math.abs((tp - e) / (sl - e || 1e-9)), 1)}`, 'center', { size: 11, bg: '#101a27', color: '#e8edf5' });
+			return { prims, handles: [a, top, low, z] };
 		}
 		case 'measure': {
-			const n = xs[1] - xs[0], dv = o.p[1].v - o.p[0].v, up = dv >= 0, color = up ? '#19d38f' : '#ff4d5e', pts: XY[] = [a, [b[0], a[1]], b, [a[0], b[1]]], m = (a[0] + b[0]) / 2;
-			prims.push({ k: 'poly', pts, color, alpha: 0.18 }); line([m, a[1]], [m, b[1]]); line([a[0], (a[1] + b[1]) / 2], [b[0], (a[1] + b[1]) / 2]);
+			const n = xs[1] - xs[0], dv = o.p[1].v - o.p[0].v, up = dv >= 0, color = up ? '#19d38f' : '#ff4d5e', c = corner(1, 0), e = corner(0, 1), pts: XY[] = [a, c, b, e], m = (a[0] + b[0]) / 2;
+			prims.push({ k: 'poly', pts, color, alpha: 0.18 }); line(mid(a, c), mid(e, b)); line(mid(a, e), mid(c, b));
 			const y = b[1] + (up ? -30 : 16), top = Math.min(V.h - 60, Math.max(16, y)), x = Math.min(V.w - 85, Math.max(85, m)), st = { size: 12, bg: up ? '#0d3b2b' : '#43141b', color: '#ffffff' };
 			say(x, top, `${up ? '+' : '−'}${V.pips(Math.abs(dv))}, ${sign((dv / o.p[0].v) * 100)}%`, 'center', st); say(x, top + 19, `${Math.abs(n)} ${plural(Math.abs(n))}`, 'center', st);
 			break;
