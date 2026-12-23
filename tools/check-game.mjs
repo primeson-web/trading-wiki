@@ -1,9 +1,9 @@
 // Проверка игры: график не подглядывает в будущее, случайный игрок не получает преимущества.
 // Запуск: npm run check:game  (Node 22.18+)
 import { readFileSync } from 'node:fs';
-import { apply, limitPrice } from '../src/lib/survive.ts';
+import { limitAt, moneyOf } from '../src/lib/account.ts';
 import { review } from '../src/lib/review.ts';
-import { Feed, fedDaily, exitOn, exitOnFill, fillOn, leftOf, resultR, startOf, totalR, keyOf, toDate, TFS } from '../src/lib/replay.ts';
+import { Feed, fedDaily, exitOn, exitOnFill, fillOn, resultR, startOf, keyOf, toDate, TFS } from '../src/lib/replay.ts';
 
 const file = (f) => readFileSync(new URL(`../src/data/${f}`, import.meta.url));
 const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -89,23 +89,19 @@ for (const [kind, ms] of Object.entries(pooled)) {
 	console.log(`Ордера ${kind}, все инструменты вместе: ${m.toFixed(3)}±${se.toFixed(3)}R до спреда`);
 	ok(Math.abs(m) < 0.02, `${kind}: исполнение сдвинуто на ${m.toFixed(3)}R`);
 }
-// Лимит проп-фирмы: закрытие на его цене оставляет ровно разрешённый счёт
-for (const dir of [1, -1]) {
-	const p = { dir, entry: 1.1, dist: 0.002, risk: 7, stop: 1.1 - dir * 0.002, target: null, open: 0 }, spread = 0.0001;
-	const at = limitPrice(p, 10200, 9700, spread), left = apply(10200, 7, resultR(p, at, spread));
+// Лимит проп-фирмы: закрытие на его цене оставляет ровно разрешённый счёт. С закрытой частью и второй открытой сделкой тоже
+for (const dir of [1, -1]) for (const parts of [undefined, [{ share: 0.37, r: 1.2, price: 0, i: 0, t: 0 }]]) {
+	const p = { pair: 'A', dir, entry: 1.1, dist: 0.002, risk: 7, unit: 714, base: 10200, fee: -3, load: 7, stop: 1.1 - dir * 0.002, target: null, open: 0, parts };
+	const other = { pair: 'B', dir: -dir, entry: 2, dist: 0.01, risk: 1, unit: 102, base: 10200, fee: 1, load: 8, stop: 2 + dir * 0.01, target: null, open: 0 };
+	const quote = (x) => (x === 'A' ? { price: 1.1, spread: 0.0001 } : { price: 2.003, spread: 0.0002 });
+	const at = limitAt(p, 10200, [p, other], quote, 9700), left = 10200 + moneyOf(p, at, 0.0001) + moneyOf(other, 2.003, 0.0002);
 	ok(Math.abs(left - 9700) < 1e-6, `лимит: осталось ${left}`);
-}
-// То же после частичного закрытия: учтены и закрытая часть, и остаток
-{
-	const p = { dir: 1, entry: 1.1, dist: 0.002, risk: 7, stop: 1.098, target: null, open: 0, parts: [{ share: 0.5, r: 1.2, price: 0, i: 0, t: 0 }] };
-	const left = apply(10200, 7, totalR(p, limitPrice(p, 10200, 9700, 0.0001), 0.0001));
-	ok(Math.abs(left - 9700) < 1e-6 && leftOf(p) === 0.5, `лимит с частью: осталось ${left}`);
 }
 // Разбор на придуманной партии: отыгрыш, крупный риск и ранний выход считаются в деньгах
 {
 	const bars = [100, 100, 100, 101, 103, 103], f = { n: 6, spread: 0, bar: (i) => ({ t: i, o: bars[i], h: bars[i], l: bars[i], c: bars[i] }) };
 	const t = (o) => ({ dir: 1, kind: 'stop', entry: 100, stop: 99, target: 102, dist: 1, ...o });
-	const v = review([t({ risk: 1, r: -1, eq: 9900, t0: 0, t1: 1, i0: 0, i1: 1 }), t({ risk: 5, r: 1, eq: 10395, t0: 2, t1: 3, i0: 2, i1: 3, kind: 'hand' })], f, []);
+	const v = review([t({ risk: 1, r: -1, eq: 9900, t0: 0, t1: 1, i0: 0, i1: 1 }), t({ risk: 5, r: 1, eq: 10395, t0: 2, t1: 3, i0: 2, i1: 3, kind: 'hand' })], () => f, []);
 	const m = Object.fromEntries(v.mistakes.map((x) => [x.tag, Math.round(x.money)]));
 	ok(m.tilt === 396 && m.fast === 495 && m.big === 396 && m.early === -990 && v.clean === 1, `разбор: ${JSON.stringify(m)}, без ошибок ${v.clean}`);
 }

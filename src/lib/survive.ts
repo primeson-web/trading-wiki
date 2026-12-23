@@ -1,5 +1,5 @@
 // Правила игры «Выживи 30 сделок». Чистые функции, без DOM. Лента рынка: src/lib/replay.ts.
-import { gotOf, leftOf, type Order, type Part } from './replay.ts';
+import type { Order, Part } from './replay.ts';
 export const TOTAL = 30;
 export const START = 10000;
 export const RISKS = [0.5, 1, 2, 5, 10, 25];
@@ -15,11 +15,13 @@ export const MODES: Record<'own' | 'prop', ModeRules> = {
 };
 export type Mode = keyof typeof MODES;
 /** t0 и t1: 5-минутки входа и выхода, kind: чем закрылась. */
-export interface Trade { dir: 1 | -1; risk: number; r: number; eq: number; t0: number; t1: number; kind: 'stop' | 'target' | 'hand' | 'rule';
+export interface Trade { dir: 1 | -1; risk: number; r: number; eq: number; t0: number; t1: number; kind: 'stop' | 'target' | 'hand' | 'rule' | 'margin';
 	/** Для разбора: цены и номера 5-минуток. У партий старой версии их нет. */
 	entry?: number; stop?: number; target?: number | null; dist?: number; exit?: number; i0?: number; i1?: number;
 	/** Закрытые раньше части и ордер, который открыл сделку. r считает всю сделку вместе с частями. */
-	parts?: Part[]; via?: Order['kind'] }
+	parts?: Part[]; via?: Order['kind'];
+	/** Инструмент, деньги за сделку, баланс при входе, своп и общий риск всех открытых тогда сделок в процентах. */
+	pair?: string; money?: number; base?: number; fee?: number; load?: number }
 
 /** Счёт не может уйти ниже нуля. */
 export const apply = (eq: number, risk: number, r: number) => Math.max(0, eq * (1 + (risk / 100) * r));
@@ -27,8 +29,10 @@ export const isDead = (eq: number, mode: Mode) => eq <= START * MODES[mode].floo
 export const isPassed = (eq: number, mode: Mode) => !!MODES[mode].target && eq >= START * MODES[mode].target! - 1e-6;
 /** Ниже какого счёта нельзя опускаться сегодня. dayEq: счёт на начало дня. */
 export const dayFloor = (dayEq: number, mode: Mode) => (MODES[mode].day ? dayEq - START * MODES[mode].day! : -Infinity);
-/** Цена, на которой открытая сделка опустит счёт до floor вместе со спредом. */
-export const limitPrice = (p: { dir: 1 | -1; entry: number; dist: number; risk: number; parts?: Part[] }, eq: number, floor: number, spread: number) => p.entry + p.dir * (((((floor / eq - 1) * 100) / p.risk - gotOf(p)) / leftOf(p)) * p.dist + spread);
+/** Последняя сделка, которая закрылась до входа в эту. Сделок может быть открыто несколько, поэтому соседняя в списке не всегда предыдущая. */
+export function before(trades: Trade[], i: number): Trade | undefined {
+	for (let k = i - 1; k >= 0; k--) if (trades[k].t1 <= trades[i].t0) return trades[k];
+}
 
 export interface Summary {
 	n: number; dead: boolean; final: number; maxDD: number; wins: number; avgR: number; lossStreak: number;
@@ -46,7 +50,7 @@ export function summarize(trades: Trade[], mode: Mode, out = false): Summary {
 		maxDD = Math.max(maxDD, 1 - t.eq / peak);
 		sum += t.r;
 		if (t.r > 0) { wins++; run = 0; } else lossStreak = Math.max(lossStreak, ++run);
-		const p = trades[i - 1];
+		const p = before(trades, i);
 		if (p && p.r <= 0 && t.risk > p.risk) { tilt++; tiltR += t.r; }
 		if (at1Dead === null) {
 			// день счёта с риском 1% начинается там же, где и настоящий
