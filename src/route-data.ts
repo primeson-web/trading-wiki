@@ -2,9 +2,12 @@ import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 
 const SECTION_NAMES: Record<string, string> = {
 	basics: 'Основы рынка',
+	markets: 'Рынки',
 	orders: 'Ордера',
 	risk: 'Риск-менеджмент',
 	analysis: 'Анализ',
+	economy: 'Новости и экономика',
+	why: 'Почему так',
 	psychology: 'Психология',
 	prop: 'Проп-трейдинг',
 };
