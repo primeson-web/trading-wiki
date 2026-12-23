@@ -5,7 +5,7 @@ import Default from '@astrojs/starlight/components/PageTitle.astro';
 const { entry } = Astro.locals.starlightRoute;
 const d = entry.data;
 const LEVEL: Record<string, string> = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
-const SECTION: Record<string, string> = { basics: 'Основы рынка', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', psychology: 'Психология', prop: 'Проп-трейдинг' };
+const SECTION: Record<string, string> = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
 // Время чтения: тело без разметки, ~170 слов в минуту
 const words = (entry.body ?? '').replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 const minutes = Math.max(2, Math.round(words / 170));
