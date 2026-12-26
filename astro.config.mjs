@@ -22,7 +22,7 @@ export default defineConfig({
 			},
 			lastUpdated: true,
 			routeMiddleware: './src/route-data.ts',
-			customCss: ['@fontsource-variable/unbounded', '@fontsource-variable/manrope', './src/styles/custom.css'],
+			customCss: ['@fontsource-variable/geologica', './src/styles/custom.css'],
 			components: {
 				Footer: './src/components/Footer.astro',
 				PageTitle: './src/components/PageTitle.astro',

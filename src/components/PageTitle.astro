@@ -1,17 +1,22 @@
 ---
 // Заголовок страницы + для статей вики: уровень, время чтения, раздел. И полоса прогресса чтения.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
+import Obj from './Obj.astro';
+import { lookOf } from '../lib/page-look';
 
 const { entry } = Astro.locals.starlightRoute;
 const d = entry.data;
 const LEVEL: Record<string, string> = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
 const SECTION: Record<string, string> = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
+const look = lookOf(entry.id, d.section);
 // Время чтения: тело без разметки, ~170 слов в минуту
 const words = (entry.body ?? '').replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 const minutes = Math.max(2, Math.round(words / 170));
 ---
 
 <div class="pfx-progress" aria-hidden="true"></div>
+<div class:list={[look && "pfx-title"]}>
+<div class="pfx-title-text">
 <Default />
 {entry.id === 'start' && (
 	<div class="pfx-route" data-route hidden>
@@ -40,3 +45,6 @@ const minutes = Math.max(2, Math.round(words / 170));
 		{d.quiz.length > 0 && <a href="#quiz">Проверь себя: {d.quiz.length} вопроса</a>}
 	</div>
 )}
+</div>
+{look && <Obj name={look} eager />}
+</div>

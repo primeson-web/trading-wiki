@@ -13,6 +13,7 @@ npx wrangler deploy   # деплой на Cloudflare (Workers static assets)
 
 ```bash
 npm run gen   # статьи из tools/articles_*.py + глоссарий из tools/glossary.py
+npm run objects # картинки 3D-предметов в public/obj/ из src/scripts/models.ts (нужен Chromium)
 npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium: npx playwright install chromium)
 ```
 
@@ -49,7 +50,10 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
-- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
+- Первый экран: путь по японским свечам. Сцена `src/scripts/world.js` (график пути в `MOVES`, туман, лучи), человек `src/scripts/walker.js`, жидкая маска под курсором `src/scripts/fluid.ts`, связь с прокруткой `src/scripts/journey.ts`. Человек останавливается за одну свечу до вершины: победа показана как цель, не как результат.
+- Кадр для OG-картинки главной: `tools/og-scene.jpg` (снимок сцены без текста).
+- 3D-предметы: набор в `src/scripts/models.ts`, вставка через `src/components/Obj.astro` (сначала картинка, на мощных устройствах живая модель, `src/scripts/views.ts`). Предмет в шапке страницы: `src/lib/page-look.ts`.
+- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без живых предметов в карточках, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
 ## Игра «Выживи 30 сделок» и терминал
 - Страница `src/pages/game/index.astro`, стили `src/styles/terminal.css`, сборка экрана `src/scripts/survive.ts`.
