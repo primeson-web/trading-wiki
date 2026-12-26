@@ -1,4 +1,4 @@
-// Инструменты игры: как называются и какие новости их касаются. Котировки: src/data/m5.json.
+// Инструменты игры: как называются и какие новости их касаются. Котировки: src/data/m1.json.
 export interface Instrument { id: string; name: string; note: string; cur: string[]; main?: boolean;
 	/** Второй архив того же инструмента, за другой год. Новая игра берёт любой из двух. */
 	also?: string }

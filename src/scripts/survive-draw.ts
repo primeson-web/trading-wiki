@@ -1,12 +1,13 @@
 // Рисование на графике игры: пальцем и мышью. Геометрия и правка точек: src/lib/draw.ts.
-import { COLORS, DASHES, dirOf, distance, hasText, moveHandle, shape, shift, simplify, TimeAxis, toolOf, TOOLS, type Drawing, type Kind, type Pt, type Shape, type View, type XY } from '../lib/draw';
+import { COLORS, DASHES, dirOf, distance, freehand, hasText, moveHandle, shape, shift, simplify, TimeAxis, toolOf, type Drawing, type Kind, type Pt, type Shape, type View, type XY } from '../lib/draw';
 import { inkOn, light } from '../lib/look';
 import type { Bar, Tf } from '../lib/replay';
-import type { Chart } from './survive-chart';
+import { icon } from './term-dom';
 
-/** Что происходит на графике сейчас. */
-/** hot: окно, где сейчас палец или мышь. Рисунки общие, поэтому второе окно рисует их же на своём таймфрейме. */
-export interface Scene { /** Инструмент этого окна. mine: тот же, с которым сейчас работают. */ pair: string; mine: boolean; chart: Chart; el: HTMLElement; hot: boolean; canvas: HTMLCanvasElement; over: HTMLCanvasElement; bars: Bar[]; from: number; slots: number; tf: Tf; pip: number; /** Ближе ко входу стоп в игре не поставить. */ min: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
+/** Место на экране и обратно. */
+interface Chart { at(i: number, v: number): XY; valueAt(y: number): number; slotAt(x: number): number }
+/** Что происходит на графике сейчас. pair: инструмент этого окна, mine: тот же, с которым сейчас работают. hot: окно под пальцем или мышью. Рисунки у окон с одним инструментом общие. min: ближе ко входу стоп в разметке не поставить. */
+export interface Scene { pair: string; mine: boolean; chart: Chart; el: HTMLElement; hot: boolean; canvas: HTMLCanvasElement; over: HTMLCanvasElement; bars: Bar[]; slots: number; tf: Tf; pip: number; min: number; bg: string; price(v: number): string; when(t: number): string; exact(bar: Bar, high: boolean): number }
 interface Host {
 	root: HTMLElement; stage: HTMLElement;
 	scene(): Scene;
@@ -19,26 +20,30 @@ interface Host {
 	/** Есть ли под пальцем стоп или цель: они важнее рисунка. */
 	busyAt(y: number): boolean;
 	goTo(t: number): void;
+	/** Показать выбранный отрезок времени. */
+	zoomTo(a: number, b: number): void;
 	pick(): void;
+	/** Панель рисования или выбор изменились. */
+	changed(): void;
 }
 const PREF = 'pfx-survive-draw', LOUPE = 124, ZOOM = 2.2;
 type Style = Pick<Drawing, 'color' | 'w' | 'dash'>;
-interface Pref { magnet: boolean; again: boolean; style: Partial<Record<Kind, Style>> }
+interface Template { name: string; style: Style }
+interface Pref { magnet: boolean; again: boolean; style: Partial<Record<Kind, Style>>; emoji: string; templates: Template[] }
 type Press = { id: number; at: XY; now: XY; touch: boolean; moved: boolean } & ({ mode: 'place'; aim: boolean; drag: boolean; timer: number } | { mode: 'brush'; pts: XY[] } | { mode: 'handle'; h: number; grab: XY; was: Drawing } | { mode: 'body'; was: Drawing; start: XY });
 
 export function createDraw(host: Host) {
 	const { root, stage } = host;
 	const $ = <T extends HTMLElement = HTMLElement>(k: string) => root.querySelector(`[data-g=${k}]`) as T;
-	const wide = matchMedia('(min-width: 900px) and (min-height: 600px)');
 	const loupe = $<HTMLCanvasElement>('loupe'), lc = loupe.getContext('2d')!;
-	const pref: Pref = { magnet: true, again: false, style: {} };
+	const pref: Pref = { magnet: true, again: false, style: {}, emoji: '🎯', templates: [] };
 	try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF) ?? '{}')); } catch { /* без сохранения */ }
 	const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* без сохранения */ } };
 
 	let on = false, tool: Kind | null = null, sel: number | null = null, hover: number | null = null;
 	/** Начатый рисунок и сколько его точек уже стоит. */
 	let sketch: Drawing | null = null, placed = 0;
-	let ruler: Drawing | null = null, press: Press | null = null, cursor: XY | null = null, typing = false;
+	let ruler: Drawing | null = null, press: Press | null = null, cursor: XY | null = null, typing = false, zooming = false, clip: Drawing | null = null;
 	let undo: string[] = [], redo: string[] = [];
 	/** Своя отмена у каждого инструмента. */
 	let owner = '';
@@ -58,24 +63,14 @@ export function createDraw(host: Host) {
 	}
 	function view(): View {
 		const s = scene();
-		return { w: s.el.clientWidth, h: s.el.clientHeight, axis: axis(), at: (i, v) => s.chart.at(i - s.from, v), price: s.price, when: s.when, pips: (d) => `${(d / s.pip).toLocaleString('ru-RU', { maximumFractionDigits: d / s.pip < 100 ? 1 : 0 })} п.` };
+		return { w: s.el.clientWidth, h: s.el.clientHeight, axis: axis(), at: (i, v) => s.chart.at(i, v), price: s.price, when: s.when, pips: (d) => `${(d / s.pip).toLocaleString('ru-RU', { maximumFractionDigits: d / s.pip < 100 ? 1 : 0 })} п.` };
 	}
-	/** Пиксели обратно в номер свечи и цену. Камера может быть под углом, поэтому приближаемся шагами. */
-	function back([x, y]: XY): [number, number] {
-		const s = scene(), c = s.chart, dv = s.pip * 20;
-		let i = s.slots / 2, v = c.valueAt(y);
-		for (let k = 0; k < 6; k++) {
-			const p = c.at(i, v), a = c.at(i + 1, v), b = c.at(i, v + dv);
-			const ax = a[0] - p[0], ay = a[1] - p[1], bx = (b[0] - p[0]) / dv, by = (b[1] - p[1]) / dv, det = ax * by - bx * ay;
-			if (!det) break;
-			i += ((x - p[0]) * by - bx * (y - p[1])) / det; v += (ax * (y - p[1]) - ay * (x - p[0])) / det;
-		}
-		return [i + s.from, v];
-	}
+	/** Пиксели обратно в номер свечи и цену. */
+	function back([x, y]: XY): [number, number] { const c = scene().chart; return [c.slotAt(x), c.valueAt(y)]; }
 	function point(at: XY, touch: boolean, invert = false): Pt {
 		const s = scene(), a = axis(), [f, v] = back(at), i = Math.round(f), bar = s.bars[i];
 		if (pref.magnet !== invert && bar) {
-			const c = (['h', 'l', 'o', 'c'] as const).map((k) => ({ k, d: Math.abs(s.chart.at(i - s.from, bar[k])[1] - at[1]) })).sort((q, w) => q.d - w.d)[0];
+			const c = (['h', 'l', 'o', 'c'] as const).map((k) => ({ k, d: Math.abs(s.chart.at(i, bar[k])[1] - at[1]) })).sort((q, w) => q.d - w.d)[0];
 			// Вершину запоминаем с точностью до 5-минутки: на младшем графике точка встанет ровно на неё
 			if (c.d < (touch ? 24 : 13)) return { t: c.k === 'h' || c.k === 'l' ? s.exact(bar, c.k === 'h') : bar.t, v: bar[c.k] };
 		}
@@ -96,12 +91,13 @@ export function createDraw(host: Host) {
 	}
 	const edit = (id: number, patch: Partial<Drawing>) => { change(host.list().map((x) => (x.id === id ? { ...x, ...patch } : x))); done(); };
 	const swap = (o: Drawing) => host.save(host.list().map((x) => (x.id === o.id ? o : x)));
-	const done = () => { hud(); host.render(); };
-	const style = (k: Kind): Style => pref.style[k] ?? { color: k === 'fib' || k === 'fibext' ? COLORS[2] : k === 'rect' ? COLORS[1] : COLORS[0], w: k === 'fib' || k === 'fibext' ? 1 : 2, dash: 0 };
+	const done = () => { hud(); host.render(); host.changed(); };
+	const style = (k: Kind): Style => pref.style[k] ?? { color: toolOf(k).g === 'fib' || k === 'mark' ? COLORS[2] : k === 'rect' || toolOf(k).g === 'patterns' ? COLORS[1] : COLORS[0], w: k === 'fib' || k === 'fibext' || k === 'gann' ? 1 : 2, dash: 0 };
 
 	// ---------- Режим ----------
 	function drop() { if (press?.mode === 'place') clearTimeout(press.timer); press = null; sketch = null; placed = 0; done(); }
-	function take(k: Kind | null) {
+	function take(k: Kind | null, zoom = false) {
+		zooming = zoom;
 		if (k) { host.pick(); on = true; }
 		if (press?.mode === 'place') clearTimeout(press.timer);
 		tool = tool === k ? null : k; sel = null; hover = null; sketch = null; placed = 0; press = null; ruler = null; cursor = null;
@@ -112,13 +108,14 @@ export function createDraw(host: Host) {
 	function finish() {
 		const o = sketch!, k = o.kind;
 		sketch = null; placed = 0; cursor = null;
+		if (zooming) { zooming = false; tool = null; done(); return host.zoomTo(Math.min(o.p[0].t, o.p[1].t), Math.max(o.p[0].t, o.p[1].t)); }
 		if (k === 'measure') { ruler = o; tool = pref.again ? k : null; return done(); }
 		const list = host.list(), id = Math.max(0, ...list.map((x) => x.id)) + 1;
 		change([...list, { ...o, id }]);
-		if (k !== 'brush' && !pref.again) { tool = null; sel = id; }
+		if (!freehand(k) && !pref.again) { tool = null; sel = id; }
 		navigator.vibrate?.(8);
 		done();
-		if (k === 'text' && sel === id) { const el = $<HTMLInputElement>('d-text'); el.focus(); el.select(); }
+		if ((k === 'text' || k === 'note') && sel === id) { const el = $<HTMLInputElement>('d-text'); el.focus(); el.select(); }
 	}
 
 	// ---------- Палец и мышь ----------
@@ -126,7 +123,7 @@ export function createDraw(host: Host) {
 	function put(at: XY, touch: boolean, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
 		const pt = point(at, touch, e.ctrlKey || e.metaKey), k = tool!;
 		if (!sketch) {
-			sketch = { id: 0, kind: k, p: [pt], ...style(k) };
+			sketch = { id: 0, kind: k, p: [pt], ...style(k), ...(k === 'emoji' ? { text: pref.emoji } : {}) };
 			if (k === 'long' || k === 'short') {
 				const s = scene(), now = s.bars[s.bars.length - 1].c;
 				// Позицию чаще всего размечают от текущей цены
@@ -139,7 +136,7 @@ export function createDraw(host: Host) {
 		if (k === 'long' || k === 'short') { sketch = null; return put(at, touch, e); }
 		const o = sketch, prev = o.p[placed - 1];
 		if (k === 'channel' && placed === 2) { sketch = moveHandle(o, 2, pt, axis(), 0); return; }
-		if (prev && k !== 'measure' && k !== 'rect') { // почти горизонтальную линию выравниваем, с Shift всегда
+		if (prev && !['measure', 'rect', 'ellipse', 'prices', 'dates'].includes(k)) { // почти горизонтальную линию выравниваем, с Shift всегда
 			const y0 = view().at(axis().slot(prev.t), prev.v)[1];
 			if (e.shiftKey || Math.abs(y0 - at[1]) < 4) pt.v = prev.v;
 		}
@@ -158,8 +155,10 @@ export function createDraw(host: Host) {
 		if (e.button > 0) return false;
 		const at = xy(e), touch = e.pointerType !== 'mouse', base = { id: e.pointerId, at, now: at, touch, moved: false };
 		if (ruler) { ruler = null; if (!tool) host.render(); }
+		// Shift и мышь: быстрый замер, как линейкой
+		if (!tool && e.shiftKey && !touch) take('measure');
 		if (tool) {
-			if (tool === 'brush') { press = { ...base, mode: 'brush', pts: [at] }; sketch = { id: 0, kind: 'brush', p: [], ...style('brush') }; return true; }
+			if (freehand(tool)) { press = { ...base, mode: 'brush', pts: [at] }; sketch = { id: 0, kind: tool, p: [], ...style(tool) }; return true; }
 			const p: Press = { ...base, mode: 'place', aim: placed > 0 || need() === 1, drag: false, timer: 0 };
 			// Подержал палец: точка едет за ним с лупой. Сразу повёл: рисуем от начала до конца одним движением
 			if (!p.aim && touch) p.timer = window.setTimeout(() => { if (press === p && !p.moved) { p.aim = true; navigator.vibrate?.(8); host.render(); } }, 320);
@@ -188,7 +187,7 @@ export function createDraw(host: Host) {
 		const at = xy(e);
 		if (!press) {
 			if (e.pointerType !== 'mouse' || e.buttons) return false;
-			if (tool) { cursor = at; if (sketch && placed && tool !== 'brush') put(at, false, e); host.repaint(); return true; }
+			if (tool) { cursor = at; if (sketch && placed && !freehand(tool)) put(at, false, e); host.repaint(); return true; }
 			const u = under(at, 7)?.id ?? null, o = find(sel), h = o && !o.lock && !o.hide ? shapeOf(o).handles.some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) < 10) : false;
 			scene().el.style.cursor = h ? 'move' : u !== null ? 'pointer' : '';
 			if (u !== hover) { hover = u; host.repaint(); }
@@ -210,7 +209,7 @@ export function createDraw(host: Host) {
 		} else {
 			if (first) change(host.list());
 			if (press.mode === 'handle') swap(moveHandle(press.was, press.h, point([at[0] + press.grab[0], at[1] + press.grab[1]], press.touch, e.ctrlKey || e.metaKey), axis(), scene().pip * 2));
-			else { const [i, v] = back(at); swap(shift(press.was, press.was.kind === 'brush' ? i - press.start[0] : Math.round(i - press.start[0]), v - press.start[1], axis())); }
+			else { const [i, v] = back(at); swap(shift(press.was, freehand(press.was.kind) ? i - press.start[0] : Math.round(i - press.start[0]), v - press.start[1], axis())); }
 		}
 		host.render();
 		return true;
@@ -227,7 +226,10 @@ export function createDraw(host: Host) {
 			else placed++;
 			// две точки в одном месте: ждём вторую ещё раз
 			if (placed === 2 && sketch!.p.length > 1 && sketch!.kind !== 'channel' && sketch!.p[0].t === sketch!.p[1].t && sketch!.p[0].v === sketch!.p[1].v) { sketch!.p.pop(); placed = 1; }
-			if (placed >= need()) finish(); else { hint(); host.render(); }
+			const L = sketch!.p.length, [q, w] = sketch!.p.slice(-2);
+			// Ломаную заканчивает повторное нажатие на последнюю точку
+			if (need() === 99 && L > 2 && q.t === w.t && Math.abs(view().at(0, q.v)[1] - view().at(0, w.v)[1]) < 12) { sketch!.p.pop(); finish(); }
+			else if (placed >= need()) finish(); else { hint(); host.render(); }
 		} else if (p.mode === 'brush') {
 			if (p.pts.length > 2) { sketch!.p = simplify(p.pts, 1.2).map((i) => free(p.pts[i])); finish(); } else { sketch = null; host.render(); }
 		} else { host.save(host.list()); done(); }
@@ -272,15 +274,15 @@ export function createDraw(host: Host) {
 	function paintAll(c: CanvasRenderingContext2D, hot: boolean) {
 		pressing();
 		const V = view(), { pair, mine } = scene();
-		for (const o of host.list(pair)) if (!o.hide) paintShape(c, o, shape(o, V), (hot && o.id === hover) || (mine && o.id === sel && (o.lock || o.kind === 'brush' || o.kind === 'text')));
+		for (const o of host.list(pair)) if (!o.hide) paintShape(c, o, shape(o, V), (hot && o.id === hover) || (mine && o.id === sel && (o.lock || freehand(o.kind) || o.kind === 'text' || o.kind === 'emoji')));
 		if (mine && ruler) paintShape(c, ruler, shape(ruler, V), false);
-		if (mine && sketch && sketch.p.length >= (sketch.kind === 'fibext' || sketch.kind === 'brush' ? 1 : Math.min(2, toolOf(sketch.kind).n))) paintShape(c, sketch, shape(sketch, V), false);
-		const o = mine ? find(sel) : null, dots: XY[] = !mine ? [] : o && !o.hide && !o.lock ? shape(o, V).handles : sketch && sketch.kind !== 'brush' ? sketch.p.map((p) => V.at(V.axis.slot(p.t), p.v)) : [];
+		if (mine && sketch && sketch.p.length >= (freehand(sketch.kind) ? 1 : Math.min(2, toolOf(sketch.kind).n))) paintShape(c, sketch, shape(sketch, V), false);
+		const o = mine ? find(sel) : null, dots: XY[] = !mine ? [] : o && !o.hide && !o.lock ? shape(o, V).handles : sketch && !freehand(sketch.kind) ? sketch.p.map((p) => V.at(V.axis.slot(p.t), p.v)) : [];
 		for (const [x, y] of dots) { c.beginPath(); c.arc(x, y, press ? 4 : 6, 0, 7); c.fillStyle = '#05070b'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#7fe9ff'; c.stroke(); }
 		if (!hot) return;
 		// Прицел: куда встанет точка
 		const aim = press && press.mode !== 'body' && press.mode !== 'brush' ? press.now : cursor;
-		if (aim && tool !== 'brush') {
+		if (aim && !(tool && freehand(tool))) {
 			const last = sketch?.p[sketch.p.length - 1], q = press?.mode === 'handle' ? ([aim[0] + press.grab[0], aim[1] + press.grab[1]] as XY) : aim;
 			const pt = press?.mode === 'place' && last && need() > 1 ? last : point(q, !!press?.touch), [x, y] = V.at(V.axis.slot(pt.t), pt.v);
 			c.save(); c.strokeStyle = light(scene().bg) > 0.5 ? '#0b6f8a' : '#7fe9ff'; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 4]);
@@ -310,11 +312,11 @@ export function createDraw(host: Host) {
 
 	// ---------- Панель ----------
 	function hint() {
-		const el = $('d-hint'), n = tool && tool !== 'brush' ? need() : 0;
+		const el = $('d-hint'), n = tool && !freehand(tool) ? need() : 0;
 		el.hidden = !tool;
 		if (!tool) return;
-		const name = toolOf(tool).name;
-		$('d-hint-t').textContent = tool === 'brush' ? 'Кисть: рисуй пальцем' : n === 1 ? `${name}: нажми на место` : placed === 0 ? `${name}: проведи от начала до конца или нажми первую точку` : placed === 2 ? (tool === 'channel' ? 'Канал: нажми, где вторая граница' : `${name}: нажми третью точку`) : `${name}: нажми вторую точку`;
+		const name = zooming ? 'Приблизить' : toolOf(tool).name;
+		$('d-hint-t').textContent = freehand(tool) ? `${name}: веди по графику` : n === 99 ? `${name}: ставь точки, последнюю нажми ещё раз` : n === 1 ? `${name}: нажми на место` : placed === 0 ? `${name}: проведи от начала до конца или нажми первую точку` : tool === 'channel' && placed === 2 ? 'Канал: нажми, где вторая граница' : `${name}: точка ${placed + 1} из ${n}`;
 	}
 	function hud() {
 		const o = find(sel), l = host.list();
@@ -330,7 +332,8 @@ export function createDraw(host: Host) {
 		$('d-name').textContent = toolOf(o.kind).name;
 		root.querySelectorAll<HTMLElement>('[data-color]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === o.color)));
 		const pos = o.kind === 'long' || o.kind === 'short', $b = (k: string) => $<HTMLButtonElement>(k);
-		$('d-colors').hidden = pos; $('d-width').hidden = $('d-dash').hidden = pos; $('d-dash').hidden ||= o.kind === 'text';
+		$('d-colors').hidden = pos; $('d-width').hidden = $('d-dash').hidden = pos; $('d-dash').hidden ||= ['text', 'emoji', 'mark', 'price', 'note'].includes(o.kind);
+		$('d-emoji').hidden = o.kind !== 'emoji'; $('d-tpl').hidden = pos;
 		$('d-width').style.setProperty('--w', `${o.w}px`); $('d-width').setAttribute('aria-label', `Толщина ${o.w} из 4`);
 		$('d-dash').dataset.dash = String(o.dash);
 		$('d-lock').setAttribute('aria-pressed', String(!!o.lock));
@@ -338,30 +341,32 @@ export function createDraw(host: Host) {
 		$b('d-enter').hidden = !pos;
 		const t = $<HTMLInputElement>('d-text');
 		t.hidden = !hasText(o.kind);
+		t.hidden ||= o.kind === 'emoji';
 		if (document.activeElement !== t) t.value = o.text ?? '';
 	}
 	function objects() {
-		const s = scene(), l = host.list();
-		$('objs').replaceChildren(...[...l].reverse().map((o) => {
-			const li = document.createElement('li'), b = (act: string, text: string, label: string, pressed?: boolean) => { const x = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); x.dataset.obj = act; x.dataset.id = String(o.id); x.setAttribute('aria-label', label); if (pressed !== undefined) x.setAttribute('aria-pressed', String(pressed)); return x; };
-			const main = b('go', `${toolOf(o.kind).name}${o.text ? `: ${o.text}` : ''}`, `Показать: ${toolOf(o.kind).name}`);
-			main.append(Object.assign(document.createElement('small'), { textContent: s.price(o.p[0].v) })); main.style.setProperty('--c', o.color);
-			li.append(main, b('hide', o.hide ? 'Показать' : 'Скрыть', o.hide ? 'Показать' : 'Скрыть', !!o.hide), b('lock', o.lock ? 'Открепить' : 'Закрепить', o.lock ? 'Открепить' : 'Закрепить', !!o.lock), b('del', '✕', 'Удалить'));
+		const s = scene(), l = host.list(), box = root.querySelector<HTMLElement>('[data-g=objs]');
+		if (!box) return;
+		box.replaceChildren(...[...l].reverse().map((o) => {
+			const li = document.createElement('li'), b = (act: string, ic: string, label: string, pressed?: boolean) => { const x = Object.assign(document.createElement('button'), { type: 'button', className: 'ib', title: label }); x.append(icon(ic)); x.dataset.obj = act; x.dataset.id = String(o.id); x.setAttribute('aria-label', label); if (pressed !== undefined) x.setAttribute('aria-pressed', String(pressed)); return x; };
+			const main = Object.assign(document.createElement('button'), { type: 'button', className: 'o-name' });
+			main.dataset.obj = 'go'; main.dataset.id = String(o.id); main.append(icon('', toolOf(o.kind).icon), `${toolOf(o.kind).name}${o.text ? `: ${o.text}` : ''}`, Object.assign(document.createElement('small'), { textContent: s.price(o.p[0].v) }));
+			main.style.setProperty('--c', o.color); li.classList.toggle('sel', o.id === sel);
+			li.append(main, b('hide', o.hide ? 'hide' : 'eye', o.hide ? 'Показать' : 'Скрыть', !!o.hide), b('lock', 'lock', o.lock ? 'Открепить' : 'Закрепить', !!o.lock), b('del', 'trash', 'Удалить'));
 			return li;
 		}));
-		$('objs-none').hidden = !!l.length; $('objs-all').hidden = !l.length;
-		$('d-hideall').textContent = l.some((x) => !x.hide) ? 'Скрыть все' : 'Показать все';
-		$('d-lockall').textContent = l.some((x) => !x.lock) ? 'Закрепить все' : 'Открепить все';
+		$('objs-none').hidden = !!l.length;
 	}
 	const remove = (id: number) => { change(host.list().filter((x) => x.id !== id)); if (sel === id) sel = null; done(); };
 	const restyle = (patch: Partial<Style>) => { const o = find(sel); if (!o) return; pref.style[o.kind] = { color: o.color, w: o.w, dash: o.dash, ...patch }; savePref(); edit(o.id, patch); };
-	const all = (patch: Partial<Drawing>) => { change(host.list().map((x) => ({ ...x, ...patch }))); done(); objects(); };
-	function copy() {
-		const o = find(sel);
+	const all = (patch: Partial<Drawing>) => { if (!host.list().length) return; change(host.list().map((x) => ({ ...x, ...patch }))); done(); };
+	function paste(o = find(sel)) {
 		if (!o) return;
-		const id = Math.max(...host.list().map((x) => x.id)) + 1, dv = Math.abs(back([0, 100])[1] - back([0, 122])[1]);
+		const id = Math.max(0, ...host.list().map((x) => x.id)) + 1, dv = Math.abs(back([0, 100])[1] - back([0, 122])[1]);
 		change([...host.list(), { ...shift(o, o.kind === 'hline' ? 0 : 2, -dv, axis()), id, lock: false }]); sel = id; done();
 	}
+	/** Стрелки сдвигают выбранный рисунок на свечу или на пункт. */
+	function nudge(ds: number, dv: number) { const o = find(sel); if (!o || o.lock) return; change(host.list()); swap(shift(o, ds, dv * scene().pip, axis())); done(); }
 	const acts: Record<string, () => void> = {
 		draw: () => open(!on), 'd-undo': () => step(undo, redo), 'd-redo': () => step(redo, undo), 'd-cancel': () => take(null), 'd-done': () => open(false), 'd-back': () => select(null),
 		'd-magnet': () => { pref.magnet = !pref.magnet; savePref(); hud(); host.toast(pref.magnet ? 'Точки прилипают к ценам свечи' : 'Точки ставятся свободно'); },
@@ -369,10 +374,9 @@ export function createDraw(host: Host) {
 		'd-width': () => { const o = find(sel); if (o) restyle({ w: (o.w % 4) + 1 }); }, 'd-dash': () => { const o = find(sel); if (o) restyle({ dash: (o.dash + 1) % 3 }); },
 		'd-lock': () => { const o = find(sel); if (o) edit(o.id, { lock: !o.lock }); }, 'd-more': () => { const o = find(sel); if (o) edit(o.id, { more: !o.more }); },
 		'd-hide': () => { const o = find(sel); if (o) { sel = null; edit(o.id, { hide: true }); host.toast('Рисунок скрыт. Вернуть можно в списке'); } },
-		'd-copy': copy, 'd-del': () => { if (sel !== null) remove(sel); },
-		'd-list': () => { objects(); $<HTMLDialogElement>('list').showModal(); }, 'd-list-shut': () => $<HTMLDialogElement>('list').close(),
+		'd-copy': () => paste(), 'd-zoom': () => { tool = null; take('measure', true); }, 'd-del': () => { if (sel !== null) remove(sel); },
 		'd-hideall': () => all({ hide: host.list().some((x) => !x.hide) }), 'd-lockall': () => all({ lock: host.list().some((x) => !x.lock) }),
-		'd-wipe': () => { change([]); sel = null; done(); $<HTMLDialogElement>('list').close(); host.toast('Рисунки удалены. Вернуть их можно стрелкой назад'); },
+		'd-wipe': () => { if (!host.list().length) return; change([]); sel = null; done(); host.toast('Рисунки удалены. Вернуть их можно стрелкой назад'); },
 	};
 	/** true: кнопка наша. */
 	function click(b: HTMLButtonElement) {
@@ -382,9 +386,8 @@ export function createDraw(host: Host) {
 		else if (d.obj) {
 			const id = +d.id!, o = find(id);
 			if (!o) return true;
-			if (d.obj === 'go') { $<HTMLDialogElement>('list').close(); tool = null; select(id); if (o.kind !== 'hline') host.goTo(o.p[0].t); return true; }
+			if (d.obj === 'go') { tool = null; select(id); if (o.kind !== 'hline') host.goTo(o.p[0].t); return true; }
 			if (d.obj === 'del') remove(id); else edit(id, d.obj === 'hide' ? { hide: !o.hide } : { lock: !o.lock });
-			objects();
 		} else if (d.act && acts[d.act]) acts[d.act]();
 		else return false;
 		return true;
@@ -398,13 +401,17 @@ export function createDraw(host: Host) {
 	});
 	input.addEventListener('blur', () => { typing = false; hud(); });
 	input.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); e.stopPropagation(); });
-	const QUICK: Record<string, Kind> = { KeyT: 'trend', KeyH: 'hline', KeyV: 'vline', KeyF: 'fib', KeyR: 'rect', KeyB: 'brush', KeyM: 'measure' };
+	const QUICK: Record<string, Kind> = { KeyT: 'trend', KeyH: 'hline', KeyJ: 'hray', KeyV: 'vline', KeyC: 'cross', KeyF: 'fib' };
 	function key(e: KeyboardEvent) {
 		const mod = e.ctrlKey || e.metaKey;
 		if (mod && e.code === 'KeyZ') acts[e.shiftKey ? 'd-redo' : 'd-undo']();
 		else if (mod && e.code === 'KeyY') acts['d-redo']();
-		else if (mod && e.code === 'KeyD' && sel !== null) copy();
-		else if (e.altKey && !mod && QUICK[e.code]) take(QUICK[e.code]);
+		else if (mod && e.code === 'KeyD' && sel !== null) paste();
+		else if (mod && !e.shiftKey && e.code === 'KeyC' && sel !== null) clip = find(sel);
+		else if (mod && !e.shiftKey && e.code === 'KeyV' && clip) paste(clip);
+		else if (sel !== null && !mod && !e.altKey && e.key.startsWith('Arrow')) nudge(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, (e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0) * (e.shiftKey ? 10 : 1));
+		else if (e.altKey && e.shiftKey && e.code === 'KeyR') take('rect');
+		else if (e.altKey && !e.shiftKey && !mod && QUICK[e.code]) take(QUICK[e.code]);
 		else if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && sel !== null) { if (!find(sel)?.lock) remove(sel); }
 		else if (e.key === 'Escape' && (sketch || tool)) { if (sketch) drop(); else take(null); }
 		else if (e.key === 'Escape' && sel !== null) select(null);
@@ -413,17 +420,18 @@ export function createDraw(host: Host) {
 		return true;
 	}
 	return {
-		down, move, up, tap, leave, paint, busy, click, key, hud,
+		down, move, up, tap, leave, paint, busy, click, key, hud, objects, take,
+		pref, savePref, restyle,
+		setEmoji(x: string) { pref.emoji = x; savePref(); const o = find(sel); if (o?.kind === 'emoji') edit(o.id, { text: x }); else { tool = null; take('emoji'); } },
+		tool: () => tool, opened: () => on, open,
 		/** Масштаб цены не должен прыгать под пальцем. */
-		held: () => !!press, flat: () => on || busy() || (wide.matches && root.dataset.phase === 'play'),
-		/** Инструмент в руке: камера стоит прямо. */
-		aiming: () => !!tool,
+		held: () => !!press, aiming: () => !!tool,
 		close: () => { if (on || tool || sel !== null) open(false); },
 		/** Переключили инструмент: начатое бросаем, отмена у каждого своя. */
 		use(pair: string) {
 			if (pair === owner) return;
 			past.set(owner, [undo, redo]); [undo, redo] = past.get(pair) ?? [[], []]; owner = pair;
-			sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; hover = null; hud();
+			sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; hover = null; hud(); host.changed();
 		},
 		reset: () => { past.clear(); undo = []; redo = []; tool = null; sel = null; sketch = null; placed = 0; ruler = null; press = null; cursor = null; on = false; hud(); },
 		selected: () => find(sel),
