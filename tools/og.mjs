@@ -32,22 +32,22 @@ pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь
 pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках', look: 'vault' });
 
 const font = (pkg, file) => readFileSync(join(ROOT, `node_modules/${pkg}/files/${file}.woff2`)).toString('base64');
-const fonts = [font('@fontsource/prata', 'prata-cyrillic-400-normal'), font('@fontsource-variable/manrope', 'manrope-cyrillic-wght-normal')];
-const latin = [font('@fontsource/prata', 'prata-latin-400-normal'), font('@fontsource-variable/manrope', 'manrope-latin-wght-normal')];
+const [cyr, lat] = ['cyrillic', 'latin'].map((s) => font('@fontsource-variable/geologica', `geologica-${s}-wght-normal`));
+// Кадр первого экрана для главной
+const scene = `data:image/jpeg;base64,${readFileSync(join(ROOT, 'tools/og-scene.jpg')).toString('base64')}`;
 const obj = (n) => `data:image/webp;base64,${readFileSync(join(ROOT, `public/obj/${n}.webp`)).toString('base64')}`;
 
 const html = (pg) => {
 const name = pg.look ?? 'candles';
 return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:U;src:url(data:font/woff2;base64,${fonts[0]})}@font-face{font-family:U;src:url(data:font/woff2;base64,${latin[0]})}
-@font-face{font-family:M;src:url(data:font/woff2;base64,${fonts[1]})}@font-face{font-family:M;src:url(data:font/woff2;base64,${latin[1]})}
-body{margin:0;width:1200px;height:630px;background:radial-gradient(circle at 78% 50%,#1b4434,#07120e 55%);color:#f1e9d8;font-family:M;overflow:hidden;position:relative}
+@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${cyr});unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${lat});unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+body{margin:0;width:1200px;height:630px;background:${pg.id === 'index' ? `url(${scene}) center/cover` : 'radial-gradient(circle at 80% 32%,#6b4c39,#2b2632 38%,#0f1018 72%)'};color:#eceaf0;font-family:G;font-weight:300;overflow:hidden;position:relative}
 img{position:absolute;right:-20px;top:45px;width:540px;height:540px}
-.c{position:absolute;left:64px;top:56px;bottom:56px;width:640px;display:flex;flex-direction:column}
-.l{font-size:25px;color:#a3b3a9}
-h1{font-family:U;font-weight:400;font-size:${pg.title.length > 40 ? 52 : 66}px;line-height:1.14;letter-spacing:-.015em;margin:auto 0}
-.b{font-family:U;font-size:30px;color:#d3ac68}
-</style></head><body><img src="${obj(name)}"><div class="c"><div class="l">${pg.label}</div><h1>${pg.title}</h1><div class="b">primeson fx</div></div></body></html>`;
+.c{position:absolute;left:64px;top:56px;bottom:56px;width:${pg.id === 'index' ? 500 : 640}px;display:flex;flex-direction:column}
+.l{font-size:25px;color:#b9b7c6}
+h1{font-weight:200;font-size:${pg.title.length > 40 ? 52 : 66}px;line-height:1.14;letter-spacing:-.035em;margin:auto 0}
+.b{font-size:28px;color:#f2b86f}
+</style></head><body><img src="${obj(name)}"${pg.id === 'index' ? ' hidden' : ''}><div class="c"><div class="l">${pg.label}</div><h1>${pg.title}</h1><div class="b">primeson fx</div></div></body></html>`;
 };
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
