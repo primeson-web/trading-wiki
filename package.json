@@ -8,6 +8,8 @@
     "build": "astro build && node tools/fix-base.mjs",
     "preview": "astro preview",
     "check": "astro check",
+    "prop": "node tools/prop-watch.mjs",
+    "test:prop": "node --test tools/prop-rules.test.mjs",
     "test": "node --test tests/*.test.ts",
     "og": "node tools/og.mjs",
     "objects": "node tools/objects.mjs",

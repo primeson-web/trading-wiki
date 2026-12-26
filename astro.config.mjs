@@ -43,6 +43,7 @@ export default defineConfig({
 						{ label: 'Проп-трейдинг', items: [{ autogenerate: { directory: 'wiki/prop' } }] },
 					],
 				},
+				{ label: 'Проп-фирмы', link: '/firms/' },
 				{ label: 'Инструменты', items: [{ autogenerate: { directory: 'tools' } }] },
 				{ label: 'Игра «Выживи 30 сделок»', link: '/game/' },
 				{ label: 'Глоссарий', link: '/glossary/' },
