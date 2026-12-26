@@ -1,0 +1,9 @@
+{
+  "name": "stop-kran-bot",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  // database_id появится после `npx wrangler d1 create stop-kran`
+  "d1_databases": [{ "binding": "DB", "database_name": "stop-kran", "database_id": "ВСТАВЬ_ID_БАЗЫ" }]
+}
