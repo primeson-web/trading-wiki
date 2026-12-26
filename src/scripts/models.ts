@@ -108,22 +108,35 @@ export function candle(m: Mat, h: number, up = 0.5, down = 0.5, w = 0.8) {
 	return g;
 }
 
+/** Плавный ход 0..1 на отрезке a..b */
+const span = (a: number, b: number, k: number) => { const x = Math.min(1, Math.max(0, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
 const chessBase: [number, number][] = [[0, -1.25], [0.72, -1.25], [0.74, -1.1], [0.66, -1.0], [0.62, -0.92], [0.5, -0.84], [0.34, -0.6], [0.24, -0.1]];
 const make: Record<string, (g: THREE.Group) => void> = {
 	candles(g) { ([['ember', -0.85, -0.1, 1.0], ['stone', 0, -0.25, 1.35], ['stone', 0.85, 0.3, 1.1]] as const).forEach(([m, x, y, h]) => { const c = candle(m, h, 0.45, 0.4, 0.52); c.position.set(x, y, 0); g.add(c); }); },
 	book(g) {
-		add(g, box(1.6, 2.1, 0.1, 0.02), 'stone', [0, 0, 0.24]); add(g, box(1.6, 2.1, 0.1, 0.02), 'stone', [0, 0, -0.24]);
-		add(g, box(0.1, 2.1, 0.58, 0.02), 'stone', [-0.78, 0, 0]); add(g, box(1.48, 1.96, 0.38, 0.01), 'satin', [0.01, 0, 0]);
-		const f = 0.297;
-		[[0, 0.9, 1.3, 0.018], [0, -0.9, 1.3, 0.018]].forEach(([x, y, w, h]) => add(g, box(w, h, 0.012, 0.004), 'gold', [x, y, f]));
-		[-0.65, 0.65].forEach((x) => add(g, box(0.018, 1.8, 0.012, 0.004), 'gold', [x, 0, f]));
-		const c = candle('gold', 0.55, 0.22, 0.22, 0.16); c.scale.z = 0.2; c.position.set(0, 0, f); g.add(c);
+		const leaf = (m: Mat, w: number, d: number, z: number) => { const h = new THREE.Group(); h.position.set(-0.78, 0, z); g.add(h); return { h, page: add(h, box(w, m === 'stone' ? 2.1 : 1.96, d, 0.01), m, [w / 2, 0, 0]) }; };
+		add(g, box(1.6, 2.1, 0.1, 0.02), 'stone', [0, 0, -0.24]); add(g, box(0.1, 2.1, 0.58, 0.02), 'stone', [-0.78, 0, 0]);
+		add(g, box(1.48, 1.96, 0.3, 0.01), 'satin', [0.01, 0, -0.04]);
+		// На развороте: рельефный график
+		([[-0.42, -0.35, 0.5, 'ember'], [-0.08, -0.3, 0.36, 'stone'], [0.24, 0.02, 0.6, 'stone'], [0.54, 0.38, 0.5, 'gold']] as const).forEach(([x, y, h, m]) => { const c = candle(m, h, 0.16, 0.16, 0.17); c.scale.z = 0.35; c.position.set(x, y, 0.13); g.add(c); });
+		const leaves = [0, 1, 2, 3].map((i) => leaf('satin', 1.44, 0.012, 0.13 + i * 0.022).h);
+		const { h: cover } = leaf('stone', 1.6, 0.1, 0.24), f = 0.057;
+		[0.9, -0.9].forEach((y) => add(cover, box(1.3, 0.018, 0.012, 0.004), 'gold', [0.78, y, f])); [-0.65, 0.65].forEach((x) => add(cover, box(0.018, 1.8, 0.012, 0.004), 'gold', [0.78 + x, 0, f]));
+		const c = candle('gold', 0.55, 0.22, 0.22, 0.16); c.scale.z = 0.2; c.position.set(0.78, 0, f); cover.add(c);
+		g.userData.pose = (k: number) => { cover.rotation.y = -2.55 * span(0, 0.8, k); leaves.forEach((l, i) => { l.rotation.y = -(2.3 - (3 - i) * 0.16) * span(0.1 + (3 - i) * 0.07, 0.85 + (3 - i) * 0.05, k); }); const o = span(0, 0.8, k); g.position.x = 0.42 * o; g.userData.size = 1 - 0.2 * o; };
 	},
 	hourglass(g) {
-		[-1, 1].forEach((s) => { add(g, disc(0.86, 0.14), 'gold', [0, s * 1.2, 0]); add(g, disc(0.74, 0.08), 'stone', [0, s * 1.08, 0]); });
-		for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; add(g, rod(0.045, 2.2), 'gold', [Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72]); }
-		add(g, lathe([[0.12, -1.03], [0.55, -0.92], [0.6, -0.6], [0.36, -0.22], [0.06, 0], [0.36, 0.22], [0.6, 0.6], [0.55, 0.92], [0.12, 1.03]], true), 'glass');
-		add(g, new THREE.ConeGeometry(0.5, 0.5, 48), 'satin', [0, -0.76, 0]); add(g, new THREE.ConeGeometry(0.38, 0.36, 48), 'satin', [0, 0.32, 0], [Math.PI, 0, 0]); add(g, rod(0.012, 0.9), 'satin', [0, -0.2, 0]);
+		const b = new THREE.Group(); g.add(b);
+		[-1, 1].forEach((s) => { add(b, disc(0.86, 0.14), 'gold', [0, s * 1.2, 0]); add(b, disc(0.74, 0.08), 'stone', [0, s * 1.08, 0]); });
+		for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; add(b, rod(0.045, 2.2), 'gold', [Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72]); }
+		// Песок: после переворота верхний тает, нижний растёт
+		const cone = new THREE.ConeGeometry(0.5, 0.6, 48), from = add(b, cone, 'gold'), to = add(b, cone, 'gold', [0, 0, 0], [Math.PI, 0, 0]), flow = add(b, rod(0.012, 0.95), 'gold', [0, 0.42, 0]);
+		add(b, lathe([[0.12, -1.03], [0.55, -0.92], [0.6, -0.6], [0.36, -0.22], [0.06, 0], [0.36, 0.22], [0.6, 0.6], [0.55, 0.92], [0.12, 1.03]], true), 'glass');
+		g.userData.pose = (k: number) => {
+			const turn = span(0, 0.45, k), run = Math.min(1, Math.max(0, (k - 0.42) / 0.58)), a = Math.cbrt(Math.max(0.001, 1 - run * 0.9)), z = Math.cbrt(Math.max(0.001, run * 0.9));
+			b.rotation.z = Math.PI * turn; from.scale.setScalar(a); from.position.y = (turn < 1 ? -0.4 + 0.34 * turn : -0.06) - 0.3 * a; to.scale.set(z * 1.1, z * 0.8, z * 1.1); to.position.y = 1.02 - 0.24 * z; flow.visible = run > 0 && run < 1; to.visible = run > 0;
+		};
+		g.userData.rest = 0.7;
 	},
 	king(g) {
 		add(g, lathe([...chessBase, [0.22, 0.3], [0.42, 0.38], [0.42, 0.46], [0.26, 0.5], [0.4, 0.86], [0.38, 0.94], [0.12, 1.02], [0, 1.03]]), 'gold');
@@ -147,10 +160,16 @@ const make: Record<string, (g: THREE.Group) => void> = {
 	},
 	steps(g) { for (let i = 0; i < 4; i++) { const h = 1.9 - i * 0.48; add(g, box(0.6, h, 1.1, 0.02), 'stone', [-0.93 + i * 0.62, -1.05 + h / 2, 0]); add(g, box(0.6, 0.035, 1.1, 0.01), 'gold', [-0.93 + i * 0.62, -1.03 + h, 0]); } add(g, ball(0.24), 'gold', [0.31, 0.17, 0]); },
 	vault(g) {
-		add(g, disc(1.2, 0.34, 0.06), 'satin', [0, 0, 0], [H, 0, 0]); add(g, disc(0.98, 0.1, 0.03), 'stone', [0, 0, 0.18], [H, 0, 0]); add(g, ring(1.0, 0.03), 'gold', [0, 0, 0.2]);
-		for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(g, disc(0.05, 0.08, 0.015), 'gold', [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.18], [H, 0, 0]); }
-		add(g, ring(0.46, 0.04), 'gold', [0, 0, 0.42]); add(g, disc(0.14, 0.34, 0.03), 'gold', [0, 0, 0.36], [H, 0, 0]);
-		for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; add(g, rod(0.03, 0.62), 'gold', [Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0.42], [0, 0, a - H]); add(g, ball(0.06), 'gold', [Math.cos(a) * 0.63, Math.sin(a) * 0.63, 0.42]); }
+		// Рама и то, что внутри: видно, когда дверь открыта
+		add(g, ring(1.16, 0.09), 'gold', [0, 0, -0.12]); add(g, lathe([[1.12, -0.75], [1.2, -0.7], [1.2, 0], [1.1, 0], [1.1, -0.66], [0, -0.68]]), 'satin', [0, 0, -0.1], [H, 0, 0]);
+		([[-0.5, -0.25, 0.5, 'ember'], [0, -0.05, 0.75, 'stone'], [0.5, 0.25, 0.7, 'gold']] as const).forEach(([x, y, h, m]) => { const c = candle(m, h, 0.2, 0.2, 0.3); c.position.set(x, y, -0.45); g.add(c); });
+		const door = new THREE.Group(); door.position.x = -1.2; g.add(door); const d = new THREE.Group(); d.position.x = 1.2; door.add(d);
+		add(d, disc(1.2, 0.34, 0.06), 'satin', [0, 0, 0.05], [H, 0, 0]); add(d, disc(0.98, 0.1, 0.03), 'stone', [0, 0, 0.23], [H, 0, 0]); add(d, ring(1.0, 0.03), 'gold', [0, 0, 0.25]);
+		for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(d, disc(0.05, 0.08, 0.015), 'gold', [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.23], [H, 0, 0]); }
+		add(d, ring(0.86, 0.035), 'gold', [0, 0, -0.13]); for (let i = 0; i < 4; i++) add(d, rod(0.05, 0.5), 'gold', [Math.cos(i * H) * 0.8, Math.sin(i * H) * 0.8, -0.14], [0, 0, i * H - H]); add(d, disc(0.3, 0.06, 0.02), 'gold', [0, 0, -0.14], [H, 0, 0]);
+		const w = new THREE.Group(); d.add(w); add(w, ring(0.46, 0.04), 'gold', [0, 0, 0.47]); add(w, disc(0.14, 0.34, 0.03), 'gold', [0, 0, 0.41], [H, 0, 0]);
+		for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; add(w, rod(0.03, 0.62), 'gold', [Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0.47], [0, 0, a - H]); add(w, ball(0.06), 'gold', [Math.cos(a) * 0.63, Math.sin(a) * 0.63, 0.47]); }
+		g.userData.pose = (k: number) => { w.rotation.z = -7 * span(0, 0.55, k); const o = span(0.45, 1, k); door.rotation.y = -1.75 * o; g.position.x = 0.62 * o; g.userData.size = 1 - 0.26 * o; };
 	},
 	key(g) { const k = new THREE.Group(); k.rotation.z = -0.7; g.add(k); add(k, ring(0.42, 0.085), 'gold', [0, 0.82, 0]); add(k, ring(0.2, 0.04), 'gold', [0, 0.82, 0]); add(k, disc(0.14, 0.16), 'stone', [0, 0.82, 0], [H, 0, 0]); add(k, rod(0.085, 1.75), 'gold', [0, -0.5, 0]); [0.3, 0.16].forEach((y) => add(k, disc(0.17, 0.06, 0.02), 'gold', [0, y, 0])); add(k, ball(0.1), 'gold', [0, -1.38, 0]); add(k, box(0.42, 0.13, 0.08), 'gold', [0.24, -1.22, 0]); add(k, box(0.3, 0.13, 0.08), 'gold', [0.18, -0.98, 0]); add(k, box(0.42, 0.1, 0.08), 'gold', [0.24, -0.78, 0]); },
 	lens(g) { add(g, ring(0.82, 0.09), 'gold', [-0.25, 0.35, 0]); add(g, disc(0.8, 0.05, 0.02), 'glass', [-0.25, 0.35, 0], [H, 0, 0]); const h = new THREE.Group(); h.position.set(-0.25, 0.35, 0); h.rotation.z = 0.78; g.add(h); add(h, rod(0.06, 0.3), 'gold', [0, -1.0, 0]); add(h, disc(0.13, 0.1), 'gold', [0, -1.16, 0]); add(h, rod(0.115, 0.9), 'stone', [0, -1.65, 0]); add(h, disc(0.13, 0.08), 'gold', [0, -2.13, 0]); const c = candle('gold', 0.42, 0.2, 0.2, 0.2); c.position.set(-0.1, 0.36, -0.15); const d = candle('stone', 0.36, 0.16, 0.2, 0.2); d.position.set(-0.45, 0.28, -0.15); g.add(c, d); },
@@ -173,6 +192,7 @@ export const NAMES = Object.keys(make);
 export function build(name: string) {
 	const g = new THREE.Group();
 	(make[name] ?? make.candles)(g);
+	g.userData.pose?.(g.userData.rest ?? 0);
 	return g;
 }
 

@@ -12,11 +12,11 @@ const lerp = (a, b, k) => a + (b - a) * k, ease = (a, b, x) => { const k = Math.
 
 const r0 = seeded(41); let price = 0;
 const BARS = MOVES.map((v, i) => { const d = v * (i < 23 ? 1 : 0.82), o = price, c = (price += d); return { i, x: i * STEP, o, c, up: d > 0, top: Math.max(o, c), low: Math.min(o, c), hi: Math.max(o, c) + 0.8 + r0() * 2.6, lo: Math.min(o, c) - 0.8 - r0() * 3 }; });
-const END = BARS[BARS.length - 1], SUN = new T.Vector3(END.x + 70, END.top + 9, -10);
+const END = BARS[BARS.length - 1], PATH_SUN = new T.Vector3(END.x + 70, END.top + 9, -10);
 
 // Положения камеры относительно человека: [доля пути, смещение, куда смотреть]
 const KEYS = [
-	[0, [-21, 4.6, 10.5], [15.6, 1.2, -3.2]],
+	[0, [-15.5, 3.8, 9.4], [15.6, 1.4, -3.4]],
 	[0.2, [-12, 5.5, 15], [9, -3.5, -2]],
 	[0.42, [-5, 3.2, 19], [6, 0.5, -2]],
 	[0.62, [-11, 1.5, 16], [10, 2.5, -2]],
@@ -24,6 +24,18 @@ const KEYS = [
 	[1, [-10.5, 0.4, 8.2], [15, 4.6, -3.2]],
 ];
 const TALL = [[0, [-24, 5.4, 9.4], [22, 9.4, -1]], [0.2, [-13, 7, 21], [6, -1, -2]], [0.42, [-5, 5, 26], [3, 2, -2]], [0.62, [-12, 3, 22], [6, 4, -2]], [0.84, [-17, 1.5, 15], [9, 6, -2]], [1, [-14, 0.8, 11.5], [13, 6.2, -3]]];
+
+// Сцена «Где я сейчас»: низ и верх пяти свечей. Горит только текущая, остальные пустые, их ещё нет
+const PHASES = [[-3, 0], [-2.5, 1.1], [-1.9, 2.5], [-1.1, 4.1], [-0.2, 6]];
+export const phaseGap = () => (innerWidth <= 1000 ? 3.5 : 5);
+
+function phaseStones(gap, now) {
+	const out = [], r = seeded(77), q = new T.Quaternion();
+	const add = (x, y, z, w, h, d, kind, heat) => out.push({ p: new T.Vector3(x, y, z), q, dim: [w, h, d], info: [kind, r(), heat, x] });
+	PHASES.forEach(([low, top], i) => { const x = i * gap, kind = i <= now ? 1 : 3; add(x, (low + top) / 2, 0, 1.7, top - low, 1.7, kind, 1.9); add(x, top + 0.55, -0.25, 0.13, 1.1, 0.13, kind, 0.8); add(x, low - 0.5, 0, 0.13, 1, 0.13, kind, 0.8); });
+	let v = -4; for (let i = 0; i < 40; i++) { const d = (r() - 0.46) * 13, x = -90 + i * 6, z = -52 - r() * 24; add(x, v + d / 2, z, 3.6, Math.abs(d) + 2, 3.6, 2, 0); add(x, v + d / 2, z, 0.4, Math.abs(d) + 7 + r() * 8, 0.4, 2, 0); v = Math.max(-16, Math.min(12, v + d)); }
+	return out;
+}
 
 /** Все каменные части одним набором: тела, тени, обломки и дальние великаны в дымке. */
 function stones() {
@@ -50,12 +62,14 @@ function stones() {
 }
 
 export default class World {
-	constructor(gl, low) {
-		this.gl = gl; this.low = low;
+	/** now: номер текущей фазы. Если задан, строится сцена «Где я сейчас», иначе путь по свечам. */
+	constructor(gl, low, now = -1) {
+		this.gl = gl; this.low = low; this.now = now; this.gap = phaseGap();
+		const SUN = this.end = now < 0 ? PATH_SUN : new T.Vector3(this.gap * 4 + 16, 13, -46);
 		this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(36, 1, 0.5, 900);
 		this.lamp = new T.Vector3(); this.sun = new T.Vector3();
 		const sh = this.shared = { lamp: u(this.lamp), glow: u(1), eye: u(new T.Vector3()), sun: u(this.sun), sunP: u(SUN), t: u(0), mask: u(), res: u(new T.Vector2()), dawn: u(0), n3: u(noise3()) };
-		const list = stones(), g = new T.BoxGeometry(1, 1, 1, low ? 6 : 14, low ? 12 : 26, low ? 6 : 14);
+		const list = now < 0 ? stones() : phaseStones(this.gap, now), g = new T.BoxGeometry(1, 1, 1, low ? 6 : 14, low ? 12 : 26, low ? 6 : 14);
 		g.setAttribute('dim', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((s) => s.dim)), 3));
 		g.setAttribute('info', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((s) => s.info)), 4));
 		const rock = new T.ShaderMaterial({ uniforms: sh, vertexShader: HASH + `attribute vec3 dim; attribute vec4 info; varying vec3 W, P, N; varying vec4 I; varying vec3 D;
@@ -65,7 +79,14 @@ export default class World {
 				P = p; N = mat3(instanceMatrix) * n; vec4 w = instanceMatrix * vec4(p, 1.); W = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
 			fragmentShader: HASH + `precision highp sampler3D; varying vec3 W, P, N; varying vec4 I; varying vec3 D; uniform vec3 lamp, sunP, eye; uniform float glow, t, dawn; uniform sampler2D mask; uniform sampler3D n3; uniform vec2 res;
 			float H(vec3 p){ return texture(n3, p * .11).r * .62 + texture(n3, p * .37 + .3).r * .27 + texture(n3, p * 1.3 + .7).r * .11; }
-			void main(){ if (I.x > 1.5) { gl_FragColor = vec4(vec3(.004, .006, .010), 1.); return; }
+			void main(){ float m0 = smoothstep(.05, .9, texture2D(mask, gl_FragCoord.xy / res).r);
+				if (I.x > 2.5) {
+					// Пустая свеча: тёмное стекло и тонкий контур
+					vec3 a = D * .5 - abs(P); float e1 = max(min(a.x, a.y), min(max(a.x, a.y), a.z)), px = fwidth(e1) + .004; float ed = (1. - smoothstep(.02, .02 + px * 1.6, e1)) + exp(-e1 * 9.) * .16;
+					vec3 V = normalize(eye - W), n = normalize(N); float fr = pow(1. - max(dot(n, V), 0.), 3.), far = exp(-distance(W, sunP) * .02);
+					vec3 L = lamp - W; vec3 c = vec3(.007, .009, .015) + vec3(.03, .035, .055) * fr + vec3(.17, .17, .24) * ed * (.55 + 1.4 * m0) + vec3(1., .55, .25) * (far * .10 * (.3 + ed * 2.) + ed * .9 / (dot(L, L) + 3.));
+					gl_FragColor = vec4(c, 1.); return; }
+				if (I.x > 1.5) { gl_FragColor = vec4(vec3(.004, .006, .010), 1.); return; }
 				vec3 n = normalize(N), b = pow(abs(n), vec3(5.)); b /= b.x + b.y + b.z; vec3 q = P + I.y * 37.; float big = D.x > .3 ? 1. : 0.;
 				float h = H(q); vec2 e = vec2(.045, 0.); vec3 g = vec3(H(q + e.xyy), H(q + e.yxy), H(q + e.yyx)) - h; g -= n * dot(g, n); n = normalize(n - g * 4.2);
 				vec3 V = normalize(eye - W), S = normalize(sunP - W), Rf = reflect(-V, n);
@@ -76,7 +97,7 @@ export default class World {
 				float far = exp(-distance(W, sunP) * .011); c += vec3(1., .60, .28) * far * (stone * 14. * max(dot(n, S), 0.) + fr * 1.9 * pow(max(dot(Rf, S), 0.), 10.));
 				vec3 L = lamp - W; float dd = dot(L, L); c += stone * vec3(1., .47, .15) * glow * 13. * (max(dot(n, L / sqrt(dd)), 0.) + .06) / (dd + .5);
 				// Редкие трещины с жаром внутри. Под курсором разгораются
-				float m = texture2D(mask, gl_FragCoord.xy / res).r; m = smoothstep(.05, .9, m);
+				float m = m0;
 				vec2 f = b.x > .5 ? q.zy + 13. : b.y > .5 ? q.xz : q.xy; float cr = abs(fbm(f * vec2(.62, .40)) - .47); float some = smoothstep(.54 - .20 * step(1.2, I.z) - .12 * m, .76, vn(f * .55 + 21.));
 				float line = exp(-cr * 210.) * 1.5 + exp(-cr * 42.) * .085; float pulse = .75 + .25 * sin(t * .7 + I.y * 30. + W.y * .4); vec3 hot = I.x < .5 ? vec3(1., .17, .055) : vec3(.20, .80, .56);
 				float heat = I.x < .5 ? I.z : .22 + .5 * I.z; c += hot * big * line * some * pulse * heat * (1.1 + 2.6 * m); c += hot * (.004 * big + .010) * heat * (1. + 6. * m);
@@ -130,9 +151,11 @@ export default class World {
 		this.a?.depthTexture?.dispose(); [this.a, this.b, this.c, this.d, this.e].forEach((x) => x?.dispose());
 		this.a = rt(w, h, { depthBuffer: true, samples: 4 }); this.a.depthTexture = new T.DepthTexture(this.a.width, this.a.height);
 		this.b = rt(w / 2, h / 2, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.c = rt(w, h); this.d = rt(w / 4, h / 4); this.e = rt(w, h);
-		const asp = w / h; this.tall = asp < 0.9; this.cam.aspect = asp; this.cam.fov = this.tall ? 48 : 36; if (this.tall) this.cam.clearViewOffset(); else this.cam.setViewOffset(w, h, -w * 0.15, 0, w, h); this.cam.updateProjectionMatrix();
+		const asp = w / h; this.tall = asp < 0.9; this.cam.aspect = asp; this.cam.fov = this.tall ? 48 : 36; if (this.tall || this.now >= 0) this.cam.clearViewOffset(); else this.cam.setViewOffset(w, h, -w * 0.15, 0, w, h); this.cam.updateProjectionMatrix();
 		this.shared.res.value.set(w, h); this.ash.uniforms.s.value = h * 0.055; this.mix.u.px.value.set(2 / w, 2 / h); this.fluid.resize(asp); this.film.resize(w, h);
 	}
+	/** Освободить кадры, пока сцену не видно */
+	rest() { [this.a?.depthTexture, this.a, this.b, this.c, this.d, this.e].forEach((x) => x?.dispose()); }
 	auto(t) { return this.tall ? [0.55 + 0.34 * Math.sin(t * 0.36), 0.42 + 0.14 * Math.sin(t * 0.5 + 1)] : [0.62 + 0.28 * Math.sin(t * 0.3), 0.42 + 0.17 * Math.sin(t * 0.44 + 0.8)]; }
 	/** Место на пути 0..1. Человек идёт без остановок, высоту меняет широкой дугой над краем свечи. */
 	place(k, out) {
@@ -152,24 +175,44 @@ export default class World {
 		const P = (m) => K[Math.max(0, Math.min(K.length - 1, m))], S = (m) => { const a = P(m - 1), b = P(m + 1); return (b[n][j] - a[n][j]) / (b[0] - a[0]); }, a = K[i], b = K[i + 1], h = b[0] - a[0], f = (k - a[0]) / h, f2 = f * f, f3 = f2 * f;
 		return (2 * f3 - 3 * f2 + 1) * a[n][j] + (f3 - 2 * f2 + f) * h * S(i) + (3 * f2 - 2 * f3) * b[n][j] + (f3 - f2) * h * S(i + 1);
 	}
-	frame(t, dt, p, fade, target = 0) {
-		const { gl, cam } = this, sh = this.shared;
+	/** «Где я сейчас»: камера отъезжает от человека, пока свечи не встанут над подписями фаз. cols: [где первая, шаг] в долях ширины */
+	pull(t, dt, target, cols) {
+		const { cam, gap } = this; this.k += (target - this.k) * (1 - Math.exp(-dt * 3.2));
+		const e = ease(0, 1, this.k), w = 2 * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect, d = gap / (cols[1] * w), hx = this.now * gap;
+		const fx = (0.5 - cols[0]) * (d - 0.85) * w, fy = (cols[2] - 0.5) * (d - 0.85) * w / cam.aspect;
+		const near = this.tall ? [hx - 3.4, 1.5, 7.6] : [hx - 5.4, 1.7, 8.2], aim = this.tall ? [hx + 1.6, 1.3, 0] : [hx + 1.9, 1.5, 0], sx = this.look.x * 1.1 + Math.sin(t * 0.11) * 0.12, sy = this.look.y * 0.5;
+		cam.position.set(lerp(near[0], fx, e) + sx, lerp(near[1], fy, e) + sy, lerp(near[2], d, e));
+		cam.lookAt(lerp(aim[0], fx, e) + sx * 0.9 * e, lerp(aim[1], fy, e) + sy * 0.9 * e, 0);
+		cam.updateMatrixWorld(); return this.spot = (this.spot ?? new T.Vector3()).set(hx, PHASES[this.now][1] + 0.03, 0.5);
+	}
+	/** @param {[number, number, number] | null} cols */
+	frame(t, dt, p, fade, target = 0, cols = null) {
+		const { cam } = this; this.look.lerp(new T.Vector2(p.x - 0.5, p.y - 0.5), 1 - Math.exp(-dt * 1.6));
+		const at = cols ? this.pull(t, dt, target, cols) : this.lead(t, dt, target);
+		this.man.move(t, dt, at.x, at.y, at.z, cols ? 0 : at.air); this.man.rotation.y = Math.atan2(cam.position.x - at.x, cam.position.z - at.z); this.man.updateMatrixWorld(true);
+		this.paint(t, dt, p, fade, cols ? 0.35 : ease(0.55, 1, this.k), cols ? 0.12 : 0.35 * ease(0.02, 0.2, this.k) * (1 - ease(0.6, 0.9, this.k)) + 0.08);
+	}
+	/** Путь: где сейчас человек и камера */
+	lead(t, dt, target) {
+		const { cam } = this;
 		// Одна пружина ведёт и человека, и камеру. Прокрутка остановилась: дойти до ближайшей свечи
 		const span = LAST - FIRST; this.quiet = Math.abs(target - (this.seen ?? target)) > 1e-5 ? 0 : (this.quiet ?? 9) + dt; this.seen = target;
 		const goal = this.quiet > 0.22 ? Math.round(target * span) / span : target, n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n; this.kv ??= 0;
 		for (let i = 0; i < n; i++) { this.kv += ((goal - this.k) * 6.8 - this.kv * 5.2) * h; const cap = 0.14 + 0.28 * Math.abs(goal - this.k); this.kv = Math.max(-cap, Math.min(cap, this.kv)); /* далеко отстал: летит быстрее */ this.k += this.kv * h; }
 		const k = this.k = Math.min(1, Math.max(0, this.k));
-		this.look.lerp(new T.Vector2(p.x - 0.5, p.y - 0.5), 1 - Math.exp(-dt * 1.6));
 		const K = this.tall ? TALL : KEYS, mixv = (n, j) => this.rail(K, k, n, j);
 		const bx = (FIRST + k * (LAST - FIRST)) * STEP, by = this.level(k);
 		cam.position.set(bx + mixv(1, 0) + this.look.x * 1.4 + Math.sin(t * 0.09) * 0.3, by + mixv(1, 1) + this.look.y * 0.8 + Math.sin(t * 0.13) * 0.1, mixv(1, 2)); cam.lookAt(bx + mixv(2, 0) + this.look.x * 2, by + mixv(2, 1) + this.look.y, mixv(2, 2)); cam.updateMatrixWorld();
 		const at = this.place(k, (this.spot ??= new T.Vector3())), rush = ease(0.9, 3, Math.abs(this.kv) * span); this.rush = (this.rush ?? 0) + (rush - (this.rush ?? 0)) * (1 - Math.exp(-dt * 5));
 		at.y = lerp(at.y, this.crest(k), this.rush); at.air = lerp(at.air, 1, this.rush);
 		// Последнее сглаживание высоты: резкий перепад графика становится мягкой дугой
-		this.my ??= at.y; this.mv ??= 0; for (let i = 0; i < n; i++) { this.mv += ((at.y - this.my) * 180 - this.mv * 27) * h; this.my += this.mv * h; } at.y = this.my;  this.man.move(t, dt, at.x, at.y, at.z, at.air); this.man.rotation.y = Math.atan2(cam.position.x - at.x, cam.position.z - at.z); this.man.updateMatrixWorld(true);
+		this.my ??= at.y; this.mv ??= 0; for (let i = 0; i < n; i++) { this.mv += ((at.y - this.my) * 180 - this.mv * 27) * h; this.my += this.mv * h; } at.y = this.my; return at;
+	}
+	paint(t, dt, p, fade, dawn, ember) {
+		const { gl, cam } = this, sh = this.shared, SUN = this.end;
 		this.lamp.set(0, 0, 0.1).applyMatrix4(this.man.flame.matrixWorld);
 		const g = 0.9 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 12.7 + 1); sh.glow.value = g; this.man.flame.scale.set(1, 0.9 + g * 0.12, 1);
-		sh.eye.value.copy(cam.position); this.sun.copy(SUN).sub(cam.position).normalize(); sh.t.value = t; sh.dawn.value = ease(0.55, 1, k); this.ash.uniforms.ember.value = 0.35 * ease(0.02, 0.2, k) * (1 - ease(0.6, 0.9, k)) + 0.08;
+		sh.eye.value.copy(cam.position); this.sun.copy(SUN).sub(cam.position).normalize(); sh.t.value = t; sh.dawn.value = dawn; this.ash.uniforms.ember.value = ember;
 		if (p.moved) this.fluid.stroke(p.a, p.b, dt, p.auto ? 0.13 : 0.15); this.fluid.step(dt); sh.mask.value = this.fluid.mask;
 		const v = this.vol.u; v.ip.value.copy(cam.projectionMatrixInverse); v.iv.value.copy(cam.matrixWorld);
 		gl.setClearColor(0, 1); gl.setRenderTarget(this.a); gl.clear(); gl.render(this.scene, cam); gl.setRenderTarget(null);
