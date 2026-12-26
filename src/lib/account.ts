@@ -1,8 +1,15 @@
 // Счёт, как в терминале: несколько сделок сразу, маржа, своп. Чистые функции, без DOM. Тесты: tests/account.test.ts.
 import { DAY, gotOf, leftOf, resultR, toDate, type Position } from './replay.ts';
 
-/** Открытая сделка. unit: сколько долларов в 1R, base: баланс при входе, fee: накопленный своп, load: общий риск всех сделок при входе, %. */
-export interface Open extends Position { pair: string; unit: number; base: number; fee: number; load: number }
+/** Открытая сделка. unit: сколько долларов в 1R, base: баланс при входе, fee: своп и комиссия, load: общий риск всех сделок при входе, %. */
+export interface Open extends Position { id: number; pair: string; unit: number; base: number; fee: number; load: number;
+	/** Стоп, с которым сделка открылась. */
+	stop0?: number | null;
+	/** Комиссия из fee. */
+	comm?: number;
+	/** Самая плохая и самая хорошая цена за время сделки. */
+	worst?: number; best?: number;
+	tags?: string[]; note?: string; plan?: string[] }
 export interface Quote { price: number; spread: number }
 export type Quotes = (pair: string) => Quote;
 export const LEVERAGE = 100;
@@ -16,18 +23,19 @@ export const floating = (p: Open, q: Quote) => p.unit * leftOf(p) * resultR(p, q
 export const moneyOf = (p: Open, price: number, spread: number) => banked(p) + floating(p, { price, spread });
 
 export interface Account { balance: number; equity: number; margin: number; free: number; level: number | null }
-export function account(closed: number, book: Open[], quote: Quotes): Account {
+export function account(closed: number, book: Open[], quote: Quotes, leverage = LEVERAGE): Account {
 	const balance = closed + book.reduce((a, p) => a + banked(p), 0), equity = balance + book.reduce((a, p) => a + floating(p, quote(p.pair)), 0);
-	const margin = book.reduce((a, p) => a + notional(p), 0) / LEVERAGE;
+	const margin = book.reduce((a, p) => a + notional(p), 0) / leverage;
 	return { balance, equity, margin, free: equity - margin, level: margin > 0 ? equity / margin : null };
 }
-/** Цена, на которой средства всего счёта упадут до floor. Остальные сделки берём по их текущей цене. */
-export function limitAt(p: Open, closed: number, book: Open[], quote: Quotes, floor: number): number {
-	const rest = account(closed, book, quote).equity - floating(p, quote(p.pair)), room = floor - rest;
-	return p.entry + p.dir * ((room / (p.unit * leftOf(p))) * p.dist + quote(p.pair).spread);
+/** Цена инструмента, на которой средства всего счёта упадут до floor. Остальные инструменты берём по их текущей цене. null: движение этой цены счёт не меняет. */
+export function limitOn(pair: string, closed: number, book: Open[], quote: Quotes, floor: number): { price: number; dir: 1 | -1 } | null {
+	const q = quote(pair), slope = book.reduce((a, p) => a + (p.pair === pair ? (p.dir * p.unit * leftOf(p)) / p.dist : 0), 0);
+	if (Math.abs(slope) < 1e-9) return null;
+	return { price: q.price + (floor - account(closed, book, quote).equity) / slope, dir: slope > 0 ? 1 : -1 };
 }
 /** Сколько процентов баланса пропадёт, если сработают все стопы. */
-export const riskNow = (book: Open[], balance: number, quote: Quotes) => (book.reduce((a, p) => a + Math.max(0, -floating(p, { price: p.stop, spread: quote(p.pair).spread })), 0) / balance) * 100;
+export const riskNow = (book: Open[], balance: number, quote: Quotes) => (book.reduce((a, p) => a + (p.stop === null ? p.unit : Math.max(0, -floating(p, { price: p.stop, spread: quote(p.pair).spread }))), 0) / balance) * 100;
 
 // Ставки центральных банков, % в год: с какой даты действуют. Из их разницы и складывается своп
 const RATES: Record<string, [string, number][]> = {
@@ -51,8 +59,12 @@ export function swapOf(p: Open, id: string, day: number) {
 	const year = p.dir * (own - other) - (fx ? MARKUP.fx : MARKUP.cfd);
 	return (notional(p) * (year / 100) * triple) / 365;
 }
-/** Сколько лотов в таком объёме. usd: сколько долларов стоит единица базовой валюты, а у индексов единица валюты цены. */
-export function lots(id: string, volume: number, price: number, usd: number) {
-	const contract = id === 'XAUUSD' ? 100 * price : id === 'XAGUSD' ? 5000 * price : isFx(id) ? 100000 * usd : price * usd;
-	return volume / contract;
+/** Сколько долларов стоит один лот по этой цене. usd: сколько долларов стоит единица базовой валюты, а у индексов единица валюты цены. */
+export const contractOf = (id: string, price: number, usd: number) => (id === 'XAUUSD' ? 100 * price : id === 'XAGUSD' ? 5000 * price : isFx(id) ? 100000 * usd : price * usd);
+export const lots = (id: string, volume: number, price: number, usd: number) => volume / contractOf(id, price, usd);
+/** Курс доллара для объёма. У кросс-курсов и европейских индексов берём средний за годы архива, поэтому лоты примерные. */
+export function usdOf(id: string, price: number, late: boolean) {
+	if (/^[A-Z]{3}USD$/.test(id)) return price;
+	const base = id === 'GER40' || id === 'EU50' ? 'EUR' : id.slice(0, 3);
+	return ({ EUR: late ? 1.17 : 1.12, GBP: late ? 1.37 : 1.28 } as Record<string, number>)[base] ?? 1;
 }
