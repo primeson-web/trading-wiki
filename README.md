@@ -13,6 +13,7 @@ npx wrangler deploy   # деплой на Cloudflare (Workers static assets)
 
 ```bash
 npm run gen   # статьи из tools/articles_*.py + глоссарий из tools/glossary.py
+npm run objects # картинки 3D-предметов в public/obj/ из src/scripts/models.ts (нужен Chromium)
 npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium: npx playwright install chromium)
 ```
 
@@ -67,21 +68,25 @@ npm run test:prop
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
-- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без bloom, авто-понижение при низком FPS, reduced-motion = статичный кадр).
+- Первый экран: путь по японским свечам. Сцена `src/scripts/world.js` (график пути в `MOVES`, туман, лучи), человек `src/scripts/walker.js`, жидкая маска под курсором `src/scripts/fluid.ts`, связь с прокруткой `src/scripts/journey.ts`. Человек останавливается за одну свечу до вершины: победа показана как цель, не как результат.
+- Кадр для OG-картинки главной: `tools/og-scene.jpg` (снимок сцены без текста).
+- 3D-предметы: набор в `src/scripts/models.ts`, вставка через `src/components/Obj.astro` (сначала картинка, на мощных устройствах живая модель, `src/scripts/views.ts`). Предмет в шапке страницы: `src/lib/page-look.ts`.
+- Адаптивное качество 3D: `src/scripts/quality.ts` (слабые устройства без живых предметов в карточках, авто-понижение при низком FPS, reduced-motion = статичный кадр).
 
-## Игра «Выживи 30 сделок»
-- Страница `src/pages/game/index.astro`, правила `src/lib/survive.ts`, графики `src/lib/market.ts`, сцена `src/scripts/survive-chart.ts`, карточка `src/scripts/survive-card.ts`.
-- Дневные курсы до начала архива: ФРС H.10 (общественное достояние, источник указываем). Пересборка: `tools/h10.py`.
-- 5-минутные свечи `src/data/m5/`: собраны из тиков [10.5281/zenodo.7411078](https://doi.org/10.5281/zenodo.7411078) (Fatouros, Tripodi, CC BY 4.0, источник указан в игре). Архивы скачать отдельно и запустить `python3 tools/ticks.py <архивы.zip>`.
-- Индексы и золото там же: минутные CFD-котировки за 2019 год из [10.5281/zenodo.3886895](https://doi.org/10.5281/zenodo.3886895) (Spring Techno, CC BY 4.0). `python3 tools/cfd.py <папка>` сам скачает нужную часть архива (720 МБ). Список инструментов: `src/lib/instruments.ts`.
-- Новости `src/data/news.json`: `tools/news.py`.
-- Пересборка любых данных меняет рынок в старых ссылках-вызовах `?s=`.
-- Разбор ошибок `src/lib/review.ts`, индикаторы `src/lib/indicators.ts`, линии поверх графика `src/scripts/survive-over.ts`.
-- Рисование: геометрия и правка точек `src/lib/draw.ts` (тесты `tests/draw.test.ts`), палец, мышь и панель `src/scripts/survive-draw.ts`. Точка хранит время и цену, поэтому рисунок стоит на месте на любом таймфрейме. Рисунки лежат в `draw` внутри партии, стиль и магнит в `pfx-survive-draw`.
-- Вид графика (темы, цвета, угол 3D): `src/lib/look.ts`, хранится в `pfx-survive-look`.
-- В браузере игрока: `pfx-survive` (партия, v: 2), `pfx-survive-day` (график дня), `pfx-survive-log` (итоги прошлых партий), `pfx-survive-ind` (индикаторы). `trades[].r` из `pfx-survive` читает проверка готовности.
+## Игра «Выживи 30 сделок» и терминал
+- Страница `src/pages/game/index.astro`, стили `src/styles/terminal.css`, сборка экрана `src/scripts/survive.ts`.
+- Ход торговли `src/lib/engine.ts` (без DOM, тесты `tests/engine.test.ts`): часы сессии, ордера, несколько целей, безубыток, лимиты, маржа, свопы, перемотка назад. Экран узнаёт о событиях через `Event`.
+- Лента рынка и таймфреймы `src/lib/replay.ts`. Время `t` считается в пятиминутках, минута равна 0,2. Время терминала: Нью-Йорк плюс 7 часов. Свечи любого таймфрейма собираются только из прошедших минут.
+- График свой, на canvas: `src/scripts/term-chart.ts`. Чужих библиотек графиков нет. Заявка и линии: `term-order.ts`, аналитика и журнал: `term-dash.ts` и `src/lib/stats.ts`, главный экран: `term-home.ts`, элементы и значки: `term-dom.ts`.
+- Режимы (`src/lib/survive.ts`): `own` выживание, `prop` челлендж со своими лимитами, `free` своя сессия. Назад мотает только `free`, в остальных даты спрятаны до конца.
+- Минутные свечи `src/data/m1/*.bin` (gzip) и `src/data/m1.json`. Валюты 2021 и 2022 года из тиков [10.5281/zenodo.7411078](https://doi.org/10.5281/zenodo.7411078) (Fatouros, Tripodi, CC BY 4.0): архивы скачать отдельно и запустить `python3 tools/ticks.py <архивы.zip>`. За 2019 год индексы, металлы и валюты из [10.5281/zenodo.3886895](https://doi.org/10.5281/zenodo.3886895) (Spring Techno, CC BY 4.0): `python3 tools/cfd.py <папка>` сам скачает нужную часть (720 МБ) и срежет ложные котировки. Источники указаны в игре. Объёма в архивах нет.
+- Список инструментов: `src/lib/instruments.ts`. У шести пар два архива: `EURUSD` (2021 и 2022) и `EURUSD19`. Архивы вместе не торгуются. Ссылка-вызов хранит точное имя.
+- Дневные курсы до начала архива: ФРС H.10 (`tools/h10.py`). Новости `src/data/news.json`: `tools/news.py`. Пересборка данных меняет рынок в старых ссылках-вызовах `?s=`.
+- Индикаторы, формулы и виды графика: `src/lib/indicators.ts`. Время сессий и пояса: `src/lib/clock.ts`. Разбор ошибок: `src/lib/review.ts`. Счёт, маржа, свопы: `src/lib/account.ts`. Вид графика: `src/lib/look.ts`.
+- Рисование: геометрия `src/lib/draw.ts`, палец и мышь `src/scripts/survive-draw.ts`. Точка хранит время и цену, поэтому рисунок стоит на месте на любом таймфрейме.
+- В браузере игрока: `pfx-survive` (партия, v: 2, ver: 8), `pfx-survive-day` (график дня), `pfx-survive-free` (свои сессии, до 12), `pfx-survive-log` (итоги), `pfx-survive-ws` (раскладка и настройки), `-look`, `-draw`, `-sound`. Старые партии переводит `openSave`. `trades[].r` из `pfx-survive` читает проверка готовности.
 - График дня: рынок задаёт дата (`dailyOf` в `survive.ts`). Смена порядка `main` в `instruments.ts` меняет график дня.
-- `npm run check:game` проверяет, что игра не подглядывает в будущее, случайный вход не даёт преимущества, а новости стоят в свою минуту.
+- `npm run check:game` проверяет, что график не подглядывает в будущее, случайный вход не даёт преимущества, а новости стоят в свою минуту. Идёт пару минут, можно по частям: `npm run check:game -- EURUSD XAUUSD`.
 
 ## Деплой: GitHub Pages
 - Каждый пуш в `main` собирает и публикует сайт (`.github/workflows/deploy.yml`) на https://primeson-web.github.io/trading-wiki/

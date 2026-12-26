@@ -1,12 +1,12 @@
 /* Раздел «Проп-фирмы». Красное: сколько можно потерять. Зелёное: сколько нужно заработать. */
-:root { --f-bull: #19d38f; --f-bear: #ff4d5e; --f-day: #ff9aa4; --f-gold: #ffd166; --f-pit: #0a1019; }
-:root[data-theme='light'] { --f-bull: #0a9a6c; --f-bear: #d92f43; --f-day: #ef8b96; --f-gold: #8a5a00; --f-pit: #eef2f6; }
-.firms { --h: 'Unbounded Variable', system-ui, sans-serif; color: var(--sl-color-gray-2); font-variant-numeric: tabular-nums; }
+:root { --f-bull: #48b795; --f-bear: #e0583f; --f-day: #f0a596; --f-gold: #f2b86f; --f-pit: #171822; --f-on: #14141c; }
+:root[data-theme='light'] { --f-bull: #2f9576; --f-bear: #cc4830; --f-day: #eb9d8d; --f-gold: #8a4c10; --f-pit: #edecf1; --f-on: #fdfdfe; }
+.firms { --h: var(--pfx-serif); color: var(--sl-color-gray-2); font-variant-numeric: tabular-nums; }
 .firms :is(p, h2, h3, ul, ol, dl, dd, fieldset) { margin: 0; padding: 0; border: 0; }
 .firms :is(button, a, select):focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
 .firms a { color: var(--sl-color-text-accent); }
 .firms .lead { font-size: var(--sl-text-lg); line-height: 1.5; }
-.firms h2 { font-family: var(--h); font-size: var(--sl-text-xl); line-height: 1.2; margin-top: 3rem; color: var(--sl-color-white); }
+.firms h2 { font-family: var(--h); font-weight: 300; letter-spacing: -0.025em; font-size: var(--sl-text-2xl); line-height: 1.2; margin-top: 3rem; color: var(--sl-color-white); }
 .firms section > h2 + p { margin-top: 0.6rem; }
 .firms .fine, .firms .note { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
 .firms > .fine { margin-top: 1rem; }
@@ -16,10 +16,10 @@
 .firms .bar { display: flex; flex-wrap: wrap; gap: 0.9rem 1.75rem; margin-top: 1.5rem; align-items: end; }
 .firms fieldset { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 .firms legend { padding: 0; margin-bottom: 0.35rem; font-size: var(--sl-text-sm); }
-.firms button { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; min-width: 44px; padding: 0 0.8rem; border: 0; border-radius: 0.6rem; background: var(--f-pit); color: var(--sl-color-gray-1); cursor: pointer; }
-.firms button[aria-pressed='true'] { background: var(--sl-color-white); color: var(--sl-color-black); }
+.firms button { font: inherit; font-size: 15px; font-weight: 400; min-height: 44px; min-width: 44px; padding: 0 0.8rem; border: 0; border-radius: 6px; background: var(--f-pit); color: var(--sl-color-gray-1); cursor: pointer; }
+.firms button[aria-pressed='true'] { background: var(--sl-color-accent); color: var(--f-on); font-weight: 500; }
 .firms .bar label { font-size: var(--sl-text-sm); display: grid; gap: 0.35rem; }
-.firms select { font: inherit; font-size: 16px; min-height: 44px; padding: 0 0.7rem; border-radius: 0.6rem; border: 0; background: var(--f-pit); color: var(--sl-color-white); }
+.firms select { font: inherit; font-size: 16px; min-height: 44px; padding: 0 0.7rem; border-radius: 6px; border: 0; background: var(--f-pit); color: var(--sl-color-white); }
 .firms .note { margin-top: 1.25rem; }
 
 .firms .list { list-style: none; margin-top: 0.5rem; }
@@ -27,10 +27,10 @@
 .firms .list a { display: block; padding: 1.35rem 0 1.4rem; color: inherit; text-decoration: none; }
 .firms .list a:hover h3 { color: var(--sl-color-text-accent); }
 .firms .list header { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
-.firms .list h3 { font-family: var(--h); font-size: 1.15rem; line-height: 1.25; color: var(--sl-color-white); }
+.firms .list h3 { font-family: var(--h); font-weight: 400; letter-spacing: -0.02em; font-size: 1.35rem; line-height: 1.25; color: var(--sl-color-white); }
 .firms .list header p, .firms .cost span { font-size: var(--sl-text-sm); }
 .firms .cost { text-align: right; flex: none; display: grid; }
-.firms .cost b { font-family: var(--h); font-size: 1.5rem; line-height: 1.1; color: var(--sl-color-white); }
+.firms .cost b { font-family: var(--h); font-weight: 300; letter-spacing: -0.025em; font-size: 1.9rem; line-height: 1.1; color: var(--sl-color-white); }
 .firms .cost span { font-size: 13px; color: var(--sl-color-gray-3); }
 .firms .trail { margin-top: 0.6rem; font-size: var(--sl-text-sm); color: var(--f-gold); }
 
@@ -44,7 +44,7 @@
 .firms .co-l div { display: grid; }
 .firms .co-l .day { text-align: center; }
 .firms .co-l .goal { text-align: right; }
-.firms .co-l b { font-size: 1.05rem; color: var(--sl-color-white); }
+.firms .co-l b { font-weight: 500; font-size: 1.05rem; color: var(--sl-color-white); }
 .firms .co-l span { font-size: 13px; line-height: 1.3; }
 .firms .co-l div > span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--c); }
 .firms .co-l .max { --c: var(--f-bear); } .firms .co-l .day { --c: var(--f-day); } .firms .co-l .goal { --c: var(--f-bull); }
@@ -52,12 +52,12 @@
 .firm .back { font-size: var(--sl-text-sm); margin-bottom: 0.5rem; }
 .firm .back a { display: inline-block; padding: 0.6rem 0; }
 .firm .bar { margin-top: 0.5rem; }
-.firm .board { margin-top: 1.25rem; border-radius: 1.1rem; background: var(--f-pit); overflow: hidden; }
+.firm .board { margin-top: 1.25rem; border-radius: 6px; background: var(--f-pit); overflow: hidden; }
 .firm .board header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 0.75rem; padding: 1.1rem 1.1rem 0.9rem; }
 .firm .board header div { display: grid; }
-.firm .board header b { font-family: var(--h); font-size: 2rem; line-height: 1.1; color: var(--sl-color-white); }
+.firm .board header b { font-family: var(--h); font-weight: 200; letter-spacing: -0.03em; font-size: 2.75rem; line-height: 1.1; color: var(--sl-color-white); }
 .firm .board header button { background: var(--sl-color-gray-5); }
-.firm .board header button[aria-pressed='true'] { background: var(--sl-color-white); }
+.firm .board header button[aria-pressed='true'] { background: var(--sl-color-accent); }
 .firm .board > p { padding: 1rem 1.1rem 1.15rem; color: var(--sl-color-white); }
 .firm .board > .soon { padding-top: 0; }
 .firm .soon, .firm dl small.soon { color: var(--f-gold); }
@@ -72,13 +72,13 @@
 .firm .pic .l-eq { stroke: var(--sl-color-white); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .firm .marks { position: relative; }
 .firm .marks div { position: absolute; left: 0; right: 0.6rem; transform: translateY(-50%); padding-left: 0.6rem; border-left: 4px solid var(--c, var(--sl-color-gray-3)); display: grid; line-height: 1.2; }
-.firm .marks b { font-size: 1.05rem; color: var(--sl-color-white); } .firm .marks span { font-size: 13px; }
+.firm .marks b { font-weight: 500; font-size: 1.05rem; color: var(--sl-color-white); } .firm .marks span { font-size: 13px; }
 .firm .marks .goal { --c: var(--f-bull); } .firm .marks .day { --c: var(--f-day); } .firm .marks .max { --c: var(--f-bear); }
 
 .firm dl { margin-top: 0.75rem; }
 .firm dl div { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; padding: 0.8rem 0; border-top: 1px solid var(--sl-color-gray-5); }
 .firm dt { color: var(--sl-color-gray-1); }
-.firm dd { color: var(--sl-color-white); font-weight: 700; }
+.firm dd { color: var(--sl-color-white); font-weight: 500; }
 .firm dl small { display: block; margin-top: 0.15rem; font-size: 13px; font-weight: 400; line-height: 1.35; color: var(--sl-color-gray-3); }
 .firm .src { display: inline-block; padding: 0.6rem 0; }
 .firm .prices { list-style: none; margin: 1rem 0 0.75rem; display: grid; gap: 0.5rem; }
@@ -86,8 +86,8 @@
 .firm .prices i { height: 18px; border-radius: 4px; background: var(--f-pit); overflow: hidden; }
 .firm .prices u { display: block; height: 100%; background: var(--sl-color-gray-3); }
 .firm .prices b { text-align: right; color: var(--sl-color-white); }
-.firm .prices .on u { background: var(--sl-color-white); } .firm .prices .on span { color: var(--sl-color-white); font-weight: 700; }
-.firms .go { display: inline-block; margin-top: 2.5rem; padding: 0.85rem 1.2rem; border-radius: 0.7rem; background: var(--sl-color-white); color: var(--sl-color-black); font-weight: 700; text-decoration: none; }
+.firm .prices .on u { background: var(--sl-color-accent); } .firm .prices .on span { color: var(--sl-color-white); font-weight: 700; }
+.firms a.go { display: inline-block; margin-top: 2.5rem; padding: 0.85rem 1.2rem; border-radius: 6px; background: var(--sl-color-accent); color: var(--f-on); font-weight: 500; text-decoration: none; }
 @media (prefers-reduced-motion: no-preference) {
 	.firm .pic .l-eq { stroke-dasharray: 1; animation: f-draw 1s ease-out; }
 	@keyframes f-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

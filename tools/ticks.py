@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Тики → 5-минутные свечи для игры: src/data/m5/<ПАРА>.bin + src/data/m5.json.
+"""Тики → минутные свечи для игры: src/data/m1/<ПАРА>.bin + src/data/m1.json.
 
 Источник: Fatouros G., Tripodi K. «High frequency (tick data) of historical FOREX prices»,
 Zenodo, 2022, DOI 10.5281/zenodo.7411078 (версия 1.0.0), лицензия CC BY 4.0 (автора указываем в игре).
@@ -10,7 +10,7 @@ Zenodo, 2022, DOI 10.5281/zenodo.7411078 (версия 1.0.0), лицензия 
 CPI и решениях ФРС, в том числе в неделю, когда Европа уже перевела часы, а США ещё нет (--probe).
 Время в файлах игры: «терминальное», Нью-Йорк + 7 часов, поэтому день закрывается в 17:00 Нью-Йорка.
 """
-import argparse, datetime as dt, json, multiprocessing, pathlib, re, sys, zipfile
+import argparse, datetime as dt, gzip, json, multiprocessing, pathlib, re, sys, zipfile
 
 PAIRS = {"EURUSD": (1e5, 10), "GBPUSD": (1e5, 14), "USDJPY": (1e3, 12), "AUDUSD": (1e5, 13), "EURCHF": (1e5, 16), "EURCAD": (1e5, 22)}  # множитель, спред в пунктах (условный)
 EPOCH = dt.datetime(1970, 1, 1)
@@ -42,7 +42,7 @@ def read_pair(job):
                     b = slot.get(k)
                     if b is None:
                         if not line[:1].isdigit(): continue
-                        t = (shift(line[:10].decode(), int(line[11:13])) + int(line[14:16])) // 5
+                        t = (shift(line[:10].decode(), int(line[11:13])) + int(line[14:16]))
                         b = slot[k] = seen.setdefault(t, [])
                     x = float(line[20:line.index(b",", 20)])
                     rows += 1
@@ -70,25 +70,25 @@ def varint(buf, n):
     buf.append(n)
 zz = lambda n: n << 1 if n >= 0 else (-n << 1) - 1
 
-def save(pair, b, scale, spread):
-    """{5-минутка: [o, h, l, c] целыми} → файл инструмента и его строка в m5.json. Остальные инструменты не трогает."""
+def save(pair, b, scale, spread, jump=0.05):
+    """{минута: [o, h, l, c] целыми} → файл инструмента и его строка в m1.json. Остальные инструменты не трогает."""
     data = pathlib.Path(__file__).parent.parent / "src/data"
-    (data / "m5").mkdir(exist_ok=True)
+    (data / "m1").mkdir(exist_ok=True)
     ts = sorted(b)
     buf, prev_t, prev_c, clean = bytearray(), ts[0] - 1, b[ts[0]][0], 0
     for t in ts:
         o, h, l, c = b[t]
-        if max(h, o) > prev_c * 1.05 or min(l, o) < prev_c * 0.95: clean += 1; continue  # сбойный тик
+        if max(h, o) > prev_c * (1 + jump) or min(l, o) < prev_c * (1 - jump): clean += 1; continue  # сбойный тик
         for v in (t - prev_t, zz(o - prev_c), h - max(o, c), min(o, c) - l, zz(c - o)): varint(buf, v)
         prev_t, prev_c = t, c
-    (data / "m5" / f"{pair}.bin").write_bytes(buf)
-    path = data / "m5.json"
+    (data / "m1" / f"{pair}.bin").write_bytes(gzip.compress(bytes(buf), 9, mtime=0))  # браузер распакует сам: DecompressionStream
+    path = data / "m1.json"
     meta = json.loads(path.read_text()) if path.exists() else []
     row = dict(pair=pair, scale=int(scale), spread=spread, t0=ts[0], first=b[ts[0]][0], n=len(ts) - clean)
     if any(m["pair"] == pair for m in meta): meta = [row if m["pair"] == pair else m for m in meta]
     else: meta.append(row)
     path.write_text(json.dumps(meta, indent="\t") + "\n")
-    print(pair, len(ts), "свечей,", clean, "сбойных,", len(buf) // 1024, "КБ", EPOCH + dt.timedelta(minutes=ts[0] * 5), "…", EPOCH + dt.timedelta(minutes=ts[-1] * 5))
+    print(pair, len(ts), "свечей,", clean, "сбойных,", len(buf) // 1024, "КБ", EPOCH + dt.timedelta(minutes=ts[0]), "…", EPOCH + dt.timedelta(minutes=ts[-1]))
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("--ny-offset", type=int, default=6); a.add_argument("--probe", action="store_true"); a.add_argument("--only"); a.add_argument("zips", nargs="+")
@@ -100,14 +100,14 @@ def main():
         news = [n for n in json.loads((data / "news.json").read_text()) if n["kind"] == "nfp"]
         eu = bars["EURUSD"]
         for off in range(-12, 13):
-            r = [eu[k][1] - eu[k][2] for n in news if (k := n["t"] + off * 12) in eu]
+            r = [eu[k][1] - eu[k][2] for n in news if (k := (n["t"] + off * 12) * 5) in eu]
             print(f"{off:+d} ч: {len(r)} дней, средний размах {sum(r) / max(len(r), 1) / 10:.1f} пипса")
         return
     for pair, b in bars.items():
-        ts = sorted(t for t in b if (t // 288 + 3) % 7 < 5)  # без выходных
+        ts = sorted(t for t in b if (t // 1440 + 3) % 7 < 5)  # без выходных
         if not ts: continue
         # У EUR/USD в архиве нет 29.01–06.03.2022: обрываем ленту на дыре длиннее пяти дней
-        hole = next((i for i in range(1, len(ts)) if ts[i] - ts[i - 1] > 5 * 288), len(ts))
+        hole = next((i for i in range(1, len(ts)) if ts[i] - ts[i - 1] > 5 * 1440), len(ts))
         ts = ts[:hole]
         save(pair, {t: b[t] for t in ts}, *PAIRS[pair])
 

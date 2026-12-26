@@ -3,6 +3,7 @@
 import { chromium } from 'playwright';
 import { readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { lookOf } from '../src/lib/page-look.ts';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const DOCS = join(ROOT, 'src/content/docs');
@@ -25,48 +26,36 @@ const pages = walk(DOCS).map((p) => {
 	const sec = (src.match(/^section:\s*(\w+)/m) || [])[1];
 	const parts = id.split('/');
 	const label = sec ? `Вики · ${SECTIONS[sec]}` : parts[0] === 'wiki' ? 'Вики' : 'primeson fx';
-	return { id, title, label };
+	return { id, title, label, look: lookOf(id, sec) };
 });
-pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек' });
-pages.push({ id: 'firms', title: 'Проп-фирмы: цены и правила', label: 'Что сколько стоит и что можно потерять' });
-pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках' });
+pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек', look: 'candles' });
+pages.push({ id: 'firms', title: 'Проп-фирмы: цены и правила', label: 'Что сколько стоит и что можно потерять', look: 'vault' });
+pages.push({ id: 'game', title: 'Выживи 30 сделок', label: 'Игра на исторических графиках', look: 'vault' });
 
-const fonts = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-cyrillic-wght-normal.woff2`)).toString('base64'));
-const latin = ['unbounded', 'manrope'].map((n) => readFileSync(join(ROOT, `node_modules/@fontsource-variable/${n}/files/${n}-latin-wght-normal.woff2`)).toString('base64'));
+const font = (pkg, file) => readFileSync(join(ROOT, `node_modules/${pkg}/files/${file}.woff2`)).toString('base64');
+const [cyr, lat] = ['cyrillic', 'latin'].map((s) => font('@fontsource-variable/geologica', `geologica-${s}-wght-normal`));
+// Кадр первого экрана для главной
+const scene = `data:image/jpeg;base64,${readFileSync(join(ROOT, 'tools/og-scene.jpg')).toString('base64')}`;
+const obj = (n) => `data:image/webp;base64,${readFileSync(join(ROOT, `public/obj/${n}.webp`)).toString('base64')}`;
 
-// Декоративные свечи справа: детерминированные, не котировки.
-function candles() {
-	let s = '';
-	let p = 300;
-	for (let i = 0; i < 26; i++) {
-		const o = p;
-		p += Math.sin(i * 0.7) * 22 + Math.sin(i * 2.3) * 12 - 3;
-		const c = p;
-		const up = c < o; // ось Y вниз
-		const top = Math.min(o, c), h = Math.max(Math.abs(c - o), 4);
-		const x = 730 + i * 17.5;
-		const col = up ? '#19d38f' : '#ff4d5e';
-		s += `<rect x="${x + 5}" y="${top - 14}" width="2" height="${h + 28}" fill="${col}" opacity=".7"/><rect x="${x}" y="${top}" width="12" height="${h}" rx="2" fill="${col}"/>`;
-	}
-	return s;
-}
-
-const html = (pg) => `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:U;src:url(data:font/woff2;base64,${fonts[0]})}@font-face{font-family:U;src:url(data:font/woff2;base64,${latin[0]})}
-@font-face{font-family:M;src:url(data:font/woff2;base64,${fonts[1]})}@font-face{font-family:M;src:url(data:font/woff2;base64,${latin[1]})}
-body{margin:0;width:1200px;height:630px;background:radial-gradient(ellipse at 80% 60%,#0c2a22,#05070b 60%);color:#e8edf5;font-family:M;overflow:hidden;position:relative}
-svg{position:absolute;inset:0;opacity:.55;filter:drop-shadow(0 0 12px #19d38f66)}
-.c{position:absolute;left:72px;top:64px;bottom:64px;width:610px;display:flex;flex-direction:column}
-.l{font-size:24px;color:#8b97a8;letter-spacing:.04em}
-h1{font-family:U;font-weight:700;font-size:${pg.title.length > 40 ? 52 : 64}px;line-height:1.08;letter-spacing:-.02em;margin:auto 0}
-.b{font-family:U;font-weight:700;font-size:30px}.b span{color:#19d38f}
-</style></head><body><svg viewBox="0 0 1200 630">${candles()}</svg><div class="c"><div class="l">${pg.label}</div><h1>${pg.title}</h1><div class="b">primeson fx<span>.</span></div></div></body></html>`;
+const html = (pg) => {
+const name = pg.look ?? 'candles';
+return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${cyr});unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}@font-face{font-family:G;font-weight:100 900;src:url(data:font/woff2;base64,${lat});unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+body{margin:0;width:1200px;height:630px;background:${pg.id === 'index' ? `url(${scene}) center/cover` : 'radial-gradient(circle at 80% 32%,#6b4c39,#2b2632 38%,#0f1018 72%)'};color:#eceaf0;font-family:G;font-weight:300;overflow:hidden;position:relative}
+img{position:absolute;right:-20px;top:45px;width:540px;height:540px}
+.c{position:absolute;left:64px;top:56px;bottom:56px;width:${pg.id === 'index' ? 500 : 640}px;display:flex;flex-direction:column}
+.l{font-size:25px;color:#b9b7c6}
+h1{font-weight:200;font-size:${pg.title.length > 40 ? 52 : 66}px;line-height:1.14;letter-spacing:-.035em;margin:auto 0}
+.b{font-size:28px;color:#f2b86f}
+</style></head><body><img src="${obj(name)}"${pg.id === 'index' ? ' hidden' : ''}><div class="c"><div class="l">${pg.label}</div><h1>${pg.title}</h1><div class="b">primeson fx</div></div></body></html>`;
+};
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 for (const pg of pages) {
 	await page.setContent(html(pg));
-	await page.evaluate(() => document.fonts.ready);
+	await page.evaluate(async () => { await document.fonts.ready; await document.images[0].decode(); });
 	await page.screenshot({ path: join(OUT, `${pg.id.replaceAll('/', '--')}.png`) });
 }
 await browser.close();

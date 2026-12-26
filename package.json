@@ -12,11 +12,13 @@
     "test:prop": "node --test tools/prop-rules.test.mjs",
     "test": "node --test tests/*.test.ts",
     "og": "node tools/og.mjs",
+    "objects": "node tools/objects.mjs",
     "check:game": "node tools/check-game.mjs",
     "gen": "python3 tools/gen_articles.py && python3 tools/glossary.py"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
+    "@fontsource-variable/geologica": "^6.0.0",
     "@fontsource-variable/manrope": "^5.3.0",
     "@fontsource-variable/unbounded": "^5.3.0",
     "astro": "^7.4.14",
