@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exitOnFill, fillOn, firstFill, gotOf, kindAt, leftOf, takeOn, totalR, type Order, type Position } from '../src/lib/replay.ts';
+import { exitOnFill, fillOn, firstFill, gotOf, kindAt, leftOf, reached, totalR, type Order, type Position } from '../src/lib/replay.ts';
 
 const bar = (o: number, h: number, l: number, c: number) => ({ o, h, l, c });
-const pos = (x: Partial<Position> = {}): Position => ({ dir: 1, entry: 100, stop: 98, target: 104, dist: 2, risk: 1, open: 0, ...x });
-const order = (x: Partial<Order>): Order => ({ id: 1, dir: 1, kind: 'limit', at: 100, stop: 98, target: 104, risk: 1, ...x });
+const pos = (x: Partial<Position> = {}): Position => ({ dir: 1, entry: 100, stop: 98, target: 104, dist: 2, risk: 1, t0: 0, ...x });
+const order = (x: Partial<Order>): Order => ({ id: 1, dir: 1, kind: 'limit', at: 100, stop: 98, target: 104, ...x });
 
 test('вид ордера зависит от того, с какой стороны цена', () => {
 	assert.equal(kindAt(1, 99, 100), 'limit'); assert.equal(kindAt(1, 101, 100), 'stop');
@@ -38,15 +38,14 @@ test('свеча входа: пробой из-за стопа не считае
 	assert.equal(exitOnFill(pos(), 'stop', bar(99, 104.2, 98.5, 103))!.kind, 'target');
 });
 test('частичное закрытие складывается в один результат', () => {
-	const p = pos({ parts: [{ share: 0.5, r: 1, price: 102, i: 1, t: 1 }, { share: 0.25, r: 2, price: 104, i: 2, t: 2 }] });
+	const p = pos({ parts: [{ share: 0.5, r: 1, price: 102, t: 1 }, { share: 0.25, r: 2, price: 104, t: 2 }] });
 	assert.equal(leftOf(p), 0.25); assert.equal(gotOf(p), 1);
 	assert.equal(totalR(p, 98, 0), 0.75);
 	assert.equal(totalR(pos(), 98, 0), -1);
 });
-test('закрытие части на уровне и на разрыве', () => {
-	const p = pos({ take: { v: 102, share: 0.5 } });
-	assert.equal(takeOn(p, bar(101, 101.9, 100, 101)), null);
-	assert.equal(takeOn(p, bar(101, 102.5, 100, 101)), 102);
-	assert.equal(takeOn(p, bar(103, 103.5, 102.5, 103)), 103);
-	assert.equal(takeOn(pos(), bar(103, 103.5, 102.5, 103)), null);
+test('цель на уровне и на разрыве', () => {
+	assert.equal(reached(1, 102, bar(101, 101.9, 100, 101)), null);
+	assert.equal(reached(1, 102, bar(101, 102.5, 100, 101)), 102);
+	assert.equal(reached(1, 102, bar(103, 103.5, 102.5, 103)), 103);
+	assert.equal(reached(-1, 100, bar(101, 101.5, 99.5, 101)), 100);
 });

@@ -1,28 +1,28 @@
 ---
-import '@fontsource-variable/unbounded';
 import '@fontsource-variable/manrope';
+import '../../styles/terminal.css';
 import { BRAND } from '../../consts';
-import { RISKS, MODES, TOTAL } from '../../lib/survive';
-import { INDICATORS } from '../../lib/indicators';
-import { COLORS, TOOLS } from '../../lib/draw';
-import { THEMES } from '../../lib/look';
-const ICON = { draw: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', undo: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', redo: 'm16 5 4 4-4 4M20 9H10a5 5 0 0 0 0 10h3', magnet: 'M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4', again: 'M4 11a7 7 0 0 1 12-4l3 3M19 5v5h-5M20 13a7 7 0 0 1-12 4l-3-3M5 19v-5h5', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3', hide: 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 4l16 16', copy: 'M8 8h11v11H8zM5 15V5h10', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', back: 'M15 5l-7 7 7 7' };
-import { TFS } from '../../lib/replay';
+import { COLORS } from '../../lib/draw';
 import { INSTRUMENTS } from '../../lib/instruments';
+import { ICONS } from '../../scripts/term-dom';
 
-const title = `Игра «Выживи 30 сделок» | ${BRAND}`;
-const description = 'Листай настоящий рынок свеча за свечой, от месяца до 5 минут, с новостями. Сам решай, входить или ждать. Доживёт ли счёт до тридцатой сделки?';
+const title = `Повтор рынка и игра «Выживи 30 сделок» | ${BRAND}`;
+const description = 'Листай настоящий рынок по свечам, ставь ордера, рисуй на графике, разбирай ошибки. Доживёт ли счёт до тридцатой сделки?';
 const B = import.meta.env.BASE_URL.replace(/\/$/, '');
 const canonical = new URL(`${B}/game/`, Astro.site);
 const og = new URL(`${B}/og/game.png`, Astro.site);
-const ru = (n: number) => String(n).replace('.', ',');
+const main = INSTRUMENTS.filter((m) => m.main), more = INSTRUMENTS.filter((m) => !m.main);
+// Рисунок на карточке, не котировки
+const path = [70, 64, 72, 60, 52, 58, 44, 50, 62, 78, 84, 72, 76, 60, 48, 40, 46, 30, 36, 24, 34, 42, 28, 22, 30, 18];
+const art = path.slice(1).map((c, i) => { const o = path[i]; return [i * 12.6 + 6, o, c, Math.min(o, c) - 3 - ((i * 7) % 6), Math.max(o, c) + 3 + ((i * 5) % 7)]; });
+const tip = (t: string) => ({ title: t, 'aria-label': t });
 ---
 
 <!doctype html>
 <html lang="ru">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonical} />
@@ -35,540 +35,150 @@ const ru = (n: number) => String(n).replace('.', ',');
 		<meta property="og:image:height" content="630" />
 		<meta property="og:locale" content="ru_RU" />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="theme-color" content="#05070b" />
+		<meta name="theme-color" content="#0f1217" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 	</head>
 	<body>
 		<main class="game" data-phase="intro">
-			<header class="g-top">
-				<a class="logo" href="/">{BRAND}<span>.</span></a>
-				<div class="g-tabs"><div data-g="tabs" role="group" aria-label="Инструменты"></div><button type="button" class="t-add" data-act="market" aria-label="Добавить инструмент" title="Добавить инструмент">+</button></div>
-				<div class="g-hud">
-					<span class="g-count"><b data-g="n">0</b><span data-g="of">/{TOTAL}</span></span>
-					<button type="button" class="g-menu" data-act="menu">Меню</button>
-				</div>
-			</header>
-
-			<div class="g-tfs" role="group" aria-label="Таймфрейм">
-				{TFS.map((t) => <button type="button" data-tf={t.id}>{t.name}</button>)}
-				<button type="button" class="alt" data-act="view" data-g="view" aria-label="Сменить вид графика">2D</button>
-				<button type="button" class="alt" data-act="two" data-g="two" aria-label="Два графика на экране" title="Два графика"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM12 5v14" /></svg></button>
-			</div>
-
-			<section class="g-stage" aria-label="График">
-				<div class="g-panes">
-					<div class="g-pane act">
-						<canvas data-g="canvas" class="c3" aria-hidden="true"></canvas>
-						<canvas data-g="canvas2" class="c2" aria-hidden="true"></canvas>
-						<canvas data-g="over" class="over" aria-hidden="true"></canvas>
-						<div class="g-axis" data-g="axis" aria-hidden="true"></div>
-						<div class="g-dots" data-g="dots"></div>
-						<div class="g-tags" data-g="tags" aria-hidden="true"></div>
-						<button type="button" class="g-acc" data-act="terminal" aria-label="Счёт, сделки и ордера">
-							<b data-g="eq">10 000 $</b> <span data-g="ch"></span>
-							<span class="g-life" data-g="life"><i></i></span>
-							<small data-g="left"></small><br /><small data-g="left2"></small>
-						</button>
-						<div class="g-when"><b data-g="pair"></b><small data-g="clock"></small></div>
-						<b class="g-tf" aria-hidden="true"></b>
-						<button type="button" class="g-tool" data-act="tools" aria-label="Индикаторы и вид графика"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10" /><path d="M3 21h18" stroke-dasharray="2 3.5" /></svg></button>
-						<button type="button" class="g-tool g-pencil" data-act="draw" aria-label="Рисовать на графике"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.draw} /></svg></button>
-						<button type="button" class="g-back" data-act="account" data-g="back" hidden></button>
-						<button type="button" class="g-livebtn g-auto" data-act="auto" data-g="auto" hidden>Автомасштаб</button>
-						<button type="button" class="g-livebtn live-btn" data-act="live" data-g="live-btn" hidden>К текущей цене →</button>
-					</div>
-					<div class="g-pane g-second" aria-label="Второй график">
-						<canvas class="c3" aria-hidden="true"></canvas>
-						<canvas class="c2" aria-hidden="true"></canvas>
-						<canvas class="over" aria-hidden="true"></canvas>
-						<div class="g-axis" aria-hidden="true"></div>
-						<div class="g-dots"></div>
-						<div class="g-tags" aria-hidden="true"></div>
-						<b class="g-tf" aria-hidden="true"></b>
-						<button type="button" class="g-livebtn g-auto" data-act="auto" hidden>Автомасштаб</button>
-						<button type="button" class="g-livebtn live-btn" data-act="live" hidden>К текущей цене →</button>
-					</div>
-				</div>
-				<canvas class="g-loupe" data-g="loupe" aria-hidden="true" hidden></canvas>
-				<div class="g-hint" data-g="d-hint" hidden><span data-g="d-hint-t" role="status"></span><button type="button" data-act="d-cancel" aria-label="Убрать инструмент">✕</button></div>
-				<div class="g-toast" data-g="toast" role="status"></div>
-				<div class="g-flash" aria-hidden="true"></div>
-			</section>
-
-			<div class="g-cells" data-g="cells" aria-hidden="true">{Array.from({ length: TOTAL }, () => <i />)}</div>
-
-			<section class="g-panel">
-				<div class="p p-intro">
+			<section class="home" aria-label="Начало">
+				<header><a class="logo" href="/">{BRAND}</a><a href="/tools/">Инструменты</a><a href="/start/">Учиться</a></header>
+				<div class="home-top">
 					<h1>Выживи 30&nbsp;сделок</h1>
-					<p class="lead">Настоящий рынок, свеча за свечой. Входить или ждать, решаешь только ты. В конце увидишь, какие ошибки стоили денег.</p>
-					<p class="invite" data-g="invite" hidden>Тебе бросили вызов: рынок начнётся с того же места, что у друга.</p>
-					<p class="invite" data-g="err" hidden>Котировки не загрузились. Проверь интернет и попробуй ещё раз.</p>
+					<p class="lead">Настоящий рынок, свеча за свечой, и терминал, как у взрослых. Входить или ждать, решаешь только ты. В конце увидишь, какие ошибки стоили денег.</p>
+					<p class="invite" data-g="invite" hidden></p>
+					<p class="invite bad" data-g="err" role="alert" hidden>Котировки не загрузились. Проверь интернет и попробуй ещё раз.</p>
 					<noscript><p class="invite">Для игры нужен JavaScript.</p></noscript>
-					<button type="button" class="big go" data-act="resume" data-g="resume" hidden>Продолжить</button>
-					<button type="button" class="day" data-act="daily"><b data-g="day-t">График дня</b><span data-g="day-s"></span><i data-g="day-run"></i></button>
-					<fieldset class="pairs"><legend>С чего начнёшь. Остальное добавишь прямо в игре</legend>
-						{INSTRUMENTS.filter((m) => m.main).map((m, i) => <label title={m.note}><input type="radio" name="pair" value={m.id} checked={i === 0} /><span>{m.name}</span></label>)}
-						<details class="more-pairs" data-g="more"><summary>Ещё инструменты</summary><div>{INSTRUMENTS.filter((m) => !m.main).map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
-					</fieldset>
-					<div class="modes">
-						<button type="button" data-act="own"><b>{MODES.own.name}</b><span>{MODES.own.rule}</span></button>
-						<button type="button" data-act="prop"><b>{MODES.prop.name}</b><span>{MODES.prop.rule}</span></button>
-					</div>
-					<details>
-						<summary>Как устроена игра</summary>
-						<p>Котировки настоящие. Валюты: 2019 год и с марта 2021 по март 2022 (EUR/USD по январь 2022), какой из двух архивов выпадет, решает случай. GBP/JPY, EUR/JPY, USD/CAD, индексы, золото и серебро: 2019 год. Какой это был день, узнаешь в конце. Время как в терминале: Нью-Йорк плюс 7 часов.</p>
-						<p>Валюты 2021 и 2022 года: Fatouros G., Tripodi K., <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">High frequency (tick data) of historical FOREX prices</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Тики собраны в свечи от 5 минут. Всё, что раньше, это дневные курсы ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>): один курс в день, поэтому у старых свечей нет теней.</p>
-						<p>Всё за 2019 год: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Минутные свечи собраны в 5-минутные, сбойные котировки срезаны. Это котировки CFD, они немного отличаются от самих индексов. У индексов, золота и серебра истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
-						<p>SPX 500, NAS 100, US 30, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, Dow Jones, DAX и EURO STOXX 50 и ими не одобрена.</p>
-						<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
-						<p>Проп-челлендж: цель +10%, за день можно потерять 5% от стартового счёта, всего 10%. Лимиты считаются по средствам, то есть вместе со всеми открытыми сделками. У настоящих фирм правила разные, сверяй их у самой фирмы.</p>
-						<p>Отложенный ордер: нажми «Купить» или «Продать», потом «По цене», и тяни линию входа. Если вход выгоднее текущей цены, ордер лимитный, если за ней, стоповый. На одном инструменте можно поставить до четырёх сразу. Сработал один, остальные на нём снимаются. Нажми на ордер, чтобы изменить его или снять. Если рынок открылся за ценой ордера, он исполнится по цене открытия. Риск считается от цены ордера, поэтому после такого разрыва убыток может быть больше.</p>
-						<p>Несколько инструментов: плюс наверху добавляет ещё один. Часы и счёт общие, на каждом инструменте может быть одна открытая сделка. В партии 30 сделок на всё вместе. Инструменты за 2019 год и за 2021 и 2022 вместе не торгуются: это разные архивы.</p>
-						<p>Частичное закрытие: от 1 до 100% того, что ещё открыто. Кнопка «По цене» ставит линию, на которой часть закроется сама. В счёте партии это по-прежнему одна сделка, а её результат складывается из всех частей.</p>
-						<p>Два графика: кнопка рядом с 2D и 3D. Таймфреймы и инструменты у них могут быть разные. Нажми на график, и кнопки сверху будут работать для него.</p>
-						<p>Дуэль: по ссылке у друга будет тот же рынок и твой результат рядом. График дня меняется в полночь по твоему времени. Всё хранится только в твоём браузере.</p>
-						<p>График двигается пальцем в любую сторону. Потяни шкалу цены справа, чтобы сделать свечи выше или ниже. Два раза нажми на график, и масштаб снова подберётся сам. Цвета, границы свечей и поворот 3D лежат под кнопкой слева, на компьютере сцену ещё крутит правая кнопка мыши.</p>
-						<p>Рисование: 16 инструментов под карандашом. Проведи пальцем от начала до конца или ставь точки нажатиями. Чтобы попасть точно, подержи палец, появится лупа. Рисунок остаётся на месте на всех таймфреймах. На компьютере: Ctrl+Z отменяет, Delete удаляет, Shift выравнивает по горизонтали, Alt+T, H, V, F, R, B, M берут линию, уровень, момент, Фибоначчи, зону, кисть и линейку.</p>
-						<p>Спред условный, от 1 пункта на EUR/USD, 0,5 пункта на SPX 500, 30 центов на золоте. На графике цена продажи, покупка дороже на спред. Своп: разница ставок центробанков в тот день минус условная наценка брокера, 1% в год на валютах и 2,5% на металлах и индексах. За выходные берут тройной: на валютах и металлах в среду, на индексах в пятницу. Комиссии отдельно нет. Плечо до 1:100 на все сделки вместе. Если средств меньше половины маржи, сделки закроются сами. Объём в лотах примерный. Если внутри 5 минут цена задела и стоп, и цель, считается стоп. Деньги учебные, и результат игры не говорит о том, что ты заработаешь на рынке.</p>
-					</details>
 				</div>
-
-				<div class="p p-play">
-					<button type="button" class="g-news" data-act="news" data-g="news"></button>
-					<div class="time">
-						<button type="button" data-act="play" data-g="play">Пуск</button>
-						<button type="button" data-act="speed" data-g="speed" aria-label="Скорость">×1</button>
-						<button type="button" class="next" data-act="step" data-g="next">Следующая свеча →</button>
-					</div>
-					<div class="s s-flat">
-						<div class="duo">
-							<button type="button" class="big sell" data-act="sell">Продать ↓<small data-g="bid"></small></button>
-							<button type="button" class="big buy" data-act="buy">Купить ↑<small data-g="ask"></small></button>
-						</div>
-						<div class="orders" data-g="orders" role="group" aria-label="Отложенные ордера" hidden></div>
-						<button type="button" class="text" data-act="jump" data-g="jump">Перейти в другой момент рынка</button>
-					</div>
-					<div class="s s-draft">
-						<div class="when-in">
-							<button type="button" data-act="at-now" data-g="at-now">По рынку</button><button type="button" data-act="at-price" data-g="at-price">По цене</button>
-							<div data-g="at-steps" hidden><button type="button" data-act="at-" aria-label="Цена ниже">−</button><b data-g="at-v"></b><button type="button" data-act="at+" aria-label="Цена выше">+</button></div>
-						</div>
-						<div class="row"><span>Риск</span><div role="group" aria-label="Риск на сделку">{RISKS.map((r) => <button type="button" data-risk={r} class:list={{ hot: r >= 5 }}>{ru(r)}%</button>)}</div></div>
-						<div class="steps">
-							<div><span>Стоп</span><button type="button" data-act="stop-" aria-label="Ближе">−</button><b data-g="stop-v"></b><button type="button" data-act="stop+" aria-label="Дальше">+</button></div>
-							<div><span>Цель</span><button type="button" data-act="rr-" aria-label="Ближе">−</button><b data-g="rr-v"></b><button type="button" data-act="rr+" aria-label="Дальше">+</button></div>
-						</div>
-						<p class="vol" data-g="vol"></p>
-						<div class="duo"><button type="button" class="big line" data-act="cancel" data-g="cancel">Не входить</button><button type="button" class="big buy" data-act="confirm" data-g="confirm">Открыть</button></div>
-					</div>
-					<div class="s s-open">
-						<p class="pl"><span data-g="pos-t"></span> <b data-g="pl"></b></p>
-						<div class="duo"><button type="button" class="big line" data-act="be" data-g="be">Стоп в безубыток</button><button type="button" class="big shut" data-act="close" data-g="shut">Закрыть всё</button></div>
-						<div class="part"><span data-g="part-t">Закрыть</span><input type="range" data-g="pct" min="1" max="100" step="1" value="100" aria-label="Какую часть закрыть, %" /><label><input type="number" data-g="pct-n" min="1" max="100" step="1" value="100" inputmode="numeric" aria-label="Процент" />%</label><button type="button" class="on-line" data-act="take" data-g="take">По цене</button></div>
-						<div class="chips" role="group" aria-label="Быстрый выбор">{[25, 50, 75, 100].map((x) => <button type="button" data-part={x}>{x}%</button>)}</div>
-					</div>
+				<fieldset class="pairs"><legend>С чего начнёшь. Остальное добавишь прямо в терминале</legend>
+					{main.map((m, i) => <label title={m.note}><input type="radio" name="pair" value={m.id} checked={i === 0} /><span>{m.name}</span></label>)}
+					<details data-g="more"><summary>Ещё инструменты</summary><div>{more.map((m) => <label title={m.note}><input type="radio" name="pair" value={m.id} /><span>{m.name}</span></label>)}</div></details>
+				</fieldset>
+				<div class="starts">
+					<button type="button" class="prime" data-act="own"><svg viewBox="0 0 320 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">{art.map(([x, o, c, u, d]) => <><path d={`M${x + 4} ${u}V${d}`} stroke={c < o ? '#22a884' : '#e5484d'} /><rect x={x} y={Math.min(o, c)} width="8" height={Math.max(1.5, Math.abs(o - c))} fill={c < o ? '#22a884' : '#e5484d'} /></>)}</svg><b>Выживание</b><span>30 сделок и 10 000 $. Потерял половину, партия закончена. Даты спрятаны, назад вернуться нельзя.</span></button>
+					<button type="button" data-act="prop"><b>Проп-челлендж</b><span>Цель, дневной и общий лимит. Поставь правила своей фирмы.</span></button>
+					<button type="button" data-act="daily"><b data-g="day-t">График дня</b><span data-g="day-s">10 сделок, рынок сегодня один для всех</span></button>
+					<button type="button" data-act="setup"><b>Своя сессия</b><span>Сам выбираешь дату, баланс, до шести инструментов и издержки. Можно перематывать назад.</span></button>
 				</div>
-
-				<section class="g-term dock" aria-label="Терминал">
-						<dl class="t-sum"></dl>
-						<p class="t-none d-none">Открытых сделок и ордеров нет.</p>
-						<ul class="t-book"></ul><ul class="t-orders"></ul>
-						<button type="button" class="big line t-all" data-act="close-all" hidden>Закрыть всё</button>
-				</section>
-
-				<div class="p-draw" role="group" aria-label="Рисование">
-					<div class="d-bar">
-						{([['undo', 'Отменить'], ['redo', 'Повторить'], ['magnet', 'Прилипать к ценам свечи'], ['again', 'Рисовать несколько подряд'], ['list', 'Список рисунков']] as const).map(([k, t]) => <button type="button" data-act={`d-${k}`} data-g={`d-${k}`} aria-label={t} title={t}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k]} /></svg>{k === 'list' && <i data-g="d-count"></i>}</button>)}
-						<button type="button" class="d-done" data-act="d-done">Готово</button>
-					</div>
-					<div class="d-tools">{TOOLS.map((t) => <button type="button" data-tool={t.id}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg><span>{t.name}</span></button>)}</div>
-					<div class="d-props">
-						<div class="d-row"><button type="button" class="d-sq" data-act="d-back" aria-label="Снять выбор"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON.back} /></svg></button><b data-g="d-name"></b><input type="text" data-g="d-text" maxlength="60" placeholder="Подпись" aria-label="Подпись" autocomplete="off" /><button type="button" class="d-enter" data-act="d-enter" data-g="d-enter">Сделать заявку</button><button type="button" class="d-chip" data-act="d-more" data-g="d-more">1,272 и 1,618</button></div>
-						<div class="d-colors" data-g="d-colors">{COLORS.map((c, i) => <button type="button" data-color={c} style={`--c:${c}`} aria-label={`Цвет ${i + 1}`}></button>)}</div>
-						<div class="d-row d-acts">
-							<button type="button" class="d-sq d-w" data-act="d-width" data-g="d-width"><i></i></button>
-							<button type="button" class="d-sq d-d" data-act="d-dash" data-g="d-dash" aria-label="Вид линии"><i></i></button>
-							{([['copy', 'Копия'], ['lock', 'Закрепить'], ['hide', 'Скрыть'], ['del', 'Удалить']] as const).map(([k, t]) => <button type="button" class="d-sq" data-act={`d-${k}`} data-g={`d-${k}`} aria-label={t} title={t}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k]} /></svg></button>)}
-						</div>
-					</div>
-				</div>
-
-				<div class="p p-end">
-					<h2 data-g="e-title"></h2>
-					<p class="r-sum" data-g="e-sum"></p>
-					<p class="invite" data-g="e-duel" hidden></p>
-					<dl>
-						<div><dt>Глубже всего просел</dt><dd data-g="e-dd"></dd></div>
-						<div><dt>Прибыльных сделок</dt><dd data-g="e-win"></dd></div>
-						<div><dt>В среднем за сделку</dt><dd data-g="e-r"></dd></div>
-						<div><dt>Убытков подряд</dt><dd data-g="e-streak"></dd></div>
-					</dl>
-					<ul data-g="e-notes"></ul>
-					<section class="rev" aria-label="Разбор партии">
-						<h3>Разбор</h3>
-						<p class="rev-top"><b data-g="r-clean"></b> <span data-g="r-clean-t"></span></p>
-						<ul class="rev-list" data-g="r-list"></ul>
-						<p class="rev-p" data-g="r-hand"></p>
-						<p class="rev-p" data-g="r-parts"></p>
-						<details><summary>Журнал сделок</summary><p class="rev-p">Нажми на сделку, и она появится на графике вместе с тем, что было дальше.</p><ol data-g="r-log"></ol></details>
-						<details><summary>Вся статистика</summary><dl data-g="r-stats"></dl></details>
-						<p class="rev-p" data-g="r-all"></p>
-					</section>
-					<div class="when"><span>Это был <b data-g="e-pair"></b></span><ul data-g="e-when"></ul></div>
-					<button type="button" class="big go" data-act="share" data-g="share">Бросить вызов другу</button>
-					<div class="duo">
-						<button type="button" class="big line" data-act="save">Скачать карточку</button>
-						<button type="button" class="big line" data-act="again">Новая игра</button>
-					</div>
-					<button type="button" class="text" data-act="same">Сыграть ещё раз с того же места</button>
-					<img data-g="e-card" alt="Карточка с результатом игры" width="1080" height="1920" />
-					<p class="more">Разобраться, почему так вышло: <a href="/wiki/risk/risk-per-trade/">риск на сделку</a>, <a href="/wiki/risk/drawdown/">просадка</a>, <a href="/tools/monte-carlo/">симулятор серий</a>.</p>
-				</div>
-				<p class="g-legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
+				<section class="home-list"><h2>Начатые сессии</h2><p class="mute" data-g="ses-none">Пока пусто. Всё сохраняется в этом браузере само.</p><ul data-g="ses"></ul></section>
+				<div class="home-stats" data-g="home-stats" hidden></div>
+				<details class="docs">
+					<summary>Как всё устроено и откуда котировки</summary>
+					<p>Котировки настоящие, самая мелкая свеча 1 минута. Валюты: 2019 год и с марта 2021 по март 2022 (EUR/USD по январь 2022), какой из двух архивов выпадет в выживании, решает случай. GBP/JPY, EUR/JPY, USD/CAD, индексы, золото и серебро: 2019 год. Архивы вместе не торгуются. Время как в терминале: Нью-Йорк плюс 7 часов, пояс можно сменить.</p>
+					<p>Валюты 2021 и 2022 года: Fatouros G., Tripodi K., <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">High frequency (tick data) of historical FOREX prices</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Тики собраны в минутные свечи. Всё, что раньше, это дневные курсы ФРС США (<a href="https://www.federalreserve.gov/releases/h10/" rel="noopener">H.10</a>): один курс в день, поэтому у старых свечей нет теней.</p>
+					<p>Всё за 2019 год: Spring Techno, <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Financial data set used in INFORE project</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.ru" rel="noopener">CC BY 4.0</a>. Сбойные котировки срезаны. Это котировки CFD, они немного отличаются от самих индексов. У индексов, золота и серебра истории до 2019 года нет, поэтому недельных и месячных свечей мало. GER 40 в 2019 году состоял из 30 компаний.</p>
+					<p>SPX 500, NAS 100, US 30, GER 40 и EU 50 здесь обозначают, за каким индексом идёт цена. Игра не связана с владельцами индексов S&amp;P 500, Nasdaq-100, Dow Jones, DAX и EURO STOXX 50 и ими не одобрена.</p>
+					<p>Новости: решения <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" rel="noopener">ФРС</a>, ЕЦБ и Банка Англии, инфляция и рынок труда США (<a href="https://www.bls.gov/" rel="noopener">BLS</a>) и три больших внезапных события. Это не все новости. Прогнозов аналитиков нет: их нельзя свободно публиковать.</p>
+					<p>Объёма торгов в архивах нет, поэтому нет и объёмных индикаторов. Вместо VWAP есть TWAP, средняя цена по времени.</p>
+					<p>Ордера: лимитный, стоповый и по рынку, до пяти целей, стоп в безубыток сам. Линии на графике можно тянуть. Если рынок открылся за ценой ордера, ордер исполнится по цене открытия, и убыток может быть больше расчётного. Если внутри одной минуты цена задела и стоп, и цель, считается стоп.</p>
+					<p>Спред условный, от 1 пункта на EUR/USD, 0,5 пункта на SPX 500, 30 центов на золоте. На графике цена продажи, покупка дороже на спред. Своп: разница ставок центробанков в тот день минус условная наценка брокера, 1% в год на валютах и 2,5% на металлах и индексах. За выходные берут тройной. Плечо до 1:100, в своей сессии его можно сменить. Если средств меньше половины маржи, сделки закроются сами. Объём в лотах примерный.</p>
+					<p>Проп-челлендж: лимиты считаются по средствам, вместе с открытыми сделками. У настоящих фирм правила разные, сверяй их у самой фирмы.</p>
+					<p>Дуэль: по ссылке у друга будет тот же рынок и твой результат рядом. График дня меняется в полночь по твоему времени. Всё хранится только в твоём браузере.</p>
+				</details>
+				<p class="legal">Учебная игра, не инвестиционная рекомендация. Деньги здесь ненастоящие, и результат не говорит о том, что ты заработаешь на рынке. <a href="/disclaimer/">Дисклеймер</a></p>
 			</section>
 
-			<dialog class="g-sheet" data-g="market" aria-label="Инструменты">
-				<div>
-					<h3>Инструменты</h3>
-					<p class="d-none">Часы и счёт у всех общие. На каждом инструменте может быть своя сделка.</p>
-					<ul class="m-list" data-g="m-list"></ul>
-					<p class="d-none" data-g="m-off"></p>
-					<button type="button" class="big line" data-act="market-shut">Готово</button>
-				</div>
-			</dialog>
+			<section class="term" aria-label="Терминал">
+				<header class="tb">
+					<button type="button" class="ib" data-act="home" data-i="home" {...tip('К списку сессий')}></button>
+					<button type="button" class="tb-b strong" data-act="symbol" data-g="tb-sym" title="Инструмент"><i data-i="search"></i><span></span></button>
+					<div class="tb-tf" data-g="tb-tf" role="group" aria-label="Таймфрейм"></div>
+					<button type="button" class="tb-b wide" data-act="type" data-g="tb-type" title="Вид графика"><i data-i="candles"></i><span></span></button>
+					<button type="button" class="tb-b" data-act="ind" title="Индикаторы"><i data-i="ind"></i><span class="wide">Индикаторы</span></button>
+					<button type="button" class="ib wide" data-act="layout" data-i="layout" {...tip('Сколько графиков')}></button>
+					<span class="sep wide"></span>
+					<button type="button" class="ib wide" data-act="d-undo" data-g="d-undo" data-i="undo" {...tip('Отменить (Ctrl+Z)')}></button>
+					<button type="button" class="ib wide" data-act="d-redo" data-g="d-redo" data-i="redo" {...tip('Вернуть (Ctrl+Y)')}></button>
+					<div class="hud"><span data-g="h-n" title="Сделок в партии"></span><b data-g="h-eq" title="Средства"></b><em data-g="h-ch"></em><i data-g="h-life" aria-hidden="true"></i><small data-g="h-lim"></small></div>
+					<button type="button" class="tb-b wide" data-act="stats"><i data-i="stats"></i><span>Аналитика</span></button>
+					<button type="button" class="ib wide" data-act="shot" data-i="shot" {...tip('Снимок графика')}></button>
+					<button type="button" class="ib wide" data-act="theme" data-i="sun" {...tip('Светлые или тёмные панели')}></button>
+					<button type="button" class="ib wide" data-act="keys" data-i="keys" {...tip('Горячие клавиши (Alt+K)')}></button>
+					<button type="button" class="ib wide" data-act="full" data-i="full" {...tip('На весь экран')}></button>
+					<button type="button" class="ib wide" data-act="settings" data-i="gear" {...tip('Настройки')}></button>
+					<button type="button" class="ib thin" data-act="pencil" data-i="pencil" {...tip('Рисовать')}></button>
+					<button type="button" class="ib thin" data-act="more" data-i="more" {...tip('Ещё')}></button>
+				</header>
 
-			<dialog class="g-sheet" data-g="term" aria-label="Терминал">
-				<div>
-					<h3>Терминал</h3>
-					<div class="g-term">
-						<dl class="t-sum"></dl>
-						<p class="t-none d-none">Открытых сделок и ордеров нет.</p>
-						<ul class="t-book"></ul><ul class="t-orders"></ul>
-						<button type="button" class="big line t-all" data-act="close-all" hidden>Закрыть всё</button>
+				<div class="mid" data-g="mid">
+					<nav class="lt" data-g="lt" aria-label="Инструменты рисования"></nav>
+					<div class="grid" data-g="grid"></div>
+					<div class="rbar" data-g="rbar" role="group" aria-label="Повтор рынка">
+						<button type="button" class="ib grip" data-g="r-grip" data-i="grip" {...tip('Перетащить панель. Двойное нажатие вернёт на место')}></button>
+						<span class="clock" data-g="clock"></span>
+						<button type="button" class="ib" data-act="go-date" data-g="r-date" data-i="back" {...tip('К дате (Alt+G)')}></button>
+						<button type="button" class="ib" data-act="back" data-g="r-back" data-i="prev" {...tip('Предыдущая свеча (←)')}></button>
+						<button type="button" class="ib play" data-act="play" data-g="r-play"></button>
+						<button type="button" class="ib" data-act="next" data-i="next" {...tip('Следующая свеча (→)')}></button>
+						<label class="spd"><input type="range" min="0" max="7" step="1" data-g="r-speed" aria-label="Скорость" /><b data-g="r-sv"></b></label>
+						<button type="button" class="tb-b" data-act="step" title="Шаг повтора"><span class="wide">Шаг:&nbsp;</span><span data-g="r-step"></span></button>
+						<button type="button" class="tb-b" data-act="go-menu" title="Перейти вперёд"><i data-i="go"></i><span>Перейти</span></button>
 					</div>
-					<button type="button" class="big line" data-act="term-shut">Готово</button>
-				</div>
-			</dialog>
-
-			<dialog class="g-sheet" data-g="tools" aria-label="Индикаторы">
-				<div>
-					<h3>Индикаторы</h3>
-					<div class="opts">{INDICATORS.map((x) => <button type="button" data-ind={x.id} style={`--c:${x.color}`}>{x.name}</button>)}</div>
-					<button type="button" class="big line" data-act="look">Цвета и вид свечей</button>
-					<button type="button" class="big line" data-act="sound" data-g="sound">Звук сделок выключен</button>
-					<button type="button" class="big line" data-act="tools-shut">Готово</button>
-				</div>
-			</dialog>
-
-			<dialog class="g-sheet g-look" data-g="look" aria-label="Вид графика">
-				<div>
-					<h3>Вид графика</h3>
-					<div class="themes">{THEMES.map(({ id, name, look: l }) => <button type="button" data-theme-id={id} title={name}><svg viewBox="0 0 48 30" aria-hidden="true"><rect width="48" height="30" fill={l.bg} />{[[8, 9, 13, 1], [20, 5, 12, 0], [32, 11, 12, 1]].map(([x, y, h, up]) => <><path d={`M${x + 4} ${y - 4}v${h + 8}`} stroke={up ? l.wickUp : l.wickDown} /><rect x={x} y={y} width="8" height={h} fill={up ? l.up : l.down} stroke={up ? l.edgeUp : l.edgeDown} /></>)}</svg><span>{name}</span></button>)}</div>
-					<div class="look-rows">
-						<div><span>Фон</span><input type="color" data-look="bg" aria-label="Цвет фона" /></div>
-						<div><span>Сетка</span><button type="button" data-act="look-grid" data-g="look-grid">Показывать</button><input type="color" data-look="grid" aria-label="Цвет сетки" /></div>
-						<div class="look-h"><span></span><small>рост</small><small>падение</small></div>
-						<div><span>Тело свечи</span><input type="color" data-look="up" aria-label="Тело, рост" /><input type="color" data-look="down" aria-label="Тело, падение" /></div>
-						<div><span>Тень</span><input type="color" data-look="wickUp" aria-label="Тень, рост" /><input type="color" data-look="wickDown" aria-label="Тень, падение" /></div>
-						<div><span>Граница</span><button type="button" data-act="look-edges" data-g="look-edges">Показывать</button></div>
-						<div data-g="edge-row"><span>Цвет границы</span><input type="color" data-look="edgeUp" aria-label="Граница, рост" /><input type="color" data-look="edgeDown" aria-label="Граница, падение" /></div>
-						<label><span>Толщина свечи</span><input type="range" data-look="body" min="0.3" max="0.95" step="0.01" /></label>
+					<div class="d-props" role="group" aria-label="Выбранный рисунок">
+						<b data-g="d-name"></b><input type="text" data-g="d-text" maxlength="60" placeholder="Подпись" aria-label="Подпись" autocomplete="off" />
+						<div class="d-colors" data-g="d-colors">{COLORS.map((c, i) => <button type="button" data-color={c} style={`--c:${c}`} aria-label={`Цвет ${i + 1}`}></button>)}</div>
+						<button type="button" class="ib d-w" data-act="d-width" data-g="d-width" title="Толщина"><i></i></button>
+						<button type="button" class="ib d-d" data-act="d-dash" data-g="d-dash" {...tip('Вид линии')}><i></i></button>
+						<button type="button" class="mini" data-act="d-more" data-g="d-more">Ещё уровни</button>
+						<button type="button" class="mini" data-act="d-emoji" data-g="d-emoji">Другой</button>
+						<button type="button" class="mini" data-act="d-enter" data-g="d-enter">В заявку</button>
+						<button type="button" class="ib" data-act="d-tpl" data-g="d-tpl" data-i="star" {...tip('Сохранённые виды')}></button>
+						<button type="button" class="ib" data-act="d-copy" data-i="copy" {...tip('Удвоить (Ctrl+D)')}></button>
+						<button type="button" class="ib" data-act="d-lock" data-g="d-lock" data-i="lock" {...tip('Закрепить')}></button>
+						<button type="button" class="ib" data-act="d-hide" data-i="hide" {...tip('Скрыть')}></button>
+						<button type="button" class="ib" data-act="d-del" data-i="trash" {...tip('Удалить (Delete)')}></button>
 					</div>
-					<div class="look-rows" data-g="look-3d">
-						<label><span>Поворот сцены</span><input type="range" data-look="turn" min="-45" max="45" step="1" /></label>
-						<label><span>Наклон сцены</span><input type="range" data-look="tilt" min="0" max="45" step="1" /></label>
-						<div><span>Туман будущего</span><button type="button" data-act="look-fx" data-g="look-fx">Показывать</button></div>
-						<p class="d-none">Пока открыта сделка или в руке инструмент, камера стоит прямо, чтобы линии было видно точно.</p>
-						<button type="button" class="look-b" data-act="look-cam">Вернуть камеру</button>
+					<div class="d-hint" data-g="d-hint" hidden><span data-g="d-hint-t" role="status"></span><button type="button" data-act="d-cancel" aria-label="Убрать инструмент">✕</button></div>
+					<canvas class="loupe" data-g="loupe" aria-hidden="true" hidden></canvas>
+					<span data-g="d-count" hidden></span>
+					<div class="toast" data-g="toast" role="status"></div>
+					<aside class="rp" data-g="rp"></aside>
+					<nav class="rt" data-g="rt" aria-label="Панели"></nav>
+				</div>
+
+				<div class="trade">
+					<button type="button" class="sell" data-act="qsell" data-g="m-sell">Продать<b></b></button>
+					<button type="button" class="buy" data-act="qbuy" data-g="m-buy">Купить<b></b></button>
+				</div>
+
+				<footer class="ft">
+					<div data-g="ranges" role="group" aria-label="Сколько показать"></div>
+					<button type="button" data-act="zone" data-g="f-zone" title="Часовой пояс"></button>
+					<button type="button" data-act="bars-csv" title="Скачать видимые свечи">CSV</button><button type="button" data-act="bal" title="Спрятать деньги">$</button><button type="button" data-act="pct" title="Шкала в процентах">%</button><button type="button" data-act="log" title="Логарифмическая шкала">лог</button><button type="button" data-act="auto" title="Подобрать масштаб цены">авто</button>
+				</footer>
+
+				<section class="bt" aria-label="Сделки и счёт">
+					<div class="bt-grip" data-g="bt-grip" aria-hidden="true"></div>
+					<div class="bt-h"><div class="tabs" role="tablist" data-g="bt-tabs"></div><div class="bt-num" data-g="bt-num"></div><button type="button" class="ib" data-act="bottom" data-i="down" {...tip('Свернуть или развернуть')}></button></div>
+					<div class="bt-b" data-g="bt-body"></div>
+				</section>
+			</section>
+
+			<section class="res" data-g="res" aria-label="Результат и аналитика">
+				<div class="res-in">
+					<div class="res-head" data-g="res-head"></div>
+					<div class="res-end" data-g="res-end">
+						<button type="button" class="buy" data-act="share" data-g="share">Бросить вызов другу</button>
+						<button type="button" class="line" data-act="again" data-g="e-again">Новая партия</button>
+						<button type="button" class="line" data-act="same" data-g="e-same">Ещё раз с того же места</button>
+						<button type="button" class="line" data-act="e-play" data-g="e-play">Вернуться на график</button>
+						<button type="button" class="line" data-act="save">Скачать карточку</button>
+						<button type="button" class="line" data-act="home">К списку сессий</button>
 					</div>
-					<div class="opts"><button type="button" data-act="view" data-g="look-view"></button><button type="button" data-act="look-reset">Сбросить всё</button></div>
-					<button type="button" class="big line" data-act="look-shut">Готово</button>
+					<div class="an" data-g="an"></div>
+					<div class="res-card"><img data-g="e-card" alt="Карточка с результатом" width="1080" height="1920" /><p class="mute">Разобраться, почему так вышло: <a href="/wiki/risk/risk-per-trade/">риск на сделку</a>, <a href="/wiki/risk/drawdown/">просадка</a>, <a href="/tools/monte-carlo/">симулятор серий</a>.</p></div>
+					<p class="legal">Учебная игра, не инвестиционная рекомендация. <a href="/disclaimer/">Дисклеймер</a></p>
 				</div>
-			</dialog>
-
-			<dialog class="g-sheet" data-g="list" aria-label="Список рисунков">
-				<div>
-					<h3>Рисунки</h3>
-					<p class="d-none" data-g="objs-none">Здесь появится всё, что ты нарисуешь.</p>
-					<ul class="objs" data-g="objs"></ul>
-					<div class="opts" data-g="objs-all"><button type="button" data-act="d-hideall" data-g="d-hideall"></button><button type="button" data-act="d-lockall" data-g="d-lockall"></button><button type="button" class="wipe" data-act="d-wipe">Удалить все</button></div>
-					<button type="button" class="big line" data-act="d-list-shut">Готово</button>
-				</div>
-			</dialog>
-
-			<dialog class="g-sheet" data-g="sheet" aria-label="Новости">
-				<div>
-					<h3 data-g="sheet-next-h">Впереди</h3><ul data-g="sheet-next"></ul>
-					<h3 data-g="sheet-past-h">Уже вышло</h3><ul data-g="sheet-past"></ul>
-					<button type="button" class="big line" data-act="shut">Закрыть</button>
-				</div>
-			</dialog>
+			</section>
+			<div class="load" role="status">Загружаю котировки…</div>
 		</main>
+		<template id="icons" set:html={Object.entries(ICONS).map(([k, d]) => `<svg data-n="${k}" class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`).join('')} />
 		<script>
-			const root = document.querySelector<HTMLElement>('.game')!;
+			const root = document.querySelector<HTMLElement>('.game')!, icons = document.querySelector<HTMLTemplateElement>('#icons')!.content;
+			root.querySelectorAll<HTMLElement>('[data-i]').forEach((el) => { const i = icons.querySelector(`[data-n=${el.dataset.i}]`); if (i) el.append(i.cloneNode(true)); });
 			import('../../scripts/survive').then(({ initSurvive }) => initSurvive(root)).catch((e) => {
 				console.error(e);
-				root.classList.add('is-ready');
 				root.querySelector('.lead')!.textContent = 'Игра не загрузилась. Обнови страницу или открой её в другом браузере.';
 			});
 		</script>
 	</body>
 </html>
-
-<style is:global>
-	:root { --bg: #05070b; --ink: #e8edf5; --mute: #93a0b2; --line: #1a2433; --bull: #19d38f; --bear: #ff4d5e; --cyan: #7fe9ff; --gold: #ffd166; --h: 'Unbounded Variable', system-ui, sans-serif; --t: 'Manrope Variable', system-ui, sans-serif; }
-	* { box-sizing: border-box; }
-	[hidden] { display: none !important; }
-	html, body { height: 100%; }
-	body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--t); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
-	a { color: inherit; }
-	p, h1, h2, dl, dd, ul { margin: 0; }
-	button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-	:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-
-	.game { height: 100svh; display: grid; grid-template: auto auto minmax(150px, 1fr) auto auto / minmax(0, 1fr); overflow: hidden; }
-	.g-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; min-height: 52px; }
-	.logo { font-family: var(--h); font-weight: 700; font-size: 16px; text-decoration: none; }
-	.logo span { color: var(--bull); }
-	.g-hud { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; color: var(--mute); }
-	.g-count b { color: var(--ink); font-family: var(--h); font-size: 20px; }
-	.g-menu { background: none; border: 1px solid #2b3a50; border-radius: 999px; padding: 6px 14px; min-height: 36px; font-size: 14px; }
-	[data-phase=intro] .g-hud, [data-phase=end] .g-count, .game:not([data-phase=play]) .g-stage :is(.g-acc, .g-when, .g-livebtn, .g-axis, .g-dots, .g-tool) { visibility: hidden; }
-	[data-phase=intro] .g-tfs, [data-phase=end] .g-tfs, [data-phase=intro] .g-cells { display: none; }
-	.g-tfs { display: flex; gap: 3px; padding: 0 10px 6px; overflow-x: auto; scrollbar-width: none; }
-	.g-tfs button { flex: 1 0 auto; min-width: 29px; min-height: 38px; padding: 0 3px; border: 1px solid transparent; border-radius: 10px; background: #0b121c; color: #b3bfce; font-size: 13px; font-weight: 600; }
-	.g-tfs button[aria-pressed=true] { border-color: var(--cyan); color: var(--ink); background: #0f2530; }
-	.g-tfs .alt { color: var(--gold); display: grid; place-items: center; }
-
-	.g-stage { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; min-width: 0; min-height: 0; overflow: hidden; }
-	.g-panes { position: absolute; inset: 0; display: grid; container-type: size; } .g-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; } .g-second { display: none; }
-	.g-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
-	.is-ready .g-stage canvas { opacity: 1; }
-	[data-phase=play] .g-stage { cursor: grab; }
-	.g-pane[data-view='3d'] .c2, .g-pane[data-view='2d'] .c3 { visibility: hidden; }
-	.g-stage .over { pointer-events: none; }
-	.g-axis { position: absolute; inset: 0; pointer-events: none; }
-	.g-axis i { position: absolute; right: 8px; top: 0; font-style: normal; font-size: 11.5px; line-height: 16px; color: var(--axis, #8593a6); font-variant-numeric: tabular-nums; }
-	.g-axis i.x { right: auto; left: 0; top: auto; bottom: 2px; white-space: nowrap; }
-	.g-dots { position: absolute; left: 0; right: 0; bottom: 16px; height: 0; }
-	.g-dots button { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; padding: 0; border: 0; background: none; }
-	.g-dots button::before { content: ''; display: block; width: 11px; height: 11px; margin: 0 auto; border-radius: 3px; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 10px #ffd16699; }
-	.g-tags { position: absolute; inset: 0; pointer-events: none; }
-	.g-tags span { position: absolute; right: 6px; top: 0; padding: 0 7px; border-radius: 5px; font-size: 12px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; background: #0b111aee; }
-	.g-tags .stop { background: var(--bear); color: #2a0307; }
-	.g-tags .target { background: var(--bull); color: #04140d; }
-	.g-tags .entry { background: var(--ink); color: var(--bg); }
-	[data-phase=play] .g-tags :is(.stop, .target, .order, .take)::before { content: '↕ '; }
-	.g-tags .held { outline: 3px solid #ffffff55; }
-	.g-tags .order { background: #ffb74d; color: #241500; } .g-tags .take { background: #4fc3f7; color: #04141d; }
-	.g-tags .ghost { color: #b6c1d0; border: 1px solid #33435a; }
-	.g-acc { position: absolute; left: 8px; top: 0; padding: 4px 8px; border: 0; background: none; text-align: left; line-height: 1.5; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
-	.g-acc b { font-family: var(--h); font-size: 21px; }
-	.g-acc small { color: var(--mute); font-size: 12.5px; }
-	[data-sign=pos] { color: var(--bull); } [data-sign=neg] { color: #ff7a87; }
-	/* нажимается только сумма: остальное не должно мешать тянуть линии */
-	.g-stage .g-acc { pointer-events: none; } .g-acc b { pointer-events: auto; cursor: pointer; }
-	.g-acc b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 4px 4px 8px; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-	.g-life { display: block; width: 150px; height: 5px; border-radius: 3px; background: #1a2433; overflow: hidden; margin: 5px 0 3px; }
-	.g-life i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--life, 1)); background: linear-gradient(90deg, var(--bear), var(--gold) 45%, var(--bull)); transition: transform .5s; }
-	.g-when { position: absolute; right: 12px; top: 4px; text-align: right; pointer-events: none; display: grid; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }
-	.g-when b { font-family: var(--h); font-size: 15px; } .g-when small { font-size: 12.5px; color: var(--mute); }
-	.g-tf { display: none; position: absolute; left: 50%; top: 5px; transform: translateX(-50%); padding: 0 9px; border: 1px solid #2b3a50; border-radius: 7px; background: #0b121cdd; color: #b3bfce; font-size: 12.5px; line-height: 21px; pointer-events: none; }
-	/* два графика: рядом, если места больше в ширину, иначе друг под другом */
-	[data-phase=play][data-two='1'] { & .g-second { display: block; border: 0 solid #22324a; } & .g-tf { display: block; } & .act .g-tf { border-color: var(--cyan); color: var(--cyan); background: #0f2530; } & .g-panes { display: flex; } & .g-pane { flex: 1 1 0; } & .g-acc small, & .g-acc br, & .g-acc .g-life, & .g-when b { display: none; } & .g-acc b { font-size: 16px; } & .g-acc span { display: block; font-size: 13px; line-height: 1.2; } & .g-when b { font-size: 13px; } & .g-when small { font-size: 11.5px; } & .g-tool { top: auto; bottom: 30px; } & .g-pencil { left: 60px; } & .live-btn { bottom: 28px; } & .g-auto { bottom: 72px; } & .g-hint { bottom: 8px; } }
-	.g-livebtn { position: absolute; right: 12px; bottom: 40px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cyan); background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
-	.g-tool { position: absolute; left: 12px; top: 104px; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #2b3a50; border-radius: 12px; background: #0b121ccc; color: var(--cyan); }
-	.g-auto { bottom: 84px; }
-	.g-stage[data-light='1'] { --ink: #16202c; --mute: #48566a; --axis: #48566a; color: var(--ink); } .g-stage :is(.g-toast, .g-hint, .g-livebtn, .g-back) { color: #e8edf5; }
-	.g-stage[data-light='1'] .g-life { background: #c9ced6; }
-	/* окно вида не закрывает график: цвета меняются на глазах */
-	.g-sheet.g-look { max-height: 54svh; } .g-sheet.g-look::backdrop { background: none; }
-	.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .themes button { padding: 4px 4px 6px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 11.5px; line-height: 1.15; font-weight: 600; } .themes svg { display: block; width: 100%; border-radius: 7px; margin-bottom: 4px; } .themes [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
-	.look-rows { display: grid; gap: 6px; } .look-rows > :is(div, label) { display: flex; align-items: center; gap: 8px; min-height: 42px; font-size: 14.5px; } .look-rows span { flex: 1; } .look-rows .look-h { min-height: 0; } .look-h small { width: 56px; text-align: center; color: var(--mute) !important; font-size: 12px; } .look-rows [hidden], .look-rows[hidden] { display: none; }
-	.look-rows input[type=color] { width: 56px; height: 38px; padding: 3px; border: 1px solid #2b3a50; border-radius: 10px; background: #0b121c; } .look-rows input[type=range] { flex: 1.4; height: 38px; accent-color: #7fe9ff; }
-	.look-rows button { min-height: 38px; padding: 0 12px; border: 1px solid #22324a; border-radius: 10px; background: #0b121c; font-size: 13.5px; font-weight: 600; } .look-rows [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; color: var(--cyan); }
-	.g-pencil { top: 152px; } [data-draw='1'] .g-pencil { border-color: var(--cyan); background: #0f2530; }
-	.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; } .ic path { vector-effect: non-scaling-stroke; }
-	.g-stage.drawing { cursor: crosshair !important; }
-	/* инструмент в руке: кнопки не должны перехватывать палец */
-	.g-stage.drawing .g-tool { opacity: 0; pointer-events: none; } .g-stage.pressing .g-hint { opacity: 0; }
-	.g-stage .g-loupe { inset: 0 auto auto 0; width: 124px; height: 124px; border-radius: 50%; border: 2px solid var(--cyan); box-shadow: 0 8px 30px #000c; pointer-events: none; opacity: 1; transition: none; } .g-loupe[hidden] { display: none; }
-	.g-hint { position: absolute; left: 64px; right: 12px; bottom: 34px; margin: auto; width: fit-content; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 14px; border: 1px solid #2c5a68; border-radius: 22px; background: #0b1a22ee; font-size: 13.5px; line-height: 1.25; pointer-events: none; } .g-hint[hidden] { display: none; }
-	.g-hint button { width: 42px; height: 42px; flex: none; border: 0; background: none; color: var(--mute); pointer-events: auto; }
-	.p-draw { display: none; gap: 8px; grid-template-columns: minmax(0, 1fr); }
-	.d-bar { display: flex; gap: 4px; } .d-bar button { position: relative; flex: 1 1 0; min-width: 0; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; } .d-bar button:disabled { opacity: .35; }
-	.d-bar [aria-pressed=true], .d-sq[aria-pressed=true], .d-chip[aria-pressed=true] { border-color: var(--cyan) !important; background: #0f2530 !important; color: var(--cyan) !important; }
-	.d-bar i { position: absolute; right: 3px; top: 1px; font: 700 11px var(--t); color: var(--gold); } .d-bar .d-done { flex: 0 0 84px; font-weight: 700; color: var(--ink); border-color: #2c5a68; }
-	.d-tools { display: grid; grid-auto-flow: column; grid-template-rows: 64px 64px; grid-auto-columns: 76px; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; height: 134px; }
-	.d-tools button { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 2px; border: 1px solid #1c2a3d; border-radius: 12px; background: #0b121c; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #c3ccd9; } .d-tools .ic { color: var(--cyan); } .d-tools [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
-	.d-props { display: none; gap: 7px; height: 134px; align-content: space-between; grid-template-columns: minmax(0, 1fr); } [data-sel='1'] .d-props { display: grid; } [data-sel='1'] .d-tools { display: none; }
-	.d-row { display: flex; gap: 6px; align-items: center; height: 42px; } .d-row b { font-size: 14.5px; flex: 0 1 auto; white-space: nowrap; } .d-row [hidden], .d-colors[hidden] { display: none; }
-	.d-sq { flex: 0 0 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; } .d-acts .d-sq { flex: 1 1 0; } .d-acts [data-act=d-del] { color: #ff7a87; }
-	.d-row input { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #22324a; border-radius: 11px; background: #070c12; color: var(--ink); font: 500 16px var(--t); user-select: text; -webkit-user-select: text; }
-	.d-enter { flex: 1; height: 42px; border: 0; border-radius: 11px; background: var(--cyan); color: #05070b; font-weight: 700; font-size: 14px; } .d-chip { margin-left: auto; height: 42px; padding: 0 12px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 13.5px; font-weight: 600; }
-	.d-colors { display: grid; grid-template-columns: repeat(8, 1fr); height: 36px; } .d-colors button { padding: 0; border: 0; background: none; display: grid; place-items: center; } .d-colors button::before { content: ''; width: 24px; height: 24px; border-radius: 50%; background: var(--c); } .d-colors [aria-pressed=true]::before { box-shadow: 0 0 0 3px #05070b, 0 0 0 5px var(--c); }
-	.d-w i { width: 20px; height: var(--w, 2px); background: currentColor; border-radius: 2px; } .d-d i { width: 22px; border-top: 2px solid; } .d-d[data-dash='1'] i { border-top-style: dashed; } .d-d[data-dash='2'] i { border-top-style: dotted; border-top-width: 3px; }
-	.g-sheet .objs { gap: 6px; } .g-sheet .objs li { display: flex; gap: 6px; } .objs button { min-height: 42px; padding: 4px 10px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 13px; } .objs [data-obj=go] { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 14px; border-left: 3px solid var(--c); overflow-wrap: anywhere; } .objs small { display: block; color: var(--mute) !important; font-weight: 500; }
-	.opts .wipe { grid-column: 1 / -1; color: #ff7a87; } .d-none { font-size: 14px; color: var(--mute); } .opts[hidden], .d-none[hidden] { display: none; }
-	.g-back { position: absolute; left: 12px; bottom: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--cyan); border-radius: 999px; background: #0b1a22ee; font-size: 13.5px; font-weight: 600; }
-	[data-pos=draft] .g-tool { display: none; }
-	.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .opts button { min-height: 46px; padding: 4px 10px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; font-size: 14.5px; font-weight: 600; } .opts button:disabled { opacity: .4; }
-	.opts [data-ind]::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: middle; background: var(--c); } .opts [aria-pressed=true] { border-color: var(--c); background: #0f2530; }
-	.day { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; text-align: left; padding: 11px 14px; border: 1px solid #2c5a68; border-radius: 16px; background: linear-gradient(120deg, #0f2a34, #070c12); }
-	.day b { font: 600 15px var(--h); } .day span { grid-column: 1; font-size: 13.5px; color: #b3bfce; } .day i { grid-area: 1 / 2 / 3; align-self: center; font-style: normal; font-size: 13px; font-weight: 700; color: var(--gold); }
-	.modes .called { box-shadow: 0 0 0 2px var(--gold); }
-	.rev { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; text-align: left; padding-top: 12px; border-top: 1px solid var(--line); }
-	.rev h3 { margin: 0; font: 600 18px var(--h); } .rev-top b { font: 700 20px var(--h); color: var(--gold); } .rev-p { font-size: 14px; color: #b3bfce; } .p-end .rev-list { gap: 6px; }
-	.rev-list li { padding: 10px 12px; border: 1px solid #22324a; border-radius: 12px; background: #0b121c; } .rev-list div { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; } .rev-list span { font-size: 13px; color: var(--mute); }
-	.rev strong { white-space: nowrap; font-variant-numeric: tabular-nums; } .rev .neg { color: #ff7a87; } .rev .pos { color: var(--bull); }
-	.rev ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .rev ol button { width: 100%; min-height: 44px; display: grid; grid-template-columns: 22px 1fr auto; gap: 0 8px; align-items: center; text-align: left; padding: 6px 12px; border: 1px solid #1a2433; border-radius: 10px; background: #0b121c; font-size: 14px; }
-	.rev ol i { font-style: normal; color: var(--mute); } .rev ol em { grid-column: 2 / 4; font-style: normal; font-size: 12.5px; color: var(--mute); } .rev ol small { grid-column: 2 / 4; color: var(--gold); font-size: 12.5px; } .rev ol [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; }
-	.g-toast { position: absolute; left: 50%; top: 74px; width: max-content; max-width: calc(100% - 32px); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; padding: 10px 16px; border-radius: 14px; background: #0f1824f2; border: 1px solid #2b3a50; font-weight: 700; text-align: center; }
-	.g-toast.on { opacity: 1; transform: translate(-50%, 0); }
-	.g-toast[data-kind=pos] { border-color: var(--bull); color: var(--bull); } .g-toast[data-kind=neg] { border-color: var(--bear); color: #ff8a96; }
-	.g-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
-	.g-stage.flash .g-flash { animation: flash .7s ease-out; background: radial-gradient(ellipse at 60% 50%, transparent 30%, #ff4d5e66); }
-	[data-win=true] .g-stage.flash .g-flash { background: radial-gradient(ellipse at 60% 50%, transparent 30%, #19d38f55); }
-	@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
-
-	.g-cells { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; padding: 6px 16px; }
-	.g-cells i { height: 6px; border-radius: 1px; background: #172130; }
-	.g-cells i[data-r=open] { background: #4d6a8f; } .g-cells i[data-r=pos] { background: var(--bull); } .g-cells i[data-r=neg] { background: var(--bear); }
-
-	.g-panel { padding: 6px 16px calc(10px + env(safe-area-inset-bottom)); min-height: 0; overflow: auto; scrollbar-width: thin; }
-	.p { display: none; }
-	[data-phase=intro] .p-intro, [data-phase=play] .p-play, [data-phase=end] .p-end { display: grid; gap: 9px; }
-	.s { display: none; gap: 8px; } .p, .s { grid-template-columns: minmax(0, 1fr); }
-	[data-pos=flat] .s-flat, [data-pos=draft] .s-draft, [data-pos=open] .s-open { display: grid; }
-	/* одинаковая высота, чтобы график не прыгал */
-	.s-flat, .s-open { min-height: 104px; align-content: start; } @media (max-width: 899px) and (max-height: 760px) { .s-open .chips { display: none; } }
-	@media (max-width: 899px) { [data-phase=play] .logo { display: none; } [data-phase=play] .g-tabs { margin-left: 0; } [data-phase=play] .g-top { gap: 10px; } }
-	.g-news { width: 100%; min-height: 40px; padding: 5px 12px; text-align: left; font-size: 13px; line-height: 1.3; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #c3ccd9; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-	/* пока ставишь стоп и цель, время стоит: отдаём место графику */
-	[data-pos=draft] .p-play > :is(.g-news, .time) { display: none; }
-	.when-in { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .when-in:has(div:not([hidden])) { grid-template-columns: auto auto 1fr; } .when-in > button { padding: 0 10px; }
-	.when-in button { min-height: 40px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14px; } .when-in > [aria-pressed=true] { border-color: #ffb74d; background: #2a1f0c; }
-	.when-in div { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; } .when-in div button { font-size: 19px; padding: 0; }
-	.orders { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .orders button { flex: 1 0 auto; min-height: 40px; padding: 0 12px; border: 1px solid #7a5a22; border-radius: 11px; background: #1d1609; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
-	.part { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto auto; align-items: center; gap: 8px; font-size: 14px; } .part > span { color: var(--mute); }
-	.part input[type=range] { width: 100%; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: none; cursor: pointer; }
-	.part ::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4fc3f7 var(--v, 100%), #1c2a3d 0); } .part ::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 3px solid #4fc3f7; }
-	.part ::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4fc3f7 var(--v, 100%), #1c2a3d 0); } .part ::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 3px solid #4fc3f7; }
-	.part label { display: flex; align-items: center; gap: 3px; } .part input[type=number] { width: 50px; height: 40px; padding: 0; text-align: center; border: 1px solid #22324a; border-radius: 11px; background: #070c12; color: var(--ink); font: 600 16px var(--t); appearance: textfield; -moz-appearance: textfield; user-select: text; -webkit-user-select: text; } .part input::-webkit-inner-spin-button { -webkit-appearance: none; }
-	.part button, .chips button { min-height: 40px; padding: 0 10px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 13.5px; font-weight: 600; white-space: nowrap; } .part .on-line[aria-pressed=true], .chips [aria-pressed=true] { border-color: #4fc3f7; background: #0c2533; }
-	.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .chips button { min-height: 36px; } .chips button:disabled { opacity: .4; }
-	.big small { display: block; font: 600 13px/1.2 var(--t); font-variant-numeric: tabular-nums; opacity: .8; }
-	/* вкладки инструментов, как внизу терминала */
-	.g-tabs { display: none; min-width: 0; gap: 6px; } [data-phase=play] .g-tabs { display: flex; flex: 1; margin-left: clamp(0px, 2vw, 28px); } .g-tabs > div { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-	.g-tabs button { flex: none; min-height: 40px; min-width: 40px; padding: 2px 11px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; color: #b3bfce; font-size: 13px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; } .g-tabs b, .g-tabs i { display: block; font-style: normal; } .g-tabs i { font-size: 12px; font-weight: 700; } .g-tabs i:empty { display: none; }
-	.g-tabs [aria-pressed=true] { border-color: var(--cyan); background: #0f2530; color: var(--ink); } .g-tabs .t-add { padding: 0; font-size: 21px; color: var(--cyan); }
-	.g-term { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); text-align: left; } .g-term.dock { display: none; }
-	.t-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; } .t-sum dt { font-size: 12.5px; color: var(--mute); } .t-sum dd { font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; }
-	.g-term ul, .g-sheet .g-term ul, .g-sheet .m-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .g-term ul:empty { display: none; } .g-term li, .g-sheet .g-term li, .g-sheet .m-list li { display: flex; gap: 6px; }
-	.g-term li button, .m-list button { min-height: 48px; padding: 5px 11px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; } .g-term li button:first-child, .m-list button:first-child { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; text-align: left; }
-	.g-term small, .m-list small { grid-column: 1 / -1; font-size: 12.5px !important; color: var(--mute) !important; } .m-list strong { font-size: 13px; color: var(--mute); } .m-list .pos { color: var(--bull); } .m-list .neg { color: #ff7a87; } .m-list button:first-child { grid-template-columns: 1fr auto; } .m-list small { grid-column: 1; grid-row: 2; } .m-list strong { grid-area: 1 / 2 / 3; align-self: center; } .m-list [aria-pressed=true] { border-color: var(--cyan); }
-	.t-x { font-weight: 600; } .g-sheet .t-x span { color: inherit; } .t-orders li button:first-child { border-color: #7a5a22 !important; }
-	.g-news::before { content: '◆ '; color: var(--gold); }
-	.g-news[data-hot='1'] { border-color: #8a6d23; color: var(--ink); }
-	.time { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
-	.time button, .steps button { min-height: 44px; padding: 0 14px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14.5px; }
-	.time button[data-act=play] { min-width: 82px; } .time button[data-act=speed] { min-width: 50px; padding: 0; }
-	.time .next { border-color: #2c5a68; background: #0f2530; }
-	.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-	.steps div { display: grid; grid-template-columns: minmax(33px, 1fr) 34px minmax(46px, auto) 34px; align-items: center; gap: 3px; text-align: center; }
-	.steps span { color: var(--mute); font-size: 13px; text-align: left; } .steps b { font-size: 13.5px; font-variant-numeric: tabular-nums; } .steps button { padding: 0; font-size: 19px; min-height: 42px; }
-	.pl { text-align: center; } .pl b { font-family: var(--h); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.vol[data-bad='1'] { color: #ff8a96; }
-	.s-draft .big { font-size: 14px; } .big:disabled { opacity: .4; cursor: default; }
-	.loading .g-panel { opacity: .5; pointer-events: none; }
-	.pairs { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-	.pairs legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--mute); }
-	.pairs label { position: relative; flex: 1 0 30%; } .pairs input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-	.pairs span { display: grid; place-items: center; min-height: 42px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-weight: 600; font-size: 14.5px; }
-	.pairs input:checked + span { border-color: var(--bull); background: #0d2a20; } .pairs input:focus-visible + span { outline: 2px solid var(--cyan); }
-	.more-pairs { flex: 1 0 100%; } .more-pairs div { display: flex; flex-wrap: wrap; gap: 6px; } .more-pairs summary { font-size: 14px; color: var(--mute); }
-	.when { text-align: left; font-size: 14px; color: var(--mute); } .when b { color: var(--gold); } .when ul { gap: 2px !important; margin-top: 4px; font-size: 14px !important; }
-	.g-sheet { width: min(480px, 100%); max-width: none; max-height: 80svh; margin: auto auto 0; padding: 0; border: 1px solid #22324a; border-radius: 22px 22px 0 0; background: #0a1018; color: var(--ink); }
-	.g-sheet::backdrop { background: #02040799; }
-	.g-sheet > div { padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
-	.g-sheet h3 { margin: 0; font: 600 16px var(--h); } .g-sheet ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-	.g-sheet li { display: grid; gap: 1px; font-size: 14.5px; } .g-sheet small { color: var(--gold); font-size: 13px; } .g-sheet li span { color: #b3bfce; }
-	h1, h2 { font-family: var(--h); letter-spacing: -.02em; line-height: 1.12; }
-	h1 { font-size: clamp(27px, 7.6vw, 40px); }
-	h2 { font-size: 26px; }
-	.lead { color: #c3ccd9; }
-	.invite { color: var(--gold); font-weight: 600; }
-	.ask { font-weight: 600; text-align: center; }
-	.row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
-	.row > span { color: var(--mute); font-size: 14px; }
-	.row > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
-	.row button { min-height: 42px; padding: 2px; border: 1px solid #22324a; border-radius: 11px; background: #0b121c; font-size: 14px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
-	.row small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); }
-	.row button[aria-pressed=true] { border-color: var(--bull); background: #0d2a20; }
-	.row button.hot[aria-pressed=true] { border-color: var(--bear); background: #33101a; }
-	.vol { font-size: 13px; color: var(--mute); text-align: center; font-variant-numeric: tabular-nums; }
-	.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-	.big { min-height: 54px; border: 0; border-radius: 15px; font-family: var(--h); font-weight: 600; font-size: 16px; padding: 8px 12px; transition: transform .12s, filter .15s; }
-	.big:active { transform: scale(.97); } .big:hover { filter: brightness(1.12); }
-	.buy, .go { background: var(--bull); color: #04140d; } .sell { background: var(--bear); color: #2a0307; }
-	.shut { background: var(--ink); color: var(--bg); font-size: 14px; }
-	.line { background: none; border: 1px solid #2b3a50; font-size: 14px; }
-	.text { background: none; border: 0; color: var(--mute); font-size: 14px; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
-	.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-	.modes button { text-align: left; padding: 14px; border-radius: 16px; border: 1px solid #22543f; background: linear-gradient(160deg, #0d2a20, #070c12); display: grid; gap: 4px; align-content: start; transition: border-color .2s; }
-	.modes button:last-child { border-color: #5a4a1c; background: linear-gradient(160deg, #2a230e, #070c12); }
-	.modes button:hover { border-color: var(--cyan); }
-	.modes b { font-family: var(--h); font-size: 15px; line-height: 1.25; } .modes span { font-size: 13.5px; line-height: 1.35; color: #b3bfce; }
-	details { color: #b3bfce; font-size: 14px; } summary { cursor: pointer; padding: 6px 0; color: var(--ink); } details p { margin-bottom: 8px; }
-
-	.p-result, .p-end { text-align: center; }
-	.r-title { font-weight: 600; color: var(--mute); }
-	.r-sum { font: 700 32px/1.15 var(--h); font-variant-numeric: tabular-nums; color: #ff7a87; }
-	.r-sum[data-up=true] { color: var(--bull); }
-	.p-end .r-sum { font-size: 21px; }
-	.r-pair b { color: var(--gold); }
-	.r-note { font-size: 14px; color: var(--mute); }
-	.r-note:empty { display: none; }
-	.p-end dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; text-align: left; padding: 10px 0; border-block: 1px solid var(--line); }
-	.p-end dt { font-size: 13px; color: var(--mute); } .p-end dd { font: 600 18px/1.3 var(--h); font-variant-numeric: tabular-nums; }
-	.p-end ul { padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; font-size: 15px; color: #c3ccd9; }
-	.p-end img { width: min(230px, 70%); height: auto; margin: 6px auto; border-radius: 16px; border: 1px solid var(--line); }
-	.p-end .more { font-size: 14px; color: var(--mute); }
-	.g-legal { margin-top: 8px; font-size: 12px; color: #7d8a9c; text-align: center; }
-	[data-phase=play] .g-legal { display: none; }
-
-	[data-phase=play][data-draw='1'] .p-draw { display: grid; } [data-draw='1']:not([data-pos=draft]) .p-play { display: none; } [data-pos=draft] .p-draw { display: none !important; }
-	@container (min-aspect-ratio: 1.15) and (min-width: 480px) { [data-phase=play][data-two='1'] .g-second { border-left-width: 1px !important; } }
-	@container (max-aspect-ratio: 1.15) or (max-width: 479px) { [data-phase=play][data-two='1'] .g-pane { position: absolute; inset: 0 0 50%; } [data-phase=play][data-two='1'] .g-second { inset: 50% 0 0; border-top-width: 1px !important; } }
-	/* на телефоне место дороже: пока ставишь ордер или рисуешь, на экране только тот график, с которым работаешь */
-	@container (max-height: 420px) and (max-width: 479px) { :is([data-pos=draft], [data-draw='1'])[data-phase=play][data-two='1'] .g-pane.act { inset: 0; } :is([data-pos=draft], [data-draw='1'])[data-phase=play][data-two='1'] .g-pane:not(.act) { visibility: hidden; } }
-	@media (max-width: 899px) {
-		[data-phase=intro].game { grid-template-rows: auto 0 minmax(90px, 1fr) 0 auto; }
-		[data-phase=intro] .g-stage { grid-row: 3; }
-		[data-phase=intro] .g-panel { max-height: 78svh; grid-row: 5; }
-		[data-phase=end].game { grid-template-rows: auto 0 30svh auto minmax(0, 1fr); }
-		[data-phase=end] .g-stage { grid-row: 3; } [data-phase=end] .g-cells { grid-row: 4; } [data-phase=end] .g-panel { grid-row: 5; }
-	}
-	@media (max-width: 899px) and (max-height: 700px) {
-		.row button, .steps button, .time button { min-height: 38px; } .big { min-height: 46px; } .p { gap: 6px !important; } .s-flat, .s-open { min-height: 88px; }
-	}
-	@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
-		.game { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(320px, 32vw, 430px); }
-		.g-top { grid-column: 1 / -1; padding-inline: clamp(16px, 3vw, 36px); }
-		.g-tfs { grid-area: 2 / 1; } .g-tfs button { flex: 0 0 auto; min-width: 48px; } .g-stage { grid-area: 3 / 1 !important; } .g-cells { grid-area: 4 / 1; padding-block: 10px 16px; }
-		.g-panel { grid-area: 2 / 2 / 5 / 3; max-height: none !important; display: grid; align-content: safe center; padding: 16px clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
-		.p { gap: 13px !important; }
-		.steps div { grid-template-columns: minmax(28px, 1fr) 30px minmax(42px, auto) 30px; gap: 2px; }
-		.g-sheet { margin: auto; border-radius: 22px; }
-	}
-	@media (max-height: 520px) and (max-width: 899px) { [data-phase=play][data-two='1'] .g-when { display: none; } }
-	/* на большом экране рисование всегда под рукой, рядом с торговлей */
-	@media (min-width: 900px) and (min-height: 600px) {
-		[data-phase=play] .p-draw { display: grid; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .game[data-draw='1']:not([data-pos=draft]) .p-play { display: grid; }
-		[data-phase=play][data-term='1'] .g-term.dock { display: grid; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-		.g-pencil, .d-bar .d-done { display: none; } .d-tools { grid-auto-flow: row; grid-template: none / repeat(4, 1fr); grid-auto-rows: 58px; height: auto; margin: 0; padding: 0; } .d-props { height: 250px; align-content: start; gap: 12px; }
-		.g-sheet.g-look { margin: auto 24px 24px auto; max-height: 86svh; width: 400px; }
-		.d-tools button:hover, .d-bar button:hover, .d-sq:hover { border-color: var(--cyan); }
-	}
-	@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
-</style>
