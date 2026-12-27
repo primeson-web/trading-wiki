@@ -224,11 +224,19 @@ def floor(z, k=0):
 
 @cached
 def sand():
+    """Песок: зёрна разного тона, часть тлеет. Ближе к горлышку горячее."""
     g = Nodes('sand')
     co = g.n('ShaderNodeTexCoord')
-    n = g.n('ShaderNodeTexVoronoi', Vector=(co, 'Object'), Scale=110.0)
-    col = g.ramp((n, 'Color'), [(0, (.16, .055, .014)), (1, (.72, .36, .12))])
-    b = g.n('ShaderNodeBsdfPrincipled', **{'Base Color': col, 'Roughness': .45, 'Normal': g.n('ShaderNodeBump', Height=(n, 0), Strength=.8, Distance=.01), 'Emission Color': g.ramp((n, 'Color'), [(.45, (.35, .07, .008)), (.9, (1, .42, .10))]), 'Emission Strength': .22})
+    n = g.n('ShaderNodeTexVoronoi', Vector=(co, 'Object'), Scale=95.0)
+    r = g.n('ShaderNodeSeparateColor', Color=(n, 'Color'))
+    big = g.noise((co, 'Object'), 3.5, 6)
+    tone = g.math('ADD', g.math('MULTIPLY', (r, 'Red'), .75), g.math('MULTIPLY', big, .35))
+    col = g.ramp(tone, [(.10, (.10, .034, .010)), (.55, (.42, .19, .055)), (.95, (.86, .52, .22))])
+    z = g.n('ShaderNodeSeparateXYZ', Vector=(co, 'Object'))
+    hot = g.ramp(g.math('ABSOLUTE', (z, 'Z')), [(.0, 1.0), (.55, .12), (1.0, .02)])
+    grain = g.ramp((r, 'Green'), [(.55, .06), (.97, 1.0)])
+    bump = g.n('ShaderNodeBump', Height=(n, 0), Strength=1.0, Distance=.014)
+    b = g.n('ShaderNodeBsdfPrincipled', **{'Base Color': col, 'Roughness': g.ramp((r, 'Blue'), [(.6, .75), (.95, .18)]), 'Normal': bump, 'Emission Color': (1, .30, .045), 'Emission Strength': g.math('MULTIPLY', g.math('MULTIPLY', hot, grain), 2.6)})
     g.t.links.new(b.outputs[0], g.out.inputs[0])
     return g.m
 
@@ -399,7 +407,7 @@ def point(at, color, power, r=.1, parent=None):
     return o
 
 
-def stage(eye=(0, -9, 3.2), look=(0, 0, 0), lens=70, px=960, spp=64, key=1.0):
+def stage(eye=(0, -9, 3.2), look=(0, 0, 0), lens=70, px=960, spp=64, key=1.0, strips=False):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     c = s.cycles
@@ -423,6 +431,14 @@ def stage(eye=(0, -9, 3.2), look=(0, 0, 0), lens=70, px=960, spp=64, key=1.0):
     o = bpy.data.objects.new('c', cam); s.collection.objects.link(o); s.camera = o
     o.location = eye; o.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()
     # Холодный свет слева, тёплый контровой справа сзади, как у солнца в сцене со свечами
+    if strips:  # для стекла: узкие высокие полосы, блики повторяют форму колбы
+        area((-6, -3.5, 2.5), (0, 0, 0), .55, (.62, .74, 1), 330 * key, 8)
+        area((5, 4.5, 2.2), (0, 0, 0), .8, (1, .56, .24), 900 * key, 7)
+        area((-3.5, 5, 1.5), (0, 0, .3), .6, (1, .62, .32), 300 * key, 6)
+        area((5.5, -4, 2), (0, 0, 0), .25, (1, .80, .60), 90 * key, 7)
+        soft = [area((1.5, -6, 6), (0, 0, 0), 3, (1, .86, .70), 110 * key), area((-1.5, -9, 1.5), (0, 0, 0), 5, (.80, .84, 1), 110 * key)]
+        for l in soft: l.visible_transmission = l.visible_glossy = False
+        return s
     area((-6, -3.5, 5), (0, 0, 0), 3.2, (.62, .74, 1), 330 * key, 5)
     area((5, 4.5, 3.6), (0, 0, 0), 1.6, (1, .56, .24), 900 * key, 5)
     area((-3.5, 5, 2.5), (0, 0, .3), 1.2, (1, .62, .32), 260 * key, 4)
@@ -446,9 +462,14 @@ def bloom(path, soft=False):
         t = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)); a[..., 3] *= t((1 - q) / .13)[:, None] * (t(q / .05) * t((1 - q) / .05))[None]
     rgb = a[..., :3] * a[..., 3:]
     top = rgb.max(-1, keepdims=True); hot = rgb * np.clip((top - .60) / .4, 0, 1) ** 1.5
-    small = Image.fromarray((hot * 255).astype('uint8')).resize((S // 4, S // 4), Image.BOX); glow = 0
-    for r, k in ((.006, .30), (.022, .34), (.065, .42)): glow = glow + np.asarray(small.filter(ImageFilter.GaussianBlur(r * S / 4)).resize((S, S), Image.BICUBIC)).astype(np.float32) / 255 * k
+    n = S // 4; small = hot[:n * 4, :n * 4].reshape(n, 4, n, 4, 3).mean((1, 3)); glow = 0
+    f = np.fft.fftfreq(2 * n)
+
+    def blur(c, r):  # гаусс через Фурье: без ступенек на слабом свечении
+        q = np.fft.fft2(c, (2 * n, 2 * n)) * np.exp(-2 * (PI * r) ** 2 * (f[:, None] ** 2 + f[None] ** 2))
+        return np.asarray(Image.fromarray(np.fft.ifft2(q).real[:n, :n].astype(np.float32)).resize((S, S), Image.BICUBIC))
+    for r, k in ((.006, .30), (.022, .34), (.065, .42)): glow = glow + np.stack([blur(small[..., c], r * n) for c in range(3)], -1) * k
     # к краям кадра свечение гаснет, иначе видна рамка
-    q = np.abs(np.linspace(-1, 1, S)); e = np.clip((1 - np.maximum(q[None], q[:, None])) / .16, 0, 1)[..., None]; glow = glow * e
+    q = np.abs(np.linspace(-1, 1, S)); e = np.clip((1 - np.maximum(q[None], q[:, None])) / .16, 0, 1)[..., None]; glow = np.clip(glow, 0, 1) * e
     out = 1 - (1 - rgb) * (1 - glow); al = np.maximum(a[..., 3:], glow.max(-1, keepdims=True))
     Image.fromarray((np.concatenate([out / np.maximum(al, 1e-4), al], -1).clip(0, 1) * 255).astype('uint8'), 'RGBA').save(path)
