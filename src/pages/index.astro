@@ -88,7 +88,7 @@ const tools = [
 		<section id="what" class="band">
 			<div class="in">
 				<a class="feature" href="/wiki/basics/">
-					<Obj name="book" scroll />
+					<Obj name="book" move="story" />
 					<div>
 						<h2>База знаний без&nbsp;воды</h2>
 						<p class="lead">39 статей и 68 терминов: основы, валюты, золото, акции и индексы, новости, риск, психология и проп-трейдинг. В каждой статье пример в цифрах и типичные ошибки.</p>
@@ -96,7 +96,7 @@ const tools = [
 					</div>
 				</a>
 				<a class="feature flip" href="/track/">
-					<Obj name="hourglass" scroll />
+					<Obj name="hourglass" move="story" />
 					<div>
 						<h2>Трек, который можно проверить</h2>
 						<p class="lead">Статистика через независимый сервис, правила риска и ежемесячные отчёты. Без отредактированных скринов.</p>
@@ -146,7 +146,7 @@ const tools = [
 		<section class="band stone game-block">
 			<div class="in">
 				<a class="feature" href="/game/">
-					<Obj name="vault" scroll />
+					<Obj name="vault" move="story" />
 					<div>
 						<h2>Выживи 30&nbsp;сделок</h2>
 						<p class="lead">Игра на настоящем рынке, свеча за свечой, с новостями. Входить или ждать, решаешь сам. В конце увидишь, какие ошибки стоили денег. Есть график дня, проп-челлендж и дуэль с другом.</p>
@@ -188,7 +188,7 @@ const tools = [
 				<div class="tools">
 					{tools.map((t) => (
 						<a href={t.href}>
-							<Obj name={t.obj} />
+							<Obj name={t.obj} move="turn" />
 							<h3>{t.t}</h3>
 							<p>{t.d}</p>
 						</a>
@@ -228,7 +228,7 @@ const tools = [
 					<div><h3>Источники</h3><p>Факты, которые меняются, только со ссылкой и датой.</p></div>
 				</div>
 				<div class="follow">
-					<Obj name="coin" />
+					<Obj name="coin" move="turn" />
 					<h2>Следить за&nbsp;путём</h2>
 					{TELEGRAM_URL
 						? <a class="btn solid" href={TELEGRAM_URL}>Telegram-канал</a>

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Pass, rt, u, noise3, seeded, HASH, Film } from './passes.js';
 import { Fluid } from './fluid';
 import { Walker } from './walker.js';
+import rockUrl from '../data/rock.webp?url';
 
 // График пути: на сколько закрылась каждая свеча
 const MOVES = [2, -3, 1.6, -5, -6, 2, -7, -4, 3, -2.6, 4, -3.6, 2.2, -4, 5, -2, -3, 5, 4.4, -9.5, -2.4, 1.6, -3, 2, 3, -1.6, 4, 2.2, -2, 5, 3, -2.5, 6, 4, -1.6, 6, 5, -2, 7, 6, 8];
@@ -32,7 +33,7 @@ export const phaseGap = () => (innerWidth <= 1000 ? 3.5 : 5);
 function phaseStones(gap, now) {
 	const out = [], r = seeded(77), q = new T.Quaternion();
 	const add = (x, y, z, w, h, d, kind, heat) => out.push({ p: new T.Vector3(x, y, z), q, dim: [w, h, d], info: [kind, r(), heat, x] });
-	PHASES.forEach(([low, top], i) => { const x = i * gap, kind = i <= now ? 1 : 3; add(x, (low + top) / 2, 0, 1.7, top - low, 1.7, kind, 1.9); add(x, top + 0.55, -0.25, 0.13, 1.1, 0.13, kind, 0.8); add(x, low - 0.5, 0, 0.13, 1, 0.13, kind, 0.8); });
+	PHASES.forEach(([low, top], i) => { const x = i * gap, kind = i <= now ? 1 : 3; add(x, (low + top) / 2, 0, 1.7, top - low, 1.7, kind, 1.9); if (i !== now) add(x, top + 0.55, -0.25, 0.13, 1.1, 0.13, kind, 0.8); add(x, low - 0.5, 0, 0.13, 1, 0.13, kind, 0.8); });
 	let v = -4; for (let i = 0; i < 40; i++) { const d = (r() - 0.46) * 13, x = -90 + i * 6, z = -52 - r() * 24; add(x, v + d / 2, z, 3.6, Math.abs(d) + 2, 3.6, 2, 0); add(x, v + d / 2, z, 0.4, Math.abs(d) + 7 + r() * 8, 0.4, 2, 0); v = Math.max(-16, Math.min(12, v + d)); }
 	return out;
 }
@@ -61,6 +62,15 @@ function stones() {
 	return out;
 }
 
+/** Карта камня из tools/render/rock_texture.py: трещины, рельеф, оттенок. Одна на обе сцены */
+let rockTex = null;
+function rockMap(gl) {
+	if (rockTex) return rockTex;
+	rockTex = new T.TextureLoader().load(rockUrl);
+	rockTex.wrapS = rockTex.wrapT = T.RepeatWrapping; rockTex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+	return rockTex;
+}
+
 export default class World {
 	/** now: номер текущей фазы. Если задан, строится сцена «Где я сейчас», иначе путь по свечам. */
 	constructor(gl, low, now = -1) {
@@ -68,7 +78,7 @@ export default class World {
 		const SUN = this.end = now < 0 ? PATH_SUN : new T.Vector3(this.gap * 4 + 16, 13, -46);
 		this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(36, 1, 0.5, 900);
 		this.lamp = new T.Vector3(); this.sun = new T.Vector3();
-		const sh = this.shared = { lamp: u(this.lamp), glow: u(1), eye: u(new T.Vector3()), sun: u(this.sun), sunP: u(SUN), t: u(0), mask: u(), res: u(new T.Vector2()), dawn: u(0), n3: u(noise3()) };
+		const sh = this.shared = { lamp: u(this.lamp), glow: u(1), eye: u(new T.Vector3()), sun: u(this.sun), sunP: u(SUN), t: u(0), mask: u(), res: u(new T.Vector2()), dawn: u(0), n3: u(noise3()), rock: u(rockMap(gl)) };
 		const list = now < 0 ? stones() : phaseStones(this.gap, now), g = new T.BoxGeometry(1, 1, 1, low ? 6 : 14, low ? 12 : 26, low ? 6 : 14);
 		g.setAttribute('dim', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((s) => s.dim)), 3));
 		g.setAttribute('info', new T.InstancedBufferAttribute(new Float32Array(list.flatMap((s) => s.info)), 4));
@@ -77,30 +87,36 @@ export default class World {
 				vec3 inner = clamp(p, -dim * .5 + R, dim * .5 - R); vec3 o = p - inner; float edge = step(1.5, dot(step(vec3(R * .3), abs(o)), vec3(1.))); vec3 n = normalize(o + normal * 1e-4); p = inner + n * R;
 				vec3 s = p + info.y * 60.; float chip = vn(s.xy * 1.9 + s.z * 1.3) * .6 + vn(s.zy * 4.3 + s.x * 3.) * .4; p -= n * smoothstep(.50, .85, chip) * (edge * .13 + .015) * min(1., m);
 				P = p; N = mat3(instanceMatrix) * n; vec4 w = instanceMatrix * vec4(p, 1.); W = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-			fragmentShader: HASH + `precision highp sampler3D; varying vec3 W, P, N; varying vec4 I; varying vec3 D; uniform vec3 lamp, sunP, eye; uniform float glow, t, dawn; uniform sampler2D mask; uniform sampler3D n3; uniform vec2 res;
-			float H(vec3 p){ return texture(n3, p * .11).r * .62 + texture(n3, p * .37 + .3).r * .27 + texture(n3, p * 1.3 + .7).r * .11; }
+			fragmentShader: HASH + `precision highp sampler3D; varying vec3 W, P, N; varying vec4 I; varying vec3 D; uniform vec3 lamp, sunP, eye; uniform float glow, t, dawn; uniform sampler2D mask; uniform sampler2D rock; uniform vec2 res;
+			vec3 B3; vec3 tri(vec3 q){ return texture2D(rock, q.zy).rgb * B3.x + texture2D(rock, q.xz + .37).rgb * B3.y + texture2D(rock, q.xy + .71).rgb * B3.z; }
 			void main(){ float m0 = smoothstep(.05, .9, texture2D(mask, gl_FragCoord.xy / res).r);
 				if (I.x > 2.5) {
 					// Пустая свеча: тёмное стекло и тонкий контур
-					vec3 a = D * .5 - abs(P); float e1 = max(min(a.x, a.y), min(max(a.x, a.y), a.z)), px = fwidth(e1) + .004; float ed = (1. - smoothstep(.02, .02 + px * 1.6, e1)) + exp(-e1 * 9.) * .16;
+					vec3 a = D * .5 - abs(P); float e1 = max(min(a.x, a.y), min(max(a.x, a.y), a.z)), px = fwidth(e1) + .004; float ed = (1. - smoothstep(.015, .015 + px * 1.6, e1)) + exp(-e1 * 7.) * .12;
 					vec3 V = normalize(eye - W), n = normalize(N); float fr = pow(1. - max(dot(n, V), 0.), 3.), far = exp(-distance(W, sunP) * .02);
 					vec3 L = lamp - W; vec3 c = vec3(.007, .009, .015) + vec3(.03, .035, .055) * fr + vec3(.17, .17, .24) * ed * (.55 + 1.4 * m0) + vec3(1., .55, .25) * (far * .10 * (.3 + ed * 2.) + ed * .9 / (dot(L, L) + 3.));
 					gl_FragColor = vec4(c, 1.); return; }
 				if (I.x > 1.5) { gl_FragColor = vec4(vec3(.004, .006, .010), 1.); return; }
 				vec3 n = normalize(N), b = pow(abs(n), vec3(5.)); b /= b.x + b.y + b.z; vec3 q = P + I.y * 37.; float big = D.x > .3 ? 1. : 0.;
-				float h = H(q); vec2 e = vec2(.045, 0.); vec3 g = vec3(H(q + e.xyy), H(q + e.yxy), H(q + e.yyx)) - h; g -= n * dot(g, n); n = normalize(n - g * 4.2);
+				// Крупный рисунок с одной грани, мелкий рельеф со всех трёх. Наклон берём из соседних точек карты
+				B3 = b; vec3 qs = q * .19, qd = q * .83; vec3 T0 = tri(qs), T1 = tri(qd); float h = T0.g * .72 + T1.g * .28; float e = .0028;
+				vec3 g = vec3(tri(qs + vec3(e, 0., 0.)).g, tri(qs + vec3(0., e, 0.)).g, tri(qs + vec3(0., 0., e)).g) - T0.g;
+				vec3 g1 = vec3(tri(qd + vec3(e, 0., 0.)).g, tri(qd + vec3(0., e, 0.)).g, tri(qd + vec3(0., 0., e)).g) - T1.g; g = g * 1.0 + g1 * .7; g -= n * dot(g, n); n = normalize(n - g * 2.4);
 				vec3 V = normalize(eye - W), S = normalize(sunP - W), Rf = reflect(-V, n);
 				// Полированный камень: винный у падения, бутылочно-зелёный у роста
-				vec3 tint = I.x < .5 ? vec3(.105, .016, .015) : vec3(.012, .052, .044); vec3 stone = mix(vec3(.030, .034, .041), tint, .72 * big) * (.15 + 1.7 * h * h * 1.6); float fr = .045 + .6 * pow(1. - max(dot(n, V), 0.), 4.);
+				vec3 tint = I.x < .5 ? vec3(.105, .016, .015) : vec3(.012, .052, .044); vec3 stone = mix(vec3(.030, .034, .041), tint, .78 * big) * (.18 + 1.5 * h * h + 1.1 * T0.b * T0.b); float fr = .045 + .6 * pow(1. - max(dot(n, V), 0.), 4.);
 				vec3 c = stone * (vec3(.14, .19, .27) * (.4 + .7 * max(n.y, 0.)) + vec3(.62, .74, .95) * .75 * pow(max(dot(n, normalize(vec3(-.42, .38, .82))), 0.), 1.5));
 				c += fr * vec3(.10, .135, .19) * smoothstep(-.2, .9, Rf.y); c += .07 * vec3(.6, .75, 1.) * pow(max(dot(Rf, normalize(vec3(-.35, .62, .70))), 0.), 24.);
 				float far = exp(-distance(W, sunP) * .011); c += vec3(1., .60, .28) * far * (stone * 14. * max(dot(n, S), 0.) + fr * 1.9 * pow(max(dot(Rf, S), 0.), 10.));
 				vec3 L = lamp - W; float dd = dot(L, L); c += stone * vec3(1., .47, .15) * glow * 13. * (max(dot(n, L / sqrt(dd)), 0.) + .06) / (dd + .5);
 				// Редкие трещины с жаром внутри. Под курсором разгораются
 				float m = m0;
-				vec2 f = b.x > .5 ? q.zy + 13. : b.y > .5 ? q.xz : q.xy; float cr = abs(fbm(f * vec2(.62, .40)) - .47); float some = smoothstep(.54 - .20 * step(1.2, I.z) - .12 * m, .76, vn(f * .55 + 21.));
-				float line = exp(-cr * 210.) * 1.5 + exp(-cr * 42.) * .085; float pulse = .75 + .25 * sin(t * .7 + I.y * 30. + W.y * .4); vec3 hot = I.x < .5 ? vec3(1., .17, .055) : vec3(.20, .80, .56);
-				float heat = I.x < .5 ? I.z : .22 + .5 * I.z; c += hot * big * line * some * pulse * heat * (1.1 + 2.6 * m); c += hot * (.004 * big + .010) * heat * (1. + 6. * m);
+				float cr = T0.r * T0.r, fine = T1.r * T1.r * smoothstep(.25, .7, T0.b + .5 * m); float pulse = .8 + .2 * sin(t * .7 + I.y * 30. + W.y * .4), heat = (I.x < .5 ? .25 + I.z : .6 + .6 * I.z) * pulse * big;
+				float core = smoothstep(.45, .95, cr), halo = smoothstep(.0, .55, cr), thin = smoothstep(.45, .95, fine) * (.35 + m);
+				vec3 deep = I.x < .5 ? vec3(.55, .035, .008) : vec3(.0, .16, .10), hot = I.x < .5 ? vec3(1.9, .42, .09) : vec3(.12, 1.15, .74), white = I.x < .5 ? vec3(3.2, 1.9, .75) : vec3(1.1, 2.6, 2.);
+				// Глянец: холодная длинная полоса света и тёплый горизонт отражаются в полированной грани
+				float strip = smoothstep(.10, .0, abs(dot(Rf, normalize(vec3(.75, -.12, -.1))) - .28)) * smoothstep(-.1, .5, Rf.y); c += big * (fr + .035) * (.4 + .9 * T0.g) * (vec3(.55, .70, 1.) * strip * .55 + vec3(1., .55, .25) * smoothstep(.25, .0, abs(Rf.y - .05)) * far * 1.4);
+				c *= 1. - .55 * halo * big; c += heat * (1. + 2.2 * m) * (deep * halo * 1.1 + hot * (core * 1.7 + thin * .9) + white * smoothstep(.85, 1., cr) * .8) + deep * .05 * heat * (1. + 5. * m);
 				gl_FragColor = vec4(c, 1.); }` });
 		const mesh = new T.InstancedMesh(g, rock, list.length), M = new T.Matrix4(), one = new T.Vector3(1, 1, 1);
 		list.forEach((s, i) => mesh.setMatrixAt(i, M.compose(s.p, s.q, one))); mesh.frustumCulled = false; this.scene.add(mesh);
