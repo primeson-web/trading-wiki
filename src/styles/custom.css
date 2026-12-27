@@ -52,7 +52,7 @@
 .pfx-title .pfx-route a { color: #ffd49c; }
 @media (max-width: 40rem) {
 	.pfx-title { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; }
-	.pfx-title .obj { order: -1; width: 11rem; margin: -0.75rem auto -0.5rem; }
+	.pfx-title .obj { order: -1; width: 14rem; margin: -0.75rem auto -0.5rem; }
 }
 .pfx-box {
 	border-inline-start: 4px solid var(--pfx-color, var(--sl-color-accent));

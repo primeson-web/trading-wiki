@@ -88,7 +88,7 @@ const tools = [
 		<section id="what" class="band">
 			<div class="in">
 				<a class="feature" href="/wiki/basics/">
-					<Obj name="book" move="story" />
+					<Obj name="book" />
 					<div>
 						<h2>База знаний без&nbsp;воды</h2>
 						<p class="lead">39 статей и 68 терминов: основы, валюты, золото, акции и индексы, новости, риск, психология и проп-трейдинг. В каждой статье пример в цифрах и типичные ошибки.</p>
@@ -96,7 +96,7 @@ const tools = [
 					</div>
 				</a>
 				<a class="feature flip" href="/track/">
-					<Obj name="hourglass" move="story" />
+					<Obj name="galton" />
 					<div>
 						<h2>Трек, который можно проверить</h2>
 						<p class="lead">Статистика через независимый сервис, правила риска и ежемесячные отчёты. Без отредактированных скринов.</p>
@@ -146,7 +146,7 @@ const tools = [
 		<section class="band stone game-block">
 			<div class="in">
 				<a class="feature" href="/game/">
-					<Obj name="vault" move="story" />
+					<Obj name="vault" />
 					<div>
 						<h2>Выживи 30&nbsp;сделок</h2>
 						<p class="lead">Игра на настоящем рынке, свеча за свечой, с новостями. Входить или ждать, решаешь сам. В конце увидишь, какие ошибки стоили денег. Есть график дня, проп-челлендж и дуэль с другом.</p>
@@ -188,7 +188,7 @@ const tools = [
 				<div class="tools">
 					{tools.map((t) => (
 						<a href={t.href}>
-							<Obj name={t.obj} move="turn" />
+							<Obj name={t.obj} />
 							<h3>{t.t}</h3>
 							<p>{t.d}</p>
 						</a>
@@ -228,7 +228,7 @@ const tools = [
 					<div><h3>Источники</h3><p>Факты, которые меняются, только со ссылкой и датой.</p></div>
 				</div>
 				<div class="follow">
-					<Obj name="coin" move="turn" />
+					<Obj name="coin" />
 					<h2>Следить за&nbsp;путём</h2>
 					{TELEGRAM_URL
 						? <a class="btn solid" href={TELEGRAM_URL}>Telegram-канал</a>
@@ -353,7 +353,7 @@ const tools = [
 	.tools a:hover { background: var(--stone); }
 	.tools a:nth-child(3n + 1) { padding-left: 0; }
 	.tools a:nth-child(3n) { padding-right: 0; }
-	.tools .obj { width: clamp(180px, 17vw, 260px); margin: 0 auto 28px; }
+	.tools .obj { width: clamp(220px, 21vw, 320px); margin: 0 auto 28px; }
 	.tools h3 { font-size: clamp(21px, 1.8vw, 28px); line-height: 1.25; margin-bottom: 12px; }
 	.tools p { margin: 0; font-size: 16px; color: var(--mute); }
 
@@ -477,20 +477,14 @@ const tools = [
 		.logo { font-size: 17px; }
 		.head { grid-template-columns: minmax(0, 1fr); }
 		.feature { grid-template-columns: minmax(0, 1fr); }
-		.feature .obj { width: min(82%, 340px); }
+		.feature .obj { width: min(100%, 400px); }
 		.feature.flip .obj { order: 0; }
 		.start .ss { display: none; }
 	}
 	@media (max-width: 620px) {
 		.tools { grid-template-columns: minmax(0, 1fr); }
 		.tools a:nth-child(n) { padding-inline: 0; }
-		.tools .obj { width: 220px; }
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		@supports (animation-timeline: view()) {
-			.feature .obj { animation: drift linear both; animation-timeline: view(); }
-			@keyframes drift { from { transform: translateY(8%); } to { transform: translateY(-8%); } }
-		}
+		.tools .obj { width: min(78%, 280px); }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		*, *::before, *::after { animation: none !important; transition: none !important; }

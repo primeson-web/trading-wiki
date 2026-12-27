@@ -1,10 +1,10 @@
 ---
-// Предмет: картинка из Blender (public/obj). move="story": действие от прокрутки, move="turn": поворот.
-interface Props { name: string; eager?: boolean; move?: 'story' | 'turn' }
-const { name, eager, move } = Astro.props;
+// 3D-предмет: сначала картинка из public/obj, потом живая сцена из src/scripts/objects.js.
+interface Props { name: string; eager?: boolean }
+const { name, eager } = Astro.props;
 ---
 
-<span class="obj" data-obj={name} data-move={move} aria-hidden="true"><img src={`/obj/${name}.webp`} width="720" height="720" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
+<span class="obj" data-obj={name} aria-hidden="true"><img src={`/obj/${name}.webp`} width="720" height="720" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
 
 <style is:global>
 	.obj { position: relative; display: block; aspect-ratio: 1; pointer-events: none; }
@@ -14,7 +14,15 @@ const { name, eager, move } = Astro.props;
 
 <script>
 	import { reducedMotion } from '../scripts/quality';
-	const els = [...document.querySelectorAll<HTMLElement>('.obj[data-move]')];
+	const els = [...document.querySelectorAll<HTMLElement>('.obj')];
 	const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-	if (els.length && !reducedMotion() && !save) import('../scripts/frames').then(({ initFrames }) => initFrames(els));
+	if (els.length && !reducedMotion() && !save) {
+		// Мастерская загружается, когда первый предмет уже близко
+		const io = new IntersectionObserver((es) => {
+			if (!es.some((e) => e.isIntersecting)) return;
+			io.disconnect();
+			import('../scripts/atelier').then(({ initObjects }) => initObjects(els)).catch(() => {});
+		}, { rootMargin: '700px' });
+		els.forEach((el) => io.observe(el));
+	}
 </script>

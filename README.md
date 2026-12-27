@@ -13,7 +13,7 @@ npx wrangler deploy   # деплой на Cloudflare (Workers static assets)
 
 ```bash
 npm run gen   # статьи из tools/articles_*.py + глоссарий из tools/glossary.py
-# 3D-предметы рендерятся в Blender, см. tools/render/README.md
+npm run objects   # картинки 3D-предметов (сами предметы: src/scripts/objects.js)
 npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium: npx playwright install chromium)
 ```
 
