@@ -9,7 +9,12 @@ const { name, eager } = Astro.props;
 <style is:global>
 	.obj { position: relative; display: block; aspect-ratio: 1; pointer-events: none; }
 	.obj > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
-	.obj.live img { visibility: hidden; }
+	.obj > img { transition: opacity .5s; }
+	.obj > canvas { animation: obj-in .5s; }
+	.obj.live img { opacity: 0; }
+	.obj.touch { pointer-events: auto; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+	.obj.touch:active { cursor: grabbing; }
+	@keyframes obj-in { from { opacity: 0; } }
 </style>
 
 <script>

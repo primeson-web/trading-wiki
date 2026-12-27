@@ -2,8 +2,10 @@
 // Приём, свет и материалы взяты с сайта MOOD (primeson-site, v2/assets/3d), палитра наша: чёрный лак, янтарь, зелёный и красный свечей.
 import * as T from 'three';
 import { BUILD } from './objects.js';
+import { softboxes } from './softboxes.js';
+import rockUrl from '../data/rock.webp?url';
 
-const Q = Math.PI / 2, FOV = Math.tan(12 * Math.PI / 180), FIT = 1.6, BLEED = 0.14, K = 1 + 2 * BLEED;
+const Q = Math.PI / 2, FOV = Math.tan(12 * Math.PI / 180), FIT = 1.74, BLEED = 0.14, K = 1 + 2 * BLEED;
 export const FLOOR = -1.12;
 
 function studio() {
@@ -13,21 +15,16 @@ function studio() {
 	R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
 	const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 0.1, 60);
 
-	// Тёмная комната с яркими софтбоксами: от них бегут блики по лаку
-	const room = new T.Scene();
-	room.background = new T.Color('#050507');
-	const panel = (w, h, color, p, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(p), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
-	panel(7, 1.6, '#ffffff', 9, 0, 8, 3); panel(1.1, 8, '#8fa6e0', 8, -8, 1, 2); panel(1.1, 8, '#f2b86f', 10, 8, 0, 1);
-	panel(9, 0.8, '#e07f45', 5, 0, -7, 3); panel(3.4, 3.4, '#ffffff', 2.6, -3.5, 4, 8); panel(10, 0.6, '#ffffff', 3, 0, 3, -9);
-	const pm = new T.PMREMGenerator(R);
-	scene.environment = pm.fromScene(room, 0.03).texture;
-	pm.dispose();
+	scene.environment = softboxes(R);
 	const key = new T.DirectionalLight('#fff4e6', 1.7), la = new T.PointLight('#8fa6e0', 12, 9, 2), lb = new T.PointLight('#ffa458', 14, 9, 2);
 	key.position.set(-2.5, 5, 5); la.position.set(-3, 0.4, 1.6); lb.position.set(3, -0.8, 1.8);
 	key.castShadow = true; key.shadow.mapSize.setScalar(lite ? 768 : 1024);
 	key.shadow.radius = 4; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.012;
 	Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 14 });
-	scene.add(key, la, lb);
+	// Свет из тумана за спиной: обводит чёрный лак по краю
+	const rim = new T.DirectionalLight('#ffb978', 2.4), cold = new T.DirectionalLight('#9fb0ea', 1.3);
+	rim.position.set(4, 3, -5); cold.position.set(-5, 2, -4);
+	scene.add(key, la, lb, rim, cold);
 
 	const shell = new T.MeshPhysicalMaterial({ color: '#08080c', metalness: 0.15, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, iridescence: 0.45, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 420] });
 	const metal = new T.MeshPhysicalMaterial({ color: '#d9a066', metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1 });
@@ -77,16 +74,30 @@ function studio() {
 	/** Свеча графика: тело высотой h и тени */
 	S.candle = (p, color, h, w = 0.24, up = 0.14, down = 0.14, x = 0, y = 0, z = 0) => { const g = S.group(p, x, y, z); S.mesh(g, S.slab(w, h, Math.min(0.05, w / 3), w, 0.02), color); S.mesh(g, S.rod(w * 0.09, h + up + down), metal, 0, (up - down) / 2); return g; };
 
-	// Общая подставка с янтарным кантом и засечками
-	const ped = S.group(scene, 0, FLOOR), r = 1.3, h = 0.2;
-	S.mesh(ped, S.lathe([[0, -h], [r - 0.04, -h], ...S.arc(r - 0.05, -h + 0.05, 0.05, -Q, 0, 4), ...S.arc(r - 0.07, -0.07, 0.07, 0, Q, 5), [r * 0.88, 0], [r * 0.86, -0.02]]), shell);
-	S.mesh(ped, new T.CircleGeometry(r * 0.862, 96).rotateX(-Q), deck, 0, -0.02);
-	S.ring(ped, r * 0.87, 0.013);
-	const tick = new T.InstancedMesh(new T.BoxGeometry(0.006, h * 0.3, 0.006), metal, 120), o = new T.Object3D();
-	for (let i = 0; i < 120; i++) { const a = i / 60 * Math.PI; o.position.set(Math.sin(a) * r, -h * 0.55, Math.cos(a) * r); o.rotation.y = a; o.scale.y = i % 10 ? 0.55 : 1; o.updateMatrix(); tick.setMatrixAt(i, o.matrix); }
-	ped.add(tick);
+	// Общая подставка: барабан из того же камня с трещинами, что и свечи первого экрана
+	const ped = S.group(scene, 0, FLOOR), r = 1.3, h = 0.4, n = lite ? 90 : 160;
+	const side = S.lathe([[1.06, -h], [r - 0.12, -h + 0.02], [r - 0.05, -h + 0.09], ...Array.from({ length: 7 }, (_, i) => [r, -h + 0.13 + i * (h - 0.22) / 6]), [r - 0.03, -0.04], [r - 0.09, 0]], n), P = side.attributes.position;
+	for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), y = P.getY(i), k = 1 - 0.022 * (Math.sin(a * 7 + y * 9) * Math.sin(a * 3 + 1) + 0.7 * Math.sin(a * 17 + y * 21)) - 0.012; if (y < -0.01) P.setXYZ(i, P.getX(i) * k, y, P.getZ(i) * k); }
+	side.computeVertexNormals();
+	const uv = side.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, P.getY(i) * 0.38);
+	const rock = new T.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.55, emissive: '#ff7a2e', emissiveIntensity: 0, clearcoat: 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.55 }), top = rock.clone();
+	Object.assign(top, { envMapIntensity: 0.12, clearcoat: 0, specularIntensity: 0.4 });
+	S.stones = [rock, top];
+	S.ready = stoneMaps().then((m) => { for (const x of S.stones) { Object.assign(x, m, { bumpScale: 2.2, emissiveIntensity: 1 }); x.needsUpdate = true; } });
+	S.mesh(ped, side, rock); S.mesh(ped, new T.CircleGeometry(r * 0.935, 96).rotateX(-Q), top);
+	S.ring(ped, r * 0.87, 0.012);
 	S.rig = S.group(scene); S.rig.add(ped);
 	return S;
+}
+
+/** Из карты камня (R трещины, G рельеф, B оттенок) получаем цвет, рельеф и свечение */
+async function stoneMaps() {
+	const img = new Image(); img.src = rockUrl; await img.decode();
+	const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+	const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N);
+	const src = x.getImageData(0, 0, N, N).data;
+	const tex = (f, srgb) => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N); for (let i = 0; i < src.length; i += 4) { const [a, b, e] = f(src[i] / 255, src[i + 1] / 255, src[i + 2] / 255); d.data[i] = a * 255; d.data[i + 1] = b * 255; d.data[i + 2] = e * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+	return { map: tex((r, g, b) => { const v = (0.1 + 0.2 * g + 0.12 * b) * (1 - r * 0.6); return [v, v * 0.96, v * 1.08]; }, true), bumpMap: tex((r, g) => [g, g, g]), emissiveMap: tex((r) => { const v = r ** 1.6; return [v, v, v]; }) };
 }
 
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -108,10 +119,12 @@ function paint(it) {
 	if (!w || !h) return;
 	for (const x of made.values()) x.g.visible = x === b;
 	b.tick(it.t, it.dt); it.dt = 0;
-	S.rig.rotation.set(it.my * 0.1, it.mx, 0);
+	const e = 1 - (1 - it.come) ** 3;
+	S.rig.rotation.set(it.my * 0.1, it.mx + it.yaw - (1 - e) * 1.1, 0); S.rig.position.y = -0.35 * (1 - e) + it.hop * 0.16;
+	for (const m of S.stones) if (m.emissiveMap) m.emissiveIntensity = 1.15 + 0.35 * Math.sin(it.t * 0.9) + it.boost * 3;
 	const { cam, R } = S, fw = w / K, fh = h / K, size = R.domElement;
 	cam.aspect = fw / fh;
-	cam.position.copy(dir.set(...b.dir).normalize()).multiplyScalar(FIT / FOV / Math.min(1, cam.aspect)); cam.position.y += b.at; cam.lookAt(0, b.at, 0);
+	cam.position.copy(dir.set(...b.dir).normalize()).multiplyScalar(FIT * (b.fit ?? 1) / FOV / Math.min(1, cam.aspect)); cam.position.y += b.at - 0.17; cam.position.x += b.x ?? 0; cam.lookAt(b.x ?? 0, b.at - 0.17, 0); // ниже центра: внизу толстый камень
 	cam.setViewOffset(fw, fh, -BLEED * fw, -BLEED * fh, w, h);
 	if (size.width < w || size.height < h) R.setSize(Math.max(size.width, w), Math.max(size.height, h), false);
 	R.setScissorTest(true); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h);
@@ -123,8 +136,9 @@ function paint(it) {
 const canvas = () => { const cv = document.createElement('canvas'); return { cv, x2: cv.getContext('2d') }; };
 
 /** Кадр для картинки-заглушки (tools/objects.mjs) */
-export function shoot(name, px) {
-	const it = { ...canvas(), b: make(name), t: 0, dt: 0, mx: -0.12, my: 0 }, out = canvas();
+export async function shoot(name, px) {
+	const b = make(name); await S.ready;
+	const it = { ...canvas(), b, t: 0, dt: 0, mx: -0.12, my: 0, yaw: 0, come: 1, hop: 0, boost: 0 }, out = canvas();
 	it.t = it.b.rest; it.cv.width = it.cv.height = Math.round(px * K);
 	S.R.setSize(it.cv.width, it.cv.height, false); paint(it);
 	out.cv.width = out.cv.height = px;
@@ -132,15 +146,27 @@ export function shoot(name, px) {
 	return out.cv.toDataURL('image/png');
 }
 
+/** Предмет под пальцем: вести в сторону значит крутить, нажать значит разогнать механизм */
+function touch(it) {
+	const { el } = it; let x0 = 0, x = 0, at = 0;
+	el.classList.add('touch');
+	el.addEventListener('dragstart', (e) => e.preventDefault());
+	el.addEventListener('pointerdown', (e) => { it.held = true; x0 = x = e.clientX; at = e.timeStamp; it.yv = 0; el.setPointerCapture(e.pointerId); });
+	el.addEventListener('pointermove', (e) => { if (!it.held) return; const d = (e.clientX - x) * 0.01; it.yaw += d; it.yv = d / Math.max(0.008, (e.timeStamp - at) / 1000); x = e.clientX; at = e.timeStamp; });
+	for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { it.held = false; });
+	el.addEventListener('click', (e) => { e.preventDefault(); if (Math.abs(e.clientX - x0) < 6) { it.boost = 1; it.yv += 5; } });
+}
+
 export function initObjects(els) {
 	const items = els.map((el, i) => {
-		const it = { ...canvas(), el, i, b: null, t: 0, dt: 0, acc: 0, mx: 0, my: 0, px: 0, py: 0, seen: false };
+		const it = { ...canvas(), el, i, b: null, t: 0, dt: 0, acc: 0, mx: 0, my: 0, px: 0, py: 0, yaw: 0, yv: 0, come: 0, hop: 0, boost: 0, held: false, seen: false };
 		Object.assign(it.cv.style, { inset: 'auto', left: -BLEED * 100 + '%', top: -BLEED * 100 + '%', width: K * 100 + '%', height: K * 100 + '%', maxWidth: 'none' });
 		const hit = el.closest('a') ?? el;
 		if (matchMedia('(hover:hover)').matches) {
 			hit.addEventListener('pointermove', (e) => { const r = hit.getBoundingClientRect(); it.px = (e.clientX - r.left) / r.width * 2 - 1; it.py = (e.clientY - r.top) / r.height * 2 - 1; }, { passive: true });
 			hit.addEventListener('pointerleave', () => { it.px = it.py = 0; });
 		}
+		if (el.closest('.feature, .follow, .pfx-title')) touch(it);
 		return it;
 	});
 	const of = (el) => items.find((x) => x.el === el);
@@ -159,7 +185,9 @@ export function initObjects(els) {
 			// Рядом много предметов: рисуем через кадр
 			if (vis.length > 2 && (it.i + n) % 2) continue;
 			if (!it.b) { start(it); break; }
-			const d = it.acc, f = 1 - Math.exp(-d * 5), r = it.el.getBoundingClientRect(); it.acc = 0; it.dt = d; it.t += d;
+			const d = it.acc, f = 1 - Math.exp(-d * 5), r = it.el.getBoundingClientRect(); it.acc = 0; 
+			it.boost *= Math.exp(-d * 1.3); it.dt = d * (1 + it.boost * 2.5); it.t += it.dt; it.come = Math.min(1, it.come + d / 1.3); it.hop = Math.max(0, Math.sin(Math.min(1, (1 - it.boost) * 3.2) * Math.PI)) * (it.boost > 0.6 ? 1 : 0);
+			if (!it.held) { it.yaw += it.yv * d; it.yv *= Math.exp(-d * 2); it.yaw = Math.abs(it.yaw) > Math.PI ? it.yaw - Math.sign(it.yaw) * 2 * Math.PI : it.yaw; it.yaw *= Math.exp(-d * 0.6); }
 			// Поворот за прокруткой и курсором, плюс медленное покачивание
 			const turn = (0.5 - (r.top + r.height / 2) / innerHeight) * 0.7 + it.px * 0.3 + Math.sin(it.t * 0.5) * 0.1;
 			it.mx += (turn - it.mx) * f; it.my += (it.py - it.my) * f;

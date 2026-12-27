@@ -2,11 +2,11 @@
 import { chromium } from 'playwright';
 import { rolldown } from 'rolldown';
 import sharp from 'sharp';
-import { writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 
 const entry = 'src/scripts/.shoot.js';
 writeFileSync(entry, "import { shoot } from './atelier.js'; import { BUILD } from './objects.js'; Object.assign(window, { shoot, NAMES: Object.keys(BUILD) });");
-const { output } = await (await rolldown({ input: entry })).generate({ format: 'iife' });
+const { output } = await (await rolldown({ input: entry, plugins: [{ name: 'rock', resolveId: (id) => (id.endsWith('rock.webp?url') ? '\0rock' : null), load: (id) => (id === '\0rock' ? `export default 'data:image/webp;base64,${readFileSync('src/data/rock.webp').toString('base64')}'` : null) }] })).generate({ format: 'iife' });
 rmSync(entry);
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage();

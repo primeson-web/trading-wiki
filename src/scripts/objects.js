@@ -83,7 +83,7 @@ export const BUILD = {
 		const bolts = Array.from({ length: 8 }, (_, i) => { const p = S.group(d); p.rotation.z = i / 8 * P2 + Q / 4; return S.mesh(p, S.rod(0.045, 0.3).rotateZ(Q), i % 2 ? S.metal : A, 0.68, 0, 0.17); });
 		const wheel = S.group(d, 0, 0, 0.3); S.mesh(wheel, new T.TorusGeometry(0.36, 0.038, 14, 80), A); S.mesh(wheel, Z(S.disc(0.12, 0.24, 0.04)), S.metal, 0, 0, -0.16); for (let i = 0; i < 3; i++) { const p = S.group(wheel); p.rotation.z = i / 3 * P2; S.mesh(p, S.rod(0.026, 0.36).rotateZ(Q), S.metal, 0.18, 0, 0); S.mesh(p, S.ball(0.062), C, 0.42, 0, 0); }
 		const LEN = 9; w.scale.setScalar(0.78);
-		return { dir: [0.42, 0.22, 1], rest: 4.6, tick(t) {
+		return { dir: [0.42, 0.22, 1], rest: 4.6, fit: 1.12, x: -0.3, tick(t) {
 			t %= LEN; const un = seg(t, 0.4, 2) * (1 - seg(t, 7.4, 8.8)), o = back(seg(t, 2.1, 3.6)) * (1 - seg(t, 5.9, 7.2));
 			wheel.rotation.z = -un * 7; bolts.forEach((b) => { b.position.x = 0.68 - 0.12 * seg(un, 0.5, 1); }); hinge.rotation.y = -2.2 * o; lamp.intensity = 5 * Math.max(0, o); w.position.x = 0.44 * o;
 		} };
