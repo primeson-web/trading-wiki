@@ -6,7 +6,7 @@ from PIL import Image
 src, out, name, px, *suf = sys.argv[1:]
 parts = []
 for f in sorted(Path(src).glob(f'{name}-*.png')):
-    b = io.BytesIO(); Image.open(f).resize((int(px),) * 2, Image.LANCZOS).save(b, 'WEBP', quality=80, alpha_quality=92, method=6); parts.append(b.getvalue())
+    b = io.BytesIO(); Image.open(f).resize((int(px),) * 2, Image.LANCZOS).save(b, 'WEBP', quality=76, alpha_quality=82, method=6); parts.append(b.getvalue())
 p = Path(out) / f"{name}{'-' + suf[0] if suf else ''}.bin"
 p.write_bytes(struct.pack(f'<{len(parts) + 1}I', len(parts), *map(len, parts)) + b''.join(parts))
 print(p.name, len(parts), p.stat().st_size // 1024, 'КБ')
