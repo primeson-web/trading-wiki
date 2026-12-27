@@ -5,6 +5,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { simulate, type SimParams, pct, signedPct } from '../lib/sim';
+import { softboxes } from './softboxes';
 import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
 
 const TRADES = 200;
@@ -16,19 +17,15 @@ export function initLab(section: HTMLElement) {
 	const canvas = section.querySelector('canvas') as HTMLCanvasElement;
 	const tier = initialTier();
 	const reduced = reducedMotion();
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: tier === 'high' });
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 	renderer.setPixelRatio(maxDpr(tier));
 
 	const scene = new THREE.Scene();
-	const bg = new THREE.Color('#0c0d14');
-	scene.background = bg;
-	scene.fog = new THREE.Fog(bg, 22, 60);
+	scene.environment = softboxes(renderer);
+	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 
-	// Пол и уровень старта
-	const grid = new THREE.GridHelper(60, 60, 0x2b2b3a, 0x191a25);
-	grid.position.y = -6;
-	scene.add(grid);
+	// Уровень старта
 	const startPlane = new THREE.Mesh(
 		new THREE.PlaneGeometry(W + 2, D + 2),
 		new THREE.MeshBasicMaterial({ color: 0xf2b86f, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
@@ -46,20 +43,20 @@ export function initLab(section: HTMLElement) {
 	scene.add(group);
 	let lines: THREE.Line[] = [];
 	let median: Line2 | null = null;
-	const medianMat = new LineMaterial({ color: 0xf2b86f, linewidth: 3 });
+	const medianMat = new LineMaterial({ color: 0xf2b86f, linewidth: 4 });
 	// Шарик на конце каждой линии: сам трейдер
-	const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ roughness: 0.3 }), TRADERS);
+	const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshPhysicalMaterial({ metalness: 0.5, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }), TRADERS);
 	heads.frustumCulled = false;
-	scene.add(heads, new THREE.HemisphereLight(0xffffff, 0x2a2838, 2.4));
+	scene.add(heads, new THREE.HemisphereLight(0xffffff, 0x2a2838, 0.6));
 	const sun = new THREE.DirectionalLight(0xffffff, 2);
 	sun.position.set(-6, 12, 10);
 	scene.add(sun);
 	const hm = new THREE.Matrix4();
 	let yScale = 4;
 
-	const GREEN = new THREE.Color('#3fa98a');
-	const RED = new THREE.Color('#c9462f');
-	const DIM = new THREE.Color('#5a2620');
+	const GREEN = new THREE.Color('#48b795');
+	const RED = new THREE.Color('#e0583f');
+	const DIM = new THREE.Color('#8a3a2c');
 
 	// UI
 	const $ = <T extends HTMLElement>(s: string) => section.querySelector(s) as T;
@@ -129,7 +126,7 @@ export function initLab(section: HTMLElement) {
 			const final = path[TRADES];
 			const ruined = r.maxDD[i] >= 0.5 && final < 0.6;
 			const c = final > 1 ? GREEN : ruined ? DIM : RED;
-			const m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: final > 1 ? 0.75 : 0.55 });
+			const m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: (final > 1 ? 0.6 : 0.5) * (innerWidth < 700 ? 0.5 : 1), blending: THREE.AdditiveBlending, depthWrite: false });
 			heads.setColorAt(i, c);
 			const line = new THREE.Line(g, m);
 			group.add(line);
@@ -195,9 +192,9 @@ export function initLab(section: HTMLElement) {
 		// Камера облетает веер: сначала спереди и ниже, к концу сбоку и выше.
 		// На широком экране сдвигаем фокус влево, чтобы веер был справа от панели.
 		const wide = camera.aspect > 1.2;
-		look.set(wide ? -5 : 0, 0, 0);
-		const a = THREE.MathUtils.lerp(0.12, 0.9, u) + Math.sin(t * 0.1) * 0.03;
-		const rad = wide ? THREE.MathUtils.lerp(36, 40, u) : THREE.MathUtils.lerp(27, 31, u);
+		look.set(wide ? -4 : 1, 0, 0);
+		const a = THREE.MathUtils.lerp(wide ? 0.2 : 0.7, wide ? 0.9 : 1.15, u) + Math.sin(t * 0.1) * 0.03;
+		const rad = wide ? THREE.MathUtils.lerp(41, 43, u) : THREE.MathUtils.lerp(33, 36, u);
 		camera.position.set(look.x + Math.sin(a) * rad, wide ? THREE.MathUtils.lerp(7, 15, u) : THREE.MathUtils.lerp(6, 12, u), Math.cos(a) * rad);
 		camera.lookAt(look);
 	}
@@ -231,7 +228,7 @@ export function initLab(section: HTMLElement) {
 		guard(dt);
 		smooth += (progress() - smooth) * (1 - Math.exp(-dt * 5));
 		// Линии дорисовываются в первой половине скролла
-		drawn = THREE.MathUtils.clamp(smooth * 1.8 + 0.15, 0.15, 1);
+		drawn = THREE.MathUtils.clamp(smooth * 1.6 + 0.4, 0.4, 1);
 		applyDraw(drawn);
 		place(smooth, t);
 		renderer.render(scene, camera);
