@@ -1,23 +1,33 @@
 ---
-// 3D-предмет. Сразу видна картинка, на мощных устройствах её сменяет живая модель.
+// 3D-предмет: сначала картинка из public/obj, потом живая сцена из src/scripts/objects.js.
 interface Props { name: string; eager?: boolean }
 const { name, eager } = Astro.props;
 ---
 
-<span class="obj" data-obj={name} aria-hidden="true"><img src={`/obj/${name}.webp`} width="480" height="480" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
+<span class="obj" data-obj={name} aria-hidden="true"><img src={`/obj/${name}.webp`} width="720" height="720" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /></span>
 
 <style is:global>
 	.obj { position: relative; display: block; aspect-ratio: 1; pointer-events: none; }
 	.obj > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
-	.obj.live img { visibility: hidden; }
+	.obj > img { transition: opacity .5s; }
+	.obj > canvas { animation: obj-in .5s; }
+	.obj.live img { opacity: 0; }
+	.obj.touch { pointer-events: auto; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+	.obj.touch:active { cursor: grabbing; }
+	@keyframes obj-in { from { opacity: 0; } }
 </style>
 
 <script>
-	import { initialTier, reducedMotion } from '../scripts/quality';
+	import { reducedMotion } from '../scripts/quality';
 	const els = [...document.querySelectorAll<HTMLElement>('.obj')];
-	if (els.length && initialTier() === 'high' && !reducedMotion() && document.createElement('canvas').getContext('webgl2')) {
-		const load = () => import('../scripts/views').then(({ initViews }) => initViews(els));
-		const go = () => ('requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 200));
-		if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+	const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+	if (els.length && !reducedMotion() && !save) {
+		// Мастерская загружается, когда первый предмет уже близко
+		const io = new IntersectionObserver((es) => {
+			if (!es.some((e) => e.isIntersecting)) return;
+			io.disconnect();
+			import('../scripts/atelier').then(({ initObjects }) => initObjects(els)).catch(() => {});
+		}, { rootMargin: '700px' });
+		els.forEach((el) => io.observe(el));
 	}
 </script>

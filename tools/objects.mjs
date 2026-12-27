@@ -1,22 +1,22 @@
-// Рендерит картинки 3D-предметов из src/scripts/models.ts в public/obj/*.webp.
-// Запускать после изменения предметов: npm run objects
-import { mkdirSync } from 'node:fs';
-import { createServer } from 'vite';
+// Картинки-заглушки предметов (public/obj): их видно до запуска 3D, без WebGL и при «уменьшить движение». Запуск: npm run objects
 import { chromium } from 'playwright';
+import { rolldown } from 'rolldown';
 import sharp from 'sharp';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 
-const server = await createServer({ configFile: false, root: process.cwd(), server: { port: 4399 }, logLevel: 'error', optimizeDeps: { include: ['three'] } });
-await server.listen();
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const entry = 'src/scripts/.shoot.js';
+writeFileSync(entry, "import { shoot } from './atelier.js'; import { BUILD } from './objects.js'; Object.assign(window, { shoot, NAMES: Object.keys(BUILD) });");
+const { output } = await (await rolldown({ input: entry, plugins: [{ name: 'rock', resolveId: (id) => (id.endsWith('rock.webp?url') ? '\0rock' : null), load: (id) => (id === '\0rock' ? `export default 'data:image/webp;base64,${readFileSync('src/data/rock.webp').toString('base64')}'` : null) }] })).generate({ format: 'iife' });
+rmSync(entry);
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage();
-await page.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>objects</title>' }));
-await page.goto('http://localhost:4399/blank');
-const shots = await page.evaluate(async () => {
-	const { posters } = await import('/src/scripts/posters.ts');
-	return posters(640);
-});
-mkdirSync('public/obj', { recursive: true });
-for (const [name, url] of shots) await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(480).webp({ quality: 82 }).toFile(`public/obj/${name}.webp`);
-console.log(`objects: ${shots.length}`);
+page.on('pageerror', (e) => console.error(e.message));
+await page.setContent('<!doctype html>');
+await page.addScriptTag({ content: output[0].code });
+const only = process.argv.slice(2);
+for (const n of only.length ? only : await page.evaluate(() => NAMES)) {
+	const url = await page.evaluate((x) => shoot(x, 720), n);
+	await sharp(Buffer.from(url.split(',')[1], 'base64')).webp({ quality: 84, alphaQuality: 92 }).toFile(`public/obj/${n}.webp`);
+	console.log(n);
+}
 await browser.close();
-await server.close();

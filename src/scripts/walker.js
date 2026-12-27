@@ -22,9 +22,14 @@ export class Walker extends T.Group {
 		const dark = new T.MeshBasicMaterial({ color: 0x010203, side: T.DoubleSide });
 		this.body = new T.Group(); this.add(this.body);
 		this.u = { t: { value: 0 }, drag: { value: 0 }, lift: { value: 0 }, swing: { value: 0 } };
-		const cloth = new T.ShaderMaterial({ uniforms: this.u, side: T.DoubleSide, vertexShader: `uniform float t, drag, lift, swing; void main(){ vec3 p = position; float w = smoothstep(1.25, .24, p.y); w *= w; float back = smoothstep(.25, -.3, p.x);
+		const cloth = new T.ShaderMaterial({ uniforms: this.u, side: T.DoubleSide, vertexShader: `uniform float t, drag, lift, swing; varying vec2 q; varying float fold; void main(){ vec3 p = position; q = p.xy; fold = drag * 1.5 + swing * .6; float w = smoothstep(1.25, .24, p.y); w *= w; float back = smoothstep(.25, -.3, p.x);
 			p.x -= w * drag * (.10 + .34 * back); p.x += w * (sin(t * 2.1 + p.y * 5.) * .012 + swing * .035 * (1. - back) + sin(t * 7. + p.y * 9. + p.x * 6.) * .022 * abs(drag));
-			p.y += w * (lift * (.10 + .30 * back) + drag * drag * .08 * back + sin(t * 6. + p.x * 14.) * .014 * (abs(drag) + abs(lift))); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(.0012, .002, .003, 1.); }' });
+			p.y += w * (lift * (.10 + .30 * back) + drag * drag * .08 * back + sin(t * 6. + p.x * 14.) * .014 * (abs(drag) + abs(lift))); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`, fragmentShader: `uniform float t; varying vec2 q; varying float fold;
+			// Ткань: складки расходятся от плеч, тёплый свет фонаря спереди, холодный кант сзади
+			void main(){ float down = smoothstep(1.45, .3, q.y), x = q.x + .02, w = mix(.16, .27, down), s = clamp(x / w, -1., 1.); float a = s * (9. + 5. * down) + sin(q.y * 5. + s * 3.) * .7 + fold;
+				vec3 n = normalize(vec3(s * .95 + cos(a) * .55 * down, .12, sqrt(max(.05, 1. - s * s)))); vec2 d = vec2(.50, 1.02) - q; float r = dot(d, d); vec3 L = normalize(vec3(d, .28));
+				vec3 c = vec3(.0016, .0022, .0034) + vec3(1., .46, .15) * max(dot(n, L), 0.) * .013 / (r + .06) * (.6 + .4 * sin(a)) + vec3(.030, .042, .066) * pow(max(-n.x, 0.), 3.) * smoothstep(.2, 1.2, q.y) + vec3(.012, .016, .024) * max(n.y + .1, 0.) * max(sin(a), 0.) * down;
+				float hood = smoothstep(.075, .045, length((q - vec2(.085, 1.62)) * vec2(1., .62))); gl_FragColor = vec4(c * (1. - .92 * hood), 1.); }` });
 		this.body.add(new T.Mesh(cloak(), cloth));
 		this.legs = [0, 1].map((i) => {
 			const hip = new T.Group(), knee = new T.Group(), foot = new T.Group(); hip.position.set(0, HIP, -0.012 - i * 0.004); knee.position.y = -THIGH; foot.position.y = -SHIN;
