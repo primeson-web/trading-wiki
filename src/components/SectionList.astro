@@ -1,5 +1,5 @@
 ---
-// Страница раздела: статьи по порядку. Пройденная викторина зажигает свечу зелёным, следующая статья горит янтарём.
+// Страница раздела: статьи по порядку. Викторина без ошибок зажигает свечу зелёным, с ошибками красным, следующая статья горит янтарём.
 import { getCollection } from 'astro:content';
 import { LEVEL, lookOf, minutesOf, sectionOf } from '../lib/page-look';
 import { SECTION_NAMES } from '../route-data';
@@ -33,7 +33,8 @@ const others = Object.entries(SECTION_NAMES).filter(([k]) => k !== sec);
 	import { quizDone } from '../lib/progress';
 	const done = quizDone(), links = [...document.querySelectorAll<HTMLAnchorElement>('.art-list a')], count = document.querySelector<HTMLElement>('.art-count');
 	const passed = links.filter((a) => a.dataset.id! in done);
-	passed.forEach((a) => { const [r, n] = done[a.dataset.id!]; a.dataset.done = ''; a.querySelector('.art-state')!.textContent = `, викторина ${r} из ${n}`; });
+	passed.forEach((a) => { const [r, n] = done[a.dataset.id!]; a.dataset.done = r === n ? 'clean' : 'miss'; a.querySelector('.art-state')!.textContent = `, викторина ${r} из ${n}${r === n ? '' : ', стоит повторить'}`; });
 	links.find((a) => !(a.dataset.id! in done))?.setAttribute('data-next', '');
-	if (count && passed.length) { count.hidden = false; count.textContent = passed.length === links.length ? 'Все викторины раздела пройдены.' : `Пройдено викторин: ${passed.length} из ${links.length}.`; }
+	const clean = passed.filter((a) => a.dataset.done === 'clean').length;
+	if (count && passed.length) { count.hidden = false; count.textContent = clean === links.length ? 'Все викторины раздела пройдены без ошибок.' : `Пройдено викторин: ${passed.length} из ${links.length}, без ошибок: ${clean}.`; }
 </script>

@@ -244,6 +244,8 @@
 .art-list a[data-next] i::after { background: var(--amber); }
 .art-list a[data-done] i::after { background: #2f8f75; border-color: #2f8f75; }
 .art-list a[data-done] i::before { background: #2f8f75; }
+.art-list a[data-done=miss] i::after { background: #b8452f; border-color: #b8452f; }
+.art-list a[data-done=miss] i::before { background: #b8452f; }
 .art-list img { width: 132px; height: 132px; border-radius: 12px; background: radial-gradient(90% 80% at 70% 22%, #4a352b, #1b1a24 60%, #13141d); }
 .art-list b { display: block; font-size: clamp(22px, 2.5vw, 34px); font-weight: 200; line-height: 1.18; letter-spacing: -.025em; transition: color .4s; }
 .art-list a:hover b { color: var(--sl-color-accent); }
