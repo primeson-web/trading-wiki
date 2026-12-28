@@ -1,7 +1,7 @@
 // 3D-предмет в шапке: по странице или по разделу вики. Используют PageTitle.astro и tools/og.mjs.
 const LOOK: Record<string, string> = {
 	basics: 'book', markets: 'ingots', orders: 'key', risk: 'vault', analysis: 'lens', economy: 'armillary', why: 'compass', psychology: 'stones', prop: 'king',
-	start: 'compass', glossary: 'book', track: 'galton', about: 'coin', tools: 'weights',
+	start: 'compass', glossary: 'book', track: 'galton', about: 'coin', tools: 'weights', firms: 'vault',
 	// Свой предмет у статьи, остальные берут предмет раздела
 	'wiki/basics/currency-pair': 'scales', 'wiki/basics/pip': 'lens', 'wiki/basics/lot': 'weights', 'wiki/basics/sessions': 'armillary', 'wiki/basics/spread-commission-swap': 'coin', 'wiki/basics/leverage-margin': 'scales', 'wiki/basics/margin-call-stop-out': 'vault', 'wiki/basics/choose-broker': 'lens', 'wiki/basics/scams': 'die',
 	'wiki/markets/major-currencies': 'coin', 'wiki/markets/stock-market': 'candles', 'wiki/markets/stock': 'coin', 'wiki/markets/buy-stock': 'key', 'wiki/markets/sp-500': 'weights', 'wiki/markets/nasdaq-100': 'candles', 'wiki/markets/options': 'die',

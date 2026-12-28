@@ -1,0 +1,36 @@
+---
+// История изменений: старое и новое значение, даты, источник. Отозванные ошибки остаются видны.
+import { ruDate } from '../lib/firms';
+interface Props { changes: any[]; named?: boolean }
+const { changes, named = false } = Astro.props;
+---
+
+<ol class="fch not-content">
+	{changes.map((c) => (
+		<li class:list={{ off: c.retracted }}>
+			<time datetime={c.foundAt}>{ruDate(c.foundAt)}</time>
+			<div>
+				<b>{named && <a href={`/firms/${c.firm}/`}>{c.firmName}</a>} {c.programName}: {c.label[0].toLowerCase() + c.label.slice(1)}</b>
+				<p class="d"><s>{c.fromText}</s><span aria-label="стало">→</span><strong>{c.toText}</strong></p>
+				{c.retracted
+					? <p class="w">Отозвано {ruDate(c.retracted.at)}, это была наша ошибка: {c.retracted.reason}</p>
+					: <p>{c.effective ? `Действует с ${ruDate(c.effective)}.` : 'Дату вступления в силу фирма не указала.'}{c.affects && ` Касается: ${c.affects}.`}</p>}
+				<p class="n">Прошлая сверка {ruDate(c.previousCheck)}. <a href={c.source} rel="noopener nofollow">Источник</a></p>
+			</div>
+		</li>
+	))}
+</ol>
+
+<style>
+	.fch { list-style: none; margin: 1rem 0 0; padding: 0; }
+	li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 0.75rem; padding: 0.9rem 0; border-top: 1px solid var(--sl-color-gray-5); font-size: var(--sl-text-sm); }
+	time { color: var(--sl-color-gray-2); font-variant-numeric: tabular-nums; }
+	b { color: var(--sl-color-white); }
+	p { margin: 0.3rem 0 0; }
+	.d { font-size: var(--sl-text-lg); display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.d s { color: var(--sl-color-gray-3); }
+	.d strong { color: var(--sl-color-white); }
+	.off .d { opacity: 0.5; }
+	.w { color: var(--f-gold); }
+	.n { color: var(--sl-color-gray-3); font-size: var(--sl-text-xs); }
+</style>

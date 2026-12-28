@@ -1,0 +1,105 @@
+---
+// Каталог проп-фирм: цена и лимиты на выбранный размер счёта, на одной шкале.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import FirmChanges from '../../components/FirmChanges.astro';
+import { DEMO, changes, firms, pending } from '../../data/prop-firms';
+import { sizesOf, shortSize } from '../../lib/firms';
+import '../../styles/firms.css';
+
+const programs = firms.flatMap((f) => f.programs.map((p) => ({ firm: { id: f.id, name: f.name }, ...p })));
+const sizes = sizesOf(programs);
+---
+
+<StarlightPage frontmatter={{ title: 'Проп-фирмы', description: 'Цены челленджей и правила проп-фирм на одной шкале: сколько можно потерять, сколько нужно заработать и что поменялось.', tableOfContents: false, prev: false, next: false }}>
+	<div class="firms not-content" data-firms>
+		<p class="lead">Сколько стоит челлендж, сколько можно потерять и сколько нужно заработать. Выбери счёт, и всё пересчитается в деньги.</p>
+		{DEMO && <p class="demo">Это превью. Фирмы «Пример» и все их цифры выдуманы, чтобы показать дизайн.</p>}
+		{programs.length > 0 ? (
+			<>
+				<div class="bar">
+					<fieldset><legend>Счёт</legend>{sizes.map((s) => <button type="button" data-size={s}>{shortSize(s)}</button>)}</fieldset>
+					<fieldset><legend>Этапы</legend>{[['0', 'Любые'], ['1', 'Один'], ['2', 'Два']].map(([v, t]) => <button type="button" data-steps={v}>{t}</button>)}</fieldset>
+					<label>Сначала <select id="firms-sort"><option value="price">дешевле</option><option value="daily">больше дневной лимит</option><option value="max">больше общий лимит</option><option value="goal">меньше цель</option><option value="name">по алфавиту</option></select></label>
+				</div>
+				<p class="note" data-note role="status"></p>
+				<ul class="list" data-list></ul>
+				<noscript><ul>{firms.map((f) => <li><a href={`/firms/${f.id}/`}>{f.name}</a></li>)}</ul></noscript>
+			</>
+		) : <p>Первая сверка правил ещё не закончена, поэтому цифр пока нет.</p>}
+
+		{pending.length > 0 && <section><h2>Ещё сверяем</h2><p>{pending.join(', ')}. Покажем, когда проверим каждую цифру.</p></section>}
+		<section>
+			<h2>Что поменялось</h2>
+			{changes.length > 0 ? <FirmChanges changes={changes.slice(0, 5)} named /> : <p>Записанных изменений пока нет. Это не значит, что фирмы ничего не меняли.</p>}
+		</section>
+		<p class="fine">Цены без скидок. Цифры сверяет человек, поэтому изменение может появиться здесь с задержкой: перед покупкой смотри условия на сайте фирмы. Это не рейтинг и не совет, где покупать. Мы не связаны с этими фирмами и не получаем за них деньги.</p>
+	</div>
+	<script type="application/json" id="firms-data" set:html={JSON.stringify(programs).replaceAll('<', '\\u003c')} />
+	<script>
+		import { corridor, esc, ruDate, soon, val, type Program } from '../../lib/firms';
+
+		type Row = Program & { firm: { id: string; name: string } };
+		const root = document.querySelector<HTMLElement>('[data-firms]')!;
+		const list = root.querySelector<HTMLElement>('[data-list]');
+		if (list) {
+			const rows: Row[] = JSON.parse(document.getElementById('firms-data')!.textContent!);
+			const sort = root.querySelector<HTMLSelectElement>('#firms-sort')!;
+			const note = root.querySelector<HTMLElement>('[data-note]')!;
+			const B = import.meta.env.BASE_URL.replace(/\/$/, '');
+			const sizes = [...root.querySelectorAll<HTMLElement>('[data-size]')].map((b) => Number(b.dataset.size));
+			const scale = { loss: Math.max(1, ...rows.map((p) => val(p, 'max') ?? 0)), gain: Math.max(1, ...rows.map((p) => val(p, 'target')?.[0] ?? 0)) };
+			const KEY = 'pfx-firms';
+			const state = { size: sizes.includes(10000) ? 10000 : sizes[0] ?? 10000, steps: 0, sort: 'price' };
+			try {
+				const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
+				if (sizes.includes(saved.size)) state.size = saved.size;
+				if ([0, 1, 2].includes(saved.steps)) state.steps = saved.steps;
+				if ([...sort.options].some((o) => o.value === saved.sort)) state.sort = saved.sort;
+			} catch { /* хранилище закрыто */ }
+			sort.value = state.sort;
+
+			const price = (p: Row) => p.rules.find((r) => r.id === `price-${state.size}`);
+			// Чего нет в сверке, то в конце списка. Евро и доллары по цене не смешиваем.
+			const last = Infinity;
+			const keys: Record<string, (p: Row) => number> = {
+				price: (p) => (price(p)?.value ?? last) + (p.currency === 'EUR' ? 1e6 : 0),
+				daily: (p) => -(val(p, 'daily') === 0 ? 100 : val(p, 'daily') ?? -last),
+				max: (p) => -(val(p, 'max') ?? -last),
+				goal: (p) => val(p, 'target')?.[0] ?? last,
+				name: () => 0,
+			};
+			const card = (p: Row) => {
+				const cost = price(p);
+				const steps = val(p, 'target')?.length;
+				const trail = String(val(p, 'maxType') ?? '').startsWith('trail');
+				return `<li><a href="${B}/firms/${esc(p.firm.id)}/?p=${esc(p.id)}&s=${state.size}">
+					<header><div><h3>${esc(p.firm.name)}</h3><p>${esc(p.name)}${steps ? ` · ${steps === 1 ? '1 этап' : `${steps} этапа`}` : ''}</p></div>
+					<div class="cost">${cost ? `<b>${cost.text}</b><span>сверено ${ruDate(cost.confirmedAt)}</span>` : '<b>—</b><span>цены нет</span>'}</div></header>
+					${corridor(p, state.size, scale)}
+					${trail ? `<p class="trail">Общий лимит поднимается за прибылью</p>` : ''}
+					${soon(p) ? `<p class="trail">${esc(soon(p))}</p>` : ''}
+				</a></li>`;
+			};
+			const draw = () => {
+				root.querySelectorAll<HTMLElement>('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === state.size)));
+				root.querySelectorAll<HTMLElement>('[data-steps]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.steps) === state.steps)));
+				const key = keys[state.sort];
+				const shown = rows.filter((p) => !state.steps || val(p, 'target')?.length === state.steps)
+					.sort((a, b) => key(a) - key(b) || a.firm.name.localeCompare(b.firm.name, 'ru'));
+				list.innerHTML = shown.map(card).join('');
+				const mixed = state.sort === 'price' && new Set(shown.filter(price).map((p) => p.currency)).size > 1;
+				note.textContent = `${shown.length ? `Программ: ${shown.length}.` : 'Таких программ нет.'}${mixed ? ' Цены в евро идут после долларовых.' : ''}`;
+				try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* без сохранения */ }
+			};
+			root.addEventListener('click', (e) => {
+				const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+				if (b?.dataset.size) state.size = Number(b.dataset.size);
+				else if (b?.dataset.steps) state.steps = Number(b.dataset.steps);
+				else return;
+				draw();
+			});
+			sort.addEventListener('change', () => { state.sort = sort.value; draw(); });
+			draw();
+		}
+	</script>
+</StarlightPage>
