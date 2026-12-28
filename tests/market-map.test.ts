@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CASES, EVENTS, FROM, SOURCES, STEP, TO } from '../src/data/market-map.ts';
+import { CASES, CHAINS, EVENTS, FROM, PHASES, PULLS, SOURCES, STEP, TO } from '../src/data/market-map.ts';
 
 const data = JSON.parse(readFileSync(new URL('../src/data/market-cases.json', import.meta.url), 'utf8'));
 const outcomes = EVENTS.flatMap((e) => e.outcomes);
-const reactions = outcomes.flatMap((o) => Object.values(o.assets ?? {}));
+const reactions = [...outcomes.flatMap((o) => Object.values(o.assets ?? {})), ...Object.values(PHASES).flatMap((p) => Object.values(p))];
+const keys = EVENTS.flatMap((e) => e.outcomes.filter((o) => o.assets).map((o) => `${e.id}-${o.id}`)).sort();
 
 test('карта рынка: источники и случаи на месте, лишних нет', () => {
 	const used = new Set(reactions.flatMap((r) => r.src));
@@ -31,4 +32,11 @@ test('карта рынка: ряд полный и в минуту новост
 
 test('карта рынка: каждая оговорка заполнена', () => {
 	for (const r of reactions) assert.ok(r.why.length > 20 && r.but.length > 20);
+});
+
+test('карта рынка: у каждой новости есть цепочка и силы, фазы зеркальны', () => {
+	assert.deepEqual(Object.keys(CHAINS).sort(), keys);
+	assert.deepEqual(Object.keys(PULLS).sort(), keys);
+	for (const c of Object.values(CHAINS)) assert.equal(c.length, 3);
+	for (const e of ['cpi', 'nfp']) for (const p of ['grow', 'slump'] as const) assert.equal(PHASES[`${e}-up`][p].dir + PHASES[`${e}-down`][p].dir, 0);
 });
