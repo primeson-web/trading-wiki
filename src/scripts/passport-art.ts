@@ -132,12 +132,13 @@ const GLYPH: Record<string, string> = {
 	memory: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4M12 8v4.500l3 2',
 	'market-map': 'M4 12h5M9 12 15 5h5M9 12h11M9 12l6 7h5M17.500 2.500 20 5l-2.500 2.500M17.500 16.500 20 19l-2.500 2.500',
 	'mistake-cost': 'M3 5l5 5 3-3 4 4M3 5v16h18M15 11l5 7M20 13.500V18h-4.500',
+	'daily-question': 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4M10 13.500c0-1.200.9-2 2-2s2 .8 2 1.800c0 1.300-2 1.400-2 2.700M12 18v.1',
 	other: 'M12 3l2.600 6 6.400.6-4.900 4.300 1.500 6.300L12 16.900 6.400 20.200l1.500-6.300L3 9.600 9.400 9Z',
 };
 const LOOK: Record<string, [shape: number, color: string, turn: number]> = {
 	basics: [0, '#f2b86f', -0.12], markets: [2, '#5cc9a6', 0.09], orders: [1, '#b3a9e0', -0.06], risk: [3, '#ee7258', 0.1], analysis: [0, '#8fc4e8', 0.13], economy: [2, '#f2b86f', -0.1],
 	why: [1, '#5cc9a6', 0.07], psychology: [0, '#b3a9e0', -0.14], prop: [3, '#f2b86f', -0.07], trainer: [1, '#8fc4e8', 0.08], survive: [0, '#ee7258', 0.1], neat: [2, '#5cc9a6', -0.09],
-	memory: [3, '#b3a9e0', 0.11], 'market-map': [1, '#f2b86f', -0.05], 'mistake-cost': [1, '#ee7258', 0.06],
+	memory: [3, '#b3a9e0', 0.11], 'market-map': [1, '#f2b86f', -0.05], 'mistake-cost': [1, '#ee7258', 0.06], 'daily-question': [0, '#5cc9a6', 0.08],
 };
 const dmy = (d: string) => d.split('-').reverse().join('.');
 

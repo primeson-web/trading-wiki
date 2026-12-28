@@ -1,0 +1,230 @@
+---
+// Вопрос дня: ситуация с настоящего графика, ответ, продолжение и разбор. Расчёты и тексты: src/lib/question.ts.
+// График каменный (src/scripts/day-scene.js), без WebGL рисуется плоским. Уровни, подписи и выбор свечи лежат поверх и общие для обоих.
+import '../styles/daily.css';
+import { KINDS, THEMES } from '../lib/question';
+---
+
+<div class="dq not-content" data-daily>
+	<div class="dq-week" role="group" aria-label="Последние семь дней" data-o="week">{KINDS.map((k) => <button type="button" disabled><span>{THEMES[k].day}</span><b>·</b><i></i></button>)}</div>
+	<div class="dq-head">
+		<p class="dq-theme" data-o="theme">Вопрос дня</p>
+		<p class="dq-text" data-o="text">Загружаю график…</p>
+		<ul class="dq-rules" data-o="rules" hidden></ul>
+	</div>
+	<div class="dq-stage" data-o="stage" tabindex="0" role="img" aria-label="График">
+		<div class="dq-gl" data-o="gl" aria-hidden="true"></div>
+		<div class="dq-move" data-o="move" aria-hidden="true"><canvas class="dq-flat" data-o="flat"></canvas><div class="dq-over" data-o="over"></div></div>
+	</div>
+	<p class="dq-read" data-o="read"></p>
+	<h2 class="dq-ask" data-o="ask" tabindex="-1"></h2>
+	<div class="dq-opts" data-o="opts"></div>
+	<div class="dq-done" data-o="done" aria-live="polite"></div>
+	<p class="dq-sum" data-o="sum"></p>
+	<noscript><p>Вопросу дня нужен JavaScript.</p></noscript>
+</div>
+
+<script>
+	import { answers, build, clock, dayNo, dayOf, pickOf, priceOf, slot, score, streak, THEMES, type Bar, type Kind, type Question, type Raw } from '../lib/question';
+	import { saveAnswer } from '../lib/progress';
+	import { initialTier, reducedMotion } from '../scripts/quality';
+	type Scene = InstanceType<typeof import('../scripts/day-scene.js').default>;
+
+	const base = import.meta.env.BASE_URL.replace(/\/$/, ''), still = reducedMotion();
+	const root = document.querySelector<HTMLElement>('[data-daily]')!, o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+	const files = import.meta.glob<{ default: unknown }>('../data/daily/*.json');
+	const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+	const link = (href: string, text: string) => { const a = el('a', '', text); a.href = base + href; return a; };
+	const local = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+	const human = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+	const mine = () => { try { return answers(localStorage); } catch { return {}; } };
+	/** Ответы этого визита: нужны, если браузер не даёт сохранять. */
+	const here: ReturnType<typeof answers> = {};
+	const all = () => ({ ...here, ...mine() });
+
+	let today = local(), day = today, q: Question | null = null, turn = 0;
+
+	/* ---------- график: где что стоит ---------- */
+	const stage = o('stage'), over = o('over'), move = o('move'), flat = o('flat') as HTMLCanvasElement;
+	let W = 0, H = 0, from = 0, lo = 0, hi = 1, shown = 0, goal = 0, picked: number | null = null, narrow = false;
+	const pad = { l: 16, r: 92, t: 54, b: 30 };
+	const step = () => (W - pad.l - pad.r) / Math.max(1, q!.bars.length - from);
+	const X = (i: number) => pad.l + (i - from + 0.5) * step(), Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
+	/** Границы цены. До ответа считаются только по видимым свечам, чтобы не подсказать продолжение. */
+	function range(): [number, number] {
+		const seen = q!.bars.slice(from, Math.ceil(goal)), v = [...seen.flatMap((b) => [b.h, b.l]), ...q!.levels.map((l) => l.v)], a = Math.min(...v), b = Math.max(...v), m = Math.max(1, (b - a) * 0.05);
+		return [a - m, b + m];
+	}
+	const rise = (i: number) => Math.max(0, Math.min(1, shown - i));
+	function man() {
+		const s = Math.max(from, shown - 1), i = Math.floor(s), f = s - i, top = (k: number) => { const b = q!.bars[Math.min(q!.bars.length - 1, k)]; return Y(Math.max(b.o, b.c)); };
+		const e = f * f * (3 - 2 * f), arc = Math.sin(f * Math.PI);
+		return { x: X(s), y: top(i) + (top(i + 1) - top(i)) * e - arc * 5, air: arc * 0.4, size: narrow ? 40 : 58 };
+	}
+	const parts = () => q!.bars.slice(from).map((b, k) => ({ x: X(k + from), top: Y(Math.max(b.o, b.c)), low: Y(Math.min(b.o, b.c)), hi: Y(b.h), lo: Y(b.l), up: b.c >= b.o, k: rise(k + from), hot: picked === k + from || q!.raw.x?.i === k + from }));
+
+	/* ---------- подписи поверх ---------- */
+	let marks: { e: HTMLElement; put: () => void }[] = [];
+	function dress() {
+		marks = []; over.replaceChildren();
+		const add = (e: HTMLElement, put: () => void) => { over.append(e); marks.push({ e, put }); };
+		const answered = goal > q!.n, tags: { e: HTMLElement; v: number }[] = [];
+		for (const l of q!.levels) {
+			const line = el('i', 'dq-line'), tag = el('b', 'dq-tag'), right = l.opt !== undefined && q!.options[l.opt].ok;
+			tag.append(el('span', '', l.label), document.createTextNode(` ${priceOf(q!.raw.p, l.v)}`));
+			for (const e of [line, tag]) { e.dataset.role = l.role; if (answered && l.opt !== undefined) e.dataset.ok = String(right); }
+			add(line, () => { line.style.cssText = `top:${Y(l.v)}px;left:0;right:${pad.r - 4}px`; });
+			over.append(tag); tags.push({ e: tag, v: l.v });
+		}
+		// Близкие ценники раздвигаются, линии остаются на своих ценах
+		marks.push({ e: over, put: () => {
+			const list = tags.map((x) => ({ ...x, y: Y(x.v) })).sort((a, b) => a.y - b.y), gap = 24;
+			for (let n = 0; n < 6; n++) for (let i = 1; i < list.length; i++) { const d = gap - (list[i].y - list[i - 1].y); if (d > 0) { list[i].y += d / 2; list[i - 1].y -= d / 2; } }
+			for (const x of list) x.e.style.top = `${x.y}px`;
+		} });
+		const every = narrow ? 8 : 6;
+		for (let i = from + 2; i < q!.bars.length; i += every) { const e = el('span', 'dq-time', clock(q!.bars[i].t)); add(e, () => { e.style.left = `${X(i)}px`; e.style.opacity = String(rise(i)); }); }
+		const at = q!.raw.x?.i as number | undefined, name = { news: 'новость', gap: 'выходные', prop: 'вход' }[q!.kind as string];
+		if (at !== undefined && name) { const e = el('span', 'dq-mark', name); add(e, () => { e.style.left = `${q!.kind === 'gap' ? X(at) - step() / 2 : X(at)}px`; }); }
+		const band = el('i', 'dq-band'); add(band, () => { band.hidden = picked === null; if (picked !== null) band.style.cssText = `left:${X(picked) - step() / 2}px;width:${step()}px`; });
+	}
+	function read(i: number | null) {
+		picked = i; const b: Bar = q!.bars[i ?? (q!.kind === 'news' ? (q!.raw.x!.i as number) : Math.min(q!.bars.length, Math.floor(shown)) - 1)], P = (v: number) => priceOf(q!.raw.p, v);
+		o('read').replaceChildren(el('b', '', i === null && q!.kind !== 'news' ? 'Последняя свеча' : i === null ? 'Свеча новости' : `Свеча ${clock(b.t)}`), ...([['открытие', b.o], ['максимум', b.h], ['минимум', b.l], ['закрытие', b.c]] as const).map(([n, v]) => { const s = el('span', '', `${n} `); s.append(el('i', '', P(v))); return s; }));
+		draw();
+	}
+
+	/* ---------- рисование ---------- */
+	let scene: { world: Scene; dpr: number; gl: import('three').WebGLRenderer; ptr: Record<string, any> } | null = null, loop = 0, seen = false, last = 0, time = 0, fade = 0, slow = 0, frames = 0, cuts = 0;
+	const user = { x: 0.6, y: 0.5, at: -99 };
+	function paintFlat() {
+		const d = Math.min(2, devicePixelRatio || 1), c = flat.getContext('2d')!; if (flat.width !== Math.round(W * d) || flat.height !== Math.round(H * d)) { flat.width = Math.round(W * d); flat.height = Math.round(H * d); }
+		c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
+		const w = step() * 0.68;
+		for (const b of parts()) {
+			if (b.k <= 0) continue;
+			const h = Math.max(1.5, b.low - b.top); c.globalAlpha = b.k; c.fillStyle = c.strokeStyle = b.up ? '#48b795' : '#e0583f'; c.lineWidth = 1;
+			c.fillRect(b.x - 0.75, b.hi, 1.5, Math.max(0, b.top - b.hi)); c.fillRect(b.x - 0.75, b.low, 1.5, Math.max(0, b.lo - b.low));
+			// Поверх камня остаются тени и тонкий контур: по ним видно точные цены
+			if (scene) { c.globalAlpha *= 0.22; c.fillRect(b.x - w / 2, b.top, w, h); c.globalAlpha = b.k * 0.8; c.strokeRect(b.x - w / 2, b.top, w, h); } else c.fillRect(b.x - w / 2, b.top, w, h);
+		}
+		c.globalAlpha = 1;
+	}
+	function paint3d(dt: number) {
+		const { world, gl, dpr, ptr } = scene!, w = Math.round(W * dpr), h = Math.round(H * dpr);
+		if (world.w !== w || gl.domElement.height !== h) { gl.setSize(w, h, false); world.resize(w, h); }
+		const auto = time - user.at > 2.5, [x, y] = auto ? world.auto(time) : [user.x, user.y], k = 1 - Math.exp(-dt * (auto ? 2.2 : 18));
+		ptr.a.set(ptr.x, ptr.y); ptr.x += (x - ptr.x) * k; ptr.y += (y - ptr.y) * k; ptr.b.set(ptr.x, ptr.y); ptr.auto = auto; ptr.moved = ptr.a.distanceTo(ptr.b) > 1e-5;
+		fade = Math.min(1, fade + dt * 1.2);
+		const [sx, sy] = world.view(time, dt, ptr, still ? 1 : fade * fade * (3 - 2 * fade), { w: W, h: H, step: step(), bars: parts(), man: man() }) as [number, number];
+		move.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+	}
+	/** Один шаг: свечи продолжения выходят по одной, цена плавно меняет масштаб. */
+	function advance(dt: number) {
+		time += dt;
+		const [a, b] = range(), k = still ? 1 : 1 - Math.exp(-dt * 5);
+		lo += (a - lo) * k; hi += (b - hi) * k;
+		const before = shown; shown = still ? goal : Math.min(goal, shown + dt * 3.2);
+		if (shown === goal && before < goal && picked === null) read(null);
+		for (const m of marks) m.put();
+		paintFlat(); if (scene) paint3d(dt);
+	}
+	const moving = () => { const [a, b] = range(); return shown < goal || Math.abs(a - lo) + Math.abs(b - hi) > (b - a) * 0.002; };
+	function tick(now: number) {
+		loop = 0; if (!q || !W) return;
+		const raw = (now - last) / 1000; last = now;
+		if (scene && raw < 0.5 && time > 2) { slow += raw; if (++frames === 60) { const avg = slow / frames; slow = frames = 0; if (avg > 0.024 && cuts < 3) { scene.dpr *= 0.8; cuts++; } else if (avg > 0.05) { drop(); } } }
+		advance(Math.min(0.05, Math.max(0.001, raw)));
+		if (!document.hidden && seen && (scene ? !still || moving() : moving())) loop = requestAnimationFrame(tick);
+	}
+	function draw() { if (!loop && q) { last = performance.now() - 16; loop = requestAnimationFrame(tick); } }
+	/** 3D не тянет или потерян: дальше плоский график. */
+	function drop() { if (!scene) return; const { gl } = scene; scene = null; gl.dispose(); gl.domElement.remove(); stage.classList.remove('live'); move.style.transform = ''; draw(); }
+	async function open3d() {
+		try {
+			const [T, { default: DayScene }] = await Promise.all([import('three'), import('../scripts/day-scene.js')]), low = initialTier() === 'low';
+			const gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); gl.autoClear = false; gl.outputColorSpace = T.LinearSRGBColorSpace;
+			const world = new DayScene(gl, low), ready = () => { if (scene) return; o('gl').append(gl.domElement); scene = { world, gl, dpr: Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), ptr: { x: 0.6, y: 0.5, a: new T.Vector2(0.6, 0.5), b: new T.Vector2(0.6, 0.5), moved: false, auto: true } }; stage.classList.add('live'); draw(); };
+			gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); drop(); });
+			if (world.shared.rock.value?.image) ready(); else T.DefaultLoadingManager.onLoad = ready;
+		} catch { /* остаётся плоский график */ }
+	}
+	new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; if (seen) draw(); }, { rootMargin: '60px' }).observe(stage);
+	function size() {
+		const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; const was = narrow;
+		W = w; H = h; narrow = w < 560; pad.r = narrow ? 102 : 108;
+		if (q) { from = narrow ? cutFrom() : 0; if (was !== narrow) [lo, hi] = range(); dress(); draw(); }
+	}
+	/** На узком экране старые свечи не показываем, чтобы остальные были крупнее. */
+	const cutFrom = () => Math.max(0, Math.min(8, q!.n - 20, (q!.raw.x?.i as number ?? 99) - 3));
+	new ResizeObserver(size).observe(stage);
+
+	/* ---------- выбор свечи ---------- */
+	const indexAt = (e: PointerEvent) => { const i = Math.floor((e.clientX - over.getBoundingClientRect().left - pad.l) / step()) + from; return i >= from && i < Math.floor(shown) ? i : null; };
+	stage.addEventListener('pointermove', (e) => { if (!q) return; const r = stage.getBoundingClientRect(); user.x = (e.clientX - r.left) / r.width; user.y = 1 - (e.clientY - r.top) / r.height; user.at = time; const i = indexAt(e); if (i !== picked) read(i); }, { passive: true });
+	stage.addEventListener('pointerdown', (e) => { if (q) read(indexAt(e)); });
+	stage.addEventListener('pointerleave', (e) => { if (q && e.pointerType === 'mouse') read(null); });
+	stage.addEventListener('blur', () => { if (q) read(null); });
+	stage.addEventListener('keydown', (e) => {
+		if (!q || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+		e.preventDefault(); const end = Math.floor(shown) - 1;
+		read(e.key === 'Escape' ? null : Math.max(from, Math.min(end, picked === null ? end : picked + (e.key === 'ArrowLeft' ? -1 : 1))));
+	});
+
+	/* ---------- неделя, вопрос, разбор ---------- */
+	function week() {
+		const a = all(), n = dayNo(today);
+		o('week').replaceChildren(...Array.from({ length: 7 }, (_, k) => {
+			const d = dayOf(n - 6 + k), th = THEMES[slot(d).kind], got = a[d], b = el('button');
+			b.type = 'button'; b.append(el('span', '', th.day), el('b', '', String(+d.slice(8))), el('i'));
+			b.dataset.s = !got ? '' : got[1] ? 'ok' : 'bad'; b.setAttribute('aria-pressed', String(d === day)); if (d === today) b.setAttribute('aria-current', 'date');
+			b.setAttribute('aria-label', `${human(d)}, тема «${th.name}», ${!got ? 'без ответа' : got[1] ? 'верно' : 'разобран с ошибкой'}`);
+			b.addEventListener('click', () => show(d));
+			return b;
+		}));
+		const s = score(a), run = streak(a, today);
+		o('sum').textContent = s.days ? `Отвечено в свой день: ${s.days}, верно: ${s.right}. Дней подряд: ${run}.` : 'В паспорт идёт ответ в свой день. Прошлые дни можно пройти для себя.';
+	}
+	async function show(d: string) {
+		const my = ++turn, { kind, week: w } = slot(d); day = d; week();
+		let list: Raw[];
+		try { list = (await files[`../data/daily/${kind}.json`]()).default as Raw[]; } catch { if (my === turn) o('text').textContent = 'График не загрузился. Проверь связь и обнови страницу.'; return; }
+		if (my !== turn) return;
+		q = build(kind as Kind, pickOf(list, w));
+		const got = all()[d];
+		o('theme').textContent = `${d === today ? 'Сегодня' : human(d)}. ${THEMES[kind].name}`; o('text').textContent = q.text; o('ask').textContent = q.ask;
+		o('rules').hidden = !q.rules.length; o('rules').replaceChildren(...q.rules.map((r) => el('li', '', r)));
+		stage.setAttribute('aria-label', `График, ${q.n} свечей. ${q.levels.map((l) => `${l.label}: ${priceOf(q!.raw.p, l.v)}`).join(', ')}. Стрелки влево и вправо читают цены свечей.`);
+		o('done').replaceChildren(); o('opts').replaceChildren(...q.options.map((x, i) => { const b = el('button', '', x.t); b.type = 'button'; b.addEventListener('click', () => answer(i)); return b; }));
+		goal = shown = got ? q.bars.length : q.n; from = 0; picked = null; size(); [lo, hi] = range(); dress(); read(null);
+		if (got) verdict(got[0], false);
+	}
+	function answer(i: number) {
+		if (!q || all()[day]) return;
+		// Полночь могла пройти, пока страница была открыта
+		const ok = q.options[i].ok ? 1 : 0, live = day === local() ? 1 : 0; here[day] = [i, ok, live]; saveAnswer(day, here[day]);
+		goal = q.bars.length; picked = null; verdict(i, true); dress(); draw(); week();
+		if (stage.getBoundingClientRect().top < 60) stage.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+	}
+	function verdict(i: number, fresh: boolean) {
+		const Q = q!, x = Q.options[i], right = Q.options.find((y) => y.ok)!, box = o('done');
+		o('opts').querySelectorAll('button').forEach((b, k) => { b.disabled = true; b.dataset.s = Q.options[k].ok ? 'ok' : k === i ? 'bad' : ''; if (Q.options[k].ok || k === i) b.append(el('span', 'sr-only', Q.options[k].ok ? ', верный ответ' : ', твой ответ')); });
+		const say = (head: string, text: string, cls = '') => { const p = el('p', cls); p.append(el('b', '', head), document.createTextNode(` ${text}`)); return p; };
+		const links = el('p', 'dq-links'); links.append(link(Q.read.href, `Прочитать: ${Q.read.t}`), link(Q.tool.href, Q.tool.t));
+		const acts = el('div', 'dq-acts'), share = el('button', '', 'Поделиться вопросом'); share.type = 'button';
+		share.addEventListener('click', async () => {
+			const url = location.origin + location.pathname, text = `Вопрос дня, ${human(day)}, тема «${THEMES[Q.kind].name}». ${x.ok ? 'У меня верно' : 'Я ошибся'}, а у тебя?`;
+			try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); share.textContent = 'Скопировано'; } } catch { /* передумал */ }
+		});
+		const miss = Array.from({ length: 6 }, (_, k) => dayOf(dayNo(today) - 1 - k)).find((d) => !all()[d]);
+		acts.append(share);
+		if (miss) { const b = el('button', '', `Пройти ${human(miss)}`); b.type = 'button'; b.addEventListener('click', () => { show(miss); o('ask').focus({ preventScroll: true }); root.scrollIntoView({ block: 'start' }); }); acts.append(b); }
+		box.replaceChildren(say(x.ok ? 'Верно.' : 'Не совсем.', x.why, x.ok ? 'dq-v ok' : 'dq-v bad'), ...(x.ok ? [] : [say('Правильно:', `${right.t}. ${right.why}`)]), say('Продолжение.', `${Q.after} ${Q.place}`), links, acts, el('p', 'dq-next', `Завтра новый вопрос, тема «${THEMES[slot(dayOf(dayNo(today) + 1)).kind].name}».`));
+		box.classList.toggle('fresh', fresh);
+	}
+	document.addEventListener('visibilitychange', () => { if (document.hidden) return; const t = local(); if (t !== today) { const same = day === today; today = t; if (same) show(t); else week(); } draw(); });
+	show(today);
+	// 3D начинаем грузить, когда график уже виден и вопрос можно читать
+	const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); 'requestIdleCallback' in window ? requestIdleCallback(() => open3d(), { timeout: 1500 }) : setTimeout(open3d, 300); } }, { rootMargin: '200px' });
+	near.observe(stage);
+</script>

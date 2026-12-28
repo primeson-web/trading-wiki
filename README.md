@@ -98,6 +98,12 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Проверка готовности берёт сделки из игры (`src/lib/game-trades.ts`, читает `pfx-survive` версии 2 и журнал партий `pfx-survive-log`). Прямая ссылка: `/tools/challenge-check/?from=game`.
 - Инструменты калькулятора позиции: `src/lib/position.ts`.
 
+## Вопрос дня
+- Страница `/tools/daily-question/`: `src/components/DailyQuestion.astro`, 3D-график `src/scripts/day-scene.js`. Тексты, расчёты и календарь: `src/lib/question.ts` (тесты `tests/question.test.ts`).
+- Ситуации вырезает из архива игры `node tools/questions.mjs --show` в `src/data/daily/*.json`: 7 тем по дням недели, по 52 вопроса, год без повторов. Отбор не смотрит на то, чем кончилась сделка. Пересборка меняет вопросы на все дни, в том числе уже отвеченные.
+- Направление рынка не спрашиваем: ответ всегда виден на графике или считается.
+- В браузере: `pfx-daily`, дата → [вариант, верно, в свой день]. В паспорт идут только ответы в свой день.
+
 ## Паспорт трейдера
 - Страница `/passport/`: `src/components/Passport.astro`. Очки, уровни и штампы: `src/lib/passport.ts` (тесты `tests/passport.test.ts`), рисунки и карточка 1080×1920: `src/scripts/passport-art.ts`.
 - Список статей и разделов собирается при сборке (`src/lib/catalog.ts`): новая статья или раздел попадает сама. Значок и цвет штампа нового раздела: `GLYPH` и `LOOK` в `passport-art.ts`, без них будет звезда.
