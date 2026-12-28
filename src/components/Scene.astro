@@ -1,0 +1,85 @@
+---
+// Живая сцена в статье. Что двигается и что считается: src/lib/scenes.ts, 3D: src/scripts/stage.js.
+// Без WebGL и без скриптов остаются цифры, ползунки и текст.
+import { SCENES } from '../lib/scenes';
+interface Props { kind: string }
+const { kind } = Astro.props, S = SCENES[kind];
+const v = Object.fromEntries(S.inputs.map((i) => [i.name, i.value])), r = S.calc(v, 0);
+const same = (set: Record<string, number>) => Object.entries(set).every(([k, x]) => v[k] === x);
+---
+
+<section class="art-scene not-content" data-scene={kind} aria-label={S.title}>
+	<div class="art-stage">
+		<div class="art-labels" aria-hidden="true">
+			{Object.entries(r.labels).map(([k, [b, s]]) => <p data-l={k} data-kind={k}><b>{b}</b><span>{s}</span></p>)}
+		</div>
+	</div>
+	<div class="art-panel">
+		{r.big.map(([name, value, tone]) => <p class="art-big" data-tone={tone}><span>{name}</span><b>{value}</b></p>)}
+		<div class="art-ranges">
+			{S.inputs.map((i) => (
+				<label>
+					<span class:list={[S.inputs.length === 1 && 'art-sr']}>{i.label} <output>{i.show(i.value)}</output></span>
+					<input type="range" name={i.name} min={i.min} max={i.max} step={i.step} value={i.value} />
+				</label>
+			))}
+		</div>
+		<div class="art-set" role="group" aria-label="Готовые примеры">
+			{S.presets.map((p) => <button type="button" data-set={JSON.stringify(p.set)} aria-pressed={same(p.set) ? 'true' : 'false'}><span>{p.a}</span><b>{p.b}</b></button>)}
+		</div>
+		<p class="art-why" aria-live="polite">{r.text}</p>
+		<div class="art-acts">
+			{S.shuffle && <button type="button" data-act="shuffle">{S.shuffle}</button>}
+			{S.tool && <button type="button" data-act="tool" hidden>Перенести в калькулятор</button>}
+		</div>
+	</div>
+</section>
+
+<script>
+	import { SCENES, type Values } from '../lib/scenes';
+	document.querySelectorAll<HTMLElement>('[data-scene]').forEach((root) => {
+		const kind = root.dataset.scene!, S = SCENES[kind], stage = root.querySelector<HTMLElement>('.art-stage')!;
+		const ranges = [...root.querySelectorAll<HTMLInputElement>('input[type=range]')], bigs = [...root.querySelectorAll<HTMLElement>('.art-big')];
+		const labels = Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-l]')].map((e) => [e.dataset.l!, e]));
+		const values = () => Object.fromEntries(ranges.map((r) => [r.name, +r.value])) as Values;
+		let seed = 0, shown = false, redraw = () => {}, now = S.calc(values(), seed);
+		// С чего сцена начинает, пока до неё не долистали
+		const rest = kind === 'pit' ? { ...now.stage, d: 0.02 } : kind === 'margin' ? { ...now.stage, eq: 1 } : now.stage;
+		const show = () => {
+			const v = values(); now = S.calc(v, seed);
+			now.big.forEach(([name, value, tone], i) => { bigs[i].dataset.tone = tone; bigs[i].children[0].textContent = name; bigs[i].children[1].textContent = value; });
+			for (const [k, [b, s]] of Object.entries(now.labels)) { labels[k].children[0].textContent = b; labels[k].children[1].textContent = s; }
+			ranges.forEach((r, i) => { const t = S.inputs[i].show(+r.value); r.closest('label')!.querySelector('output')!.textContent = t; r.setAttribute('aria-valuetext', t); });
+			root.querySelector('.art-why')!.textContent = now.text;
+			root.querySelectorAll<HTMLElement>('[data-set]').forEach((b) => b.setAttribute('aria-pressed', String(Object.entries(JSON.parse(b.dataset.set!)).every(([k, x]) => v[k] === x))));
+			redraw();
+		};
+		ranges.forEach((r) => r.addEventListener('input', show));
+		root.querySelectorAll<HTMLElement>('[data-set]').forEach((b) => b.addEventListener('click', () => { const set = JSON.parse(b.dataset.set!); ranges.forEach((r) => { if (r.name in set) r.value = set[r.name]; }); show(); }));
+		root.querySelector('[data-act=shuffle]')?.addEventListener('click', () => { seed++; show(); });
+		// Калькулятор ниже в этой же статье получает цифры из сцены
+		const act = root.querySelector<HTMLButtonElement>('[data-act=tool]'), tool = S.tool && document.querySelector<HTMLElement>(S.tool.at);
+		if (act && tool) {
+			act.hidden = false;
+			act.addEventListener('click', () => {
+				tool.querySelector<HTMLElement>('[data-mode=dist]')?.click();
+				for (const [k, x] of Object.entries(S.tool!.fields(values()))) {
+					const f = tool.querySelector<HTMLInputElement | HTMLSelectElement>(`[name=${k}]`);
+					if (f) { f.value = String(x); f.dispatchEvent(new Event('input', { bubbles: true })); }
+				}
+				tool.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+				tool.querySelector<HTMLElement>('input:not([type=hidden]), select')?.focus({ preventScroll: true });
+			});
+		}
+		show();
+		new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { shown = true; io.disconnect(); } }, { rootMargin: '-35% 0px' }).observe(stage);
+		if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return root.classList.add('flat');
+		const near = new IntersectionObserver((es) => {
+			if (!es.some((e) => e.isIntersecting)) return;
+			near.disconnect();
+			const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			import('../scripts/stage-run').then(({ runStage }) => { redraw = runStage(kind, stage, labels, () => (shown || calm ? now.stage : rest)); }).catch(() => root.classList.add('flat'));
+		}, { rootMargin: '900px' });
+		near.observe(stage);
+	});
+</script>

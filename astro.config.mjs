@@ -21,14 +21,19 @@ export default defineConfig({
 				root: { label: 'Русский', lang: 'ru' },
 			},
 			lastUpdated: true,
+			// Главная тёмная, поэтому и вики по умолчанию тёмная. Светлую тему читатель включает сам
+			head: [{ tag: 'script', content: "try{if(localStorage.getItem('starlight-theme')===null)localStorage.setItem('starlight-theme','dark')}catch{}" }],
 			routeMiddleware: './src/route-data.ts',
-			customCss: ['@fontsource-variable/geologica', './src/styles/custom.css'],
+			customCss: ['@fontsource-variable/geologica', './src/styles/custom.css', './src/styles/article.css'],
 			components: {
+				Header: './src/components/Header.astro',
+				MarkdownContent: './src/components/MarkdownContent.astro',
 				Footer: './src/components/Footer.astro',
 				PageTitle: './src/components/PageTitle.astro',
 			},
 			sidebar: [
 				{ label: 'Начни здесь', link: '/start/' },
+				{ label: 'Паспорт трейдера', link: '/passport/' },
 				{
 					label: 'Вики',
 					items: [

@@ -1,10 +1,16 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro';
+import PassportStrip from './PassportStrip.astro';
+// В статьях дисклеймер уже стоит в тексте (Disclaimer.astro)
+const { section } = Astro.locals.starlightRoute.entry.data;
 ---
 
+<PassportStrip />
 <Default><slot /></Default>
-<p class="pfx-disclaimer">
-	Материалы сайта носят образовательный характер и не являются инвестиционной рекомендацией.
-	Торговля Forex и CFD связана с высоким риском потери капитала.
-	<a href="/disclaimer/">Подробнее</a>
-</p>
+{!section && (
+	<p class="pfx-disclaimer">
+		Материалы сайта носят образовательный характер и не являются инвестиционной рекомендацией.
+		Торговля Forex и CFD связана с высоким риском потери капитала.{' '}
+		<a href="/disclaimer/">Подробнее</a>
+	</p>
+)}

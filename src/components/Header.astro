@@ -1,0 +1,50 @@
+---
+// Шапка статей: как на главной, плюс поиск и меню всех тем. На остальных страницах шапка Starlight.
+import Default from '@astrojs/starlight/components/Header.astro';
+import Search from 'virtual:starlight/components/Search';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+import { BRAND } from '../consts';
+import { ownLook } from '../lib/page-look';
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+type Item = StarlightRouteData['sidebar'][number];
+type Link = Extract<Item, { type: 'link' }>;
+const links = (items: Item[]): Link[] => items.flatMap((i) => (i.type === 'link' ? [i] : links(i.entries)));
+// Группы верхнего уровня; «Вики» раскрывается на свои разделы
+const groups = sidebar.flatMap((i) => (i.type === 'link' ? [] : i.entries.some((e) => e.type === 'group') ? i.entries : [i]))
+	.map((g) => ({ label: g.label, links: g.type === 'link' ? [g] : links(g.entries) }));
+const single = sidebar.filter((i): i is Link => i.type === 'link');
+---
+
+{!ownLook(entry) ? <Default /> : (
+	<div class="art-head">
+		<a class="art-logo" href="/">{BRAND}</a>
+		<nav aria-label="Разделы сайта">
+			<a href="/start/">Начни здесь</a>
+			<a href="/tools/">Инструменты</a>
+			<a href="/track/">Мой путь</a>
+			<a href="/game/">Игра</a>
+		</nav>
+		<button type="button" popovertarget="art-menu">Все темы</button>
+		<Search />
+	</div>
+	<div id="art-menu" class="art-menu" popover>
+		<div class="art-menu-top">
+			<ThemeSelect />
+			<button type="button" popovertarget="art-menu" popovertargetaction="hide">Закрыть</button>
+		</div>
+		<nav class="art-menu-grid" aria-label="Все темы">
+			{groups.map((g) => (
+				<section>
+					<h2>{g.label}</h2>
+					<ul>{g.links.map((l) => <li><a href={l.href} aria-current={l.isCurrent ? 'page' : undefined}>{l.label}</a></li>)}</ul>
+				</section>
+			))}
+			<section>
+				<h2>Ещё</h2>
+				<ul>{single.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+			</section>
+		</nav>
+	</div>
+)}

@@ -28,6 +28,8 @@ import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
 import SimTool from '../../../../components/SimTool.astro';
+import Scene from '../../../../components/Scene.astro';
+import Formula from '../../../../components/Formula.astro';
 
 **Соотношение риск/прибыль** (RR, risk/reward) показывает, во сколько раз потенциальная прибыль больше риска. Стоп 25 пипсов и цель 50 пипсов дают RR 1:2.
 
@@ -41,9 +43,7 @@ import SimTool from '../../../../components/SimTool.astro';
 
 Если средний выигрыш равен RR, а средний убыток 1R, система выходит в ноль при винрейте:
 
-```text
-Безубыточный винрейт = 1 / (1 + RR)
-```
+<Formula text={"Безубыточный винрейт = 1 / (1 + RR)"} />
 
 | RR | Безубыточный винрейт |
 | --- | --- |
@@ -53,6 +53,8 @@ import SimTool from '../../../../components/SimTool.astro';
 | 1:3 | 25% |
 
 Без учёта расходов. Спред и комиссия сдвигают порог вверх.
+
+<Scene kind="series" />
 
 <Example>
 RR 1:2, винрейт 40%. На 100 сделок: 40 × (+2R) + 60 × (−1R) = +20R. Ожидание +0.2R на сделку.

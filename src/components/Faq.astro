@@ -5,7 +5,7 @@ const { faq } = Astro.locals.starlightRoute.entry.data;
 
 {faq.length > 0 && (
 	<div class="pfx-faq">
-		<h2 id="faq">FAQ</h2>
+		<h2 id="faq">Частые вопросы</h2>
 		{faq.map((item: { q: string; a: string }) => (
 			<details>
 				<summary>{item.q}</summary>

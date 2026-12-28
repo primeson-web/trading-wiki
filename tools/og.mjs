@@ -26,7 +26,7 @@ const pages = walk(DOCS).map((p) => {
 	const sec = (src.match(/^section:\s*(\w+)/m) || [])[1];
 	const parts = id.split('/');
 	const label = sec ? `Вики · ${SECTIONS[sec]}` : parts[0] === 'wiki' ? 'Вики' : 'primeson fx';
-	return { id, title, label, look: lookOf(id, sec) };
+	return { id, title, label, look: id === 'passport' ? id : lookOf(id, sec) };
 });
 pages.push({ id: 'index', title: 'Трейдинг без сказок. Путь с нуля, у всех на виду.', label: 'Вики по трейдингу и публичный трек', look: 'candles' });
 pages.push({ id: 'firms', title: 'Проп-фирмы: цены и правила', label: 'Что сколько стоит и что можно потерять', look: 'vault' });

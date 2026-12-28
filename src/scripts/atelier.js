@@ -91,7 +91,7 @@ function studio() {
 }
 
 /** Из карты камня (R трещины, G рельеф, B оттенок) получаем цвет, рельеф и свечение */
-async function stoneMaps() {
+export async function stoneMaps() {
 	const img = new Image(); img.src = rockUrl; await img.decode();
 	const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
 	const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N);
