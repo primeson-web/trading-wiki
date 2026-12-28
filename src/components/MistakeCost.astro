@@ -1,108 +1,185 @@
 ---
-// «Цена ошибки»: двойники на одном рынке, один по плану, другой с привычкой. Модель: src/lib/habits.ts
+// «Цена ошибки»: двойники на одном рынке, один по плану, другой с привычкой.
+// Модель: src/lib/habits.ts. 3D-сцена: src/scripts/twins.js, без неё остаётся график.
 const habits = [
-	{ id: 'stop', name: 'Двигаю стоп', what: 'Цена подошла к стопу, отодвигаю его дальше', label: 'Куда', min: 1.5, max: 3, step: 0.5, value: 2, on: true },
-	{ id: 'lot', name: 'Поднимаю лот', what: 'После убытка беру больше, чтобы вернуть', label: 'Во сколько раз', min: 1.5, max: 3, step: 0.5, value: 2 },
-	{ id: 'early', name: 'Рано забираю прибыль', what: 'Закрываю в плюс, не дожидаясь цели', label: 'На каком плюсе', min: 0.25, max: 1, step: 0.25, value: 0.5 },
-	{ id: 'revenge', name: 'Отыгрываюсь', what: 'После убытка сразу вхожу снова, без идеи', label: 'Попыток подряд, до', min: 1, max: 3, step: 1, value: 2 },
+	{ id: 'stop', name: 'Двигаю стоп', what: 'Цена подошла к стопу, отодвигаю его дальше. Куда:', min: 1.5, max: 3, step: 0.5, value: 2, on: true },
+	{ id: 'lot', name: 'Поднимаю лот', what: 'После каждого убытка беру больше, до трёх раз подряд. Во сколько раз:', min: 1.5, max: 3, step: 0.5, value: 2 },
+	{ id: 'early', name: 'Рано забираю', what: 'Закрываю в плюс, не дожидаясь цели. На каком плюсе:', min: 0.25, max: 1, step: 0.25, value: 0.5 },
+	{ id: 'revenge', name: 'Отыгрываюсь', what: 'После убытка сразу вхожу снова, без идеи. Попыток подряд, до:', min: 1, max: 3, step: 1, value: 2 },
 ];
+const fates = [['pass', 'взяли цель'], ['open', 'не успели'], ['total', 'общий лимит'], ['daily', 'дневной лимит']];
 ---
 
 <div class="pfx-tool not-content mc" data-mistake>
 	<div class="mc-stage">
+		<div class="mc-pick" role="group" aria-label="Привычки двойника">
+			{habits.map((h) => (
+				<button type="button" data-toggle={h.id} aria-pressed="false"><b>{h.name}</b><span data-o={`solo-${h.id}`}>считаю…</span><input type="hidden" name={`${h.id}On`} value={h.on ? '1' : '0'} /></button>
+			))}
+		</div>
 		<div class="mc-sum" aria-live="polite">
 			<div><span>Обычный итог</span><b data-o="usual">…</b><i data-o="usual2"></i></div>
 			<div><span>Неудачная серия</span><b data-o="bad">…</b><i data-o="bad2"></i></div>
 			<div><span>Просадка</span><b data-o="dip">…</b><i data-o="dip2"></i></div>
 		</div>
+		<div class="mc-scene" data-scene>
+			<canvas aria-hidden="true"></canvas>
+			<div class="mc-hud"><span class="p">по плану<b data-o="hudP"></b></span><span class="g">с привычкой<b data-o="hudG"></b></span></div>
+			<span class="mc-no" data-o="hudN"></span>
+			<button type="button" class="mc-play" data-act="play">Пройти серию</button>
+		</div>
 		<div class="mc-chart"><canvas tabindex="0" role="slider" aria-label="Номер сделки" aria-valuemin="1" aria-valuemax="100" aria-valuenow="100"></canvas></div>
-		<div class="mc-keys"><span class="p">по плану</span><span class="g">с привычкой</span><span class="d">разница в каждой сделке</span></div>
+		<div class="mc-keys"><span class="p">по плану</span><span class="g">с привычкой</span><span class="d">разница в каждой сделке</span><span class="l">лимит челленджа</span></div>
 		<p class="mc-read" data-o="read"></p>
 	</div>
 
-	<div class="mc-habits" role="group" aria-label="Привычки">
+	<div class="mc-tune">
 		{habits.map((h) => (
-			<div class="mc-habit" data-habit={h.id}>
-				<button type="button" aria-pressed="false"><b>{h.name}</b><span>{h.what}</span><em data-o={`solo-${h.id}`}></em></button>
-				<input type="hidden" name={`${h.id}On`} value={h.on ? '1' : '0'} />
-				<label hidden>{h.label} <output></output><input type="range" name={h.id} min={h.min} max={h.max} step={h.step} value={h.value} /></label>
+			<label data-strength={h.id} hidden><span><b>{h.name}.</b> {h.what}</span><output></output><input type="range" name={h.id} min={h.min} max={h.max} step={h.step} value={h.value} /></label>
+		))}
+		<label data-strength="slip" hidden><span><b>Как часто срываюсь.</b> В остальных сделках двойник держится плана</span><output></output><input type="range" name="slip" min="10" max="100" step="10" value="100" /></label>
+		<button type="button" class="mc-rule" data-toggle="guard" aria-pressed="false"><span><b>Правило-предохранитель.</b> Два убытка за день, и терминал закрыт. Утром снова обычный лот</span><input type="hidden" name="guardOn" value="0" /></button>
+	</div>
+	<ul class="mc-facts" data-o="facts"></ul>
+	<p class="mc-luck" data-o="luck"></p>
+
+	<section class="mc-block" data-o="fixes" hidden>
+		<h3>С чего начать</h3>
+		<p>Что вернёт больше всего денег, если изменить только одно.</p>
+		<ol data-o="fixlist"></ol>
+	</section>
+
+	<section class="mc-block">
+		<h3>Дошли бы они до конца челленджа</h3>
+		<p data-o="duel"></p>
+		{[['P', 'По плану'], ['G', 'С привычкой']].map(([k, name]) => (
+			<div class="mc-fate">
+				<h4>{name}</h4>
+				<div class="mc-crowd" data-crowd={k} aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i style={`--i:${i};--h:${0.55 + ((i * 37) % 23) / 50}`}></i>)}</div>
+				<p>{fates.map(([f, label]) => <span class={f}>{label} <b data-o={`${f}${k}`}>…</b></span>)}</p>
 			</div>
 		))}
-	</div>
-
-	<div class="mc-verdict"><ul data-o="facts"></ul><p data-o="luck"></p></div>
+	</section>
 
 	<details class="mc-more">
-		<summary>Настройки системы</summary>
+		<summary>Настройки системы и челленджа</summary>
 		<div class="pfx-grid">
 			<label>Счёт, $<input name="acc" type="number" inputmode="decimal" min="100" max="10000000" step="any" value="10000" /></label>
 			<label>После стопа рынок<select name="after"><option value="on">чаще идёт дальше против</option><option value="coin">как монетка</option></select></label>
 			<label>Винрейт по плану<input name="w" type="range" min="30" max="60" step="1" value="43" /><output data-o="w"></output></label>
-			<label>Цель<input name="rr" type="range" min="1.25" max="3" step="0.25" value="1.5" /><output data-o="rr"></output></label>
+			<label>Цель сделки<input name="rr" type="range" min="1.25" max="3" step="0.25" value="1.5" /><output data-o="rr"></output></label>
 			<label>Риск на сделку<input name="risk" type="range" min="0.25" max="5" step="0.25" value="1" /><output data-o="risk"></output></label>
 			<label>Расходы на сделку<input name="cost" type="range" min="0" max="0.2" step="0.01" value="0.05" /><output data-o="cost"></output></label>
+			<label>Сделок в день<input name="day" type="range" min="1" max="10" step="1" value="3" /><output data-o="day"></output></label>
+			<label>Цель челленджа<input name="goal" type="range" min="5" max="15" step="1" value="10" /><output data-o="goal"></output></label>
+			<label>Дневной лимит<input name="daily" type="range" min="2" max="10" step="1" value="5" /><output data-o="daily"></output></label>
+			<label>Общий лимит<input name="total" type="range" min="4" max="15" step="1" value="10" /><output data-o="total"></output></label>
 		</div>
 	</details>
 	<div class="pfx-tool-foot pfx-row">
 		<button type="button" data-act="next">Другая серия ↻</button>
 		<button type="button" data-act="share">Скопировать ссылку</button>
+		<a class="pfx-go" href="/tools/challenge-check/">Проверить себя на правилах фирм →</a>
 	</div>
-	<p class="pfx-tool-note">Модель на придуманном рынке, не статистика настоящих трейдеров и не прогноз. Линии показывают одну серию из 100 сделок, три числа сверху посчитаны по 1000 таких серий. Просадка это самое глубокое падение счёта от максимума, медиана.</p>
+	<p class="pfx-tool-note">Модель на придуманном рынке, не статистика настоящих трейдеров и не прогноз. Сцена и график показывают одну серию из 100 сделок, три числа сверху и челлендж посчитаны по 1000 таких серий. Просадка это самое глубокое падение счёта от максимума, медиана.</p>
 </div>
 
 <style is:global>
-	.mc-stage { --plan: #f2b86f; --got: #ff7355; margin: -1.25rem -1.25rem 1rem; padding: clamp(1rem, 3vw, 1.6rem); color: #eceaf0; background: radial-gradient(120% 90% at 85% 100%, #4a2219 0, #1f1820 45%, #0e0f17 80%); border-radius: 5px 5px 0 0; }
-	.mc-sum { display: grid; grid-template: auto auto auto / repeat(3, auto); justify-content: space-between; gap: 0.15rem 1rem; }
+	.mc-stage { --plan: #f2b86f; --got: #ff7355; margin: -1.25rem -1.25rem 1.1rem; padding: clamp(0.9rem, 2.6vw, 1.5rem); color: #eceaf0; background: radial-gradient(120% 60% at 85% 100%, #3f1e17 0, #1b151d 50%, #0d0e15 85%); border-radius: 5px 5px 0 0; }
+	.mc-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1.2rem; }
+	.mc .mc-pick button { display: grid; gap: 0.1rem; align-content: center; min-height: 58px; padding: 0.5rem 0.75rem; text-align: left; color: #eceaf0; background: #ffffff0a; border: 1px solid #ffffff1f; transition: background .3s, border-color .3s, box-shadow .3s; }
+	.mc .mc-pick button:hover { border-color: #ff735599; }
+	.mc .mc-pick button[aria-pressed=true] { background: linear-gradient(100deg, #7d2a1a, #44191a); border-color: #ff7355; box-shadow: 0 0 22px #ff735533; }
+	.mc-pick b { font-size: var(--sl-text-sm); font-weight: 600; line-height: 1.2; }
+	.mc-pick span { font-size: var(--sl-text-xs); color: #b9b7c6; font-variant-numeric: tabular-nums; }
+	.mc-pick [aria-pressed=true] span { color: #ffd2c4; }
+	.mc-sum { display: grid; grid-template: auto auto auto / repeat(3, auto); justify-content: space-between; gap: 0.1rem 1rem; }
 	.mc-sum > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
-	.mc-sum i { align-self: start; }
 	.mc-sum span { font-size: var(--sl-text-xs); color: #b9b7c6; }
 	.mc-sum b { font-weight: 300; font-size: clamp(1.15rem, 5vw, 2.3rem); line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.mc-sum b[data-tone=bad] { color: #ff8468; }
 	.mc-sum b[data-tone=good] { color: #5fcfae; }
-	.mc-sum i { font-style: normal; font-size: var(--sl-text-xs); color: #b9b7c6; font-variant-numeric: tabular-nums; }
-	.mc-chart { position: relative; height: clamp(250px, 44vw, 380px); margin-top: 1rem; }
+	.mc-sum i { align-self: start; font-style: normal; font-size: var(--sl-text-xs); color: #b9b7c6; font-variant-numeric: tabular-nums; }
+	.mc-scene { position: relative; height: clamp(230px, 50vw, 400px); margin: 1rem calc(-1 * clamp(0.9rem, 2.6vw, 1.5rem)) 0; overflow: hidden; background: #0a0b11; }
+	.mc-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
+	.mc-scene.live canvas { opacity: 1; }
+	.mc-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0a0b11d9, #0a0b1100 30%, #0a0b1100 82%, #0d0e15); }
+	.mc-hud, .mc-no, .mc .mc-play { z-index: 1; }
+	.mc-hud { position: absolute; left: clamp(0.9rem, 2.6vw, 1.5rem); top: 0.8rem; display: flex; gap: 1.4rem; font-size: var(--sl-text-xs); text-shadow: 0 1px 6px #000; pointer-events: none; }
+	.mc-hud span { display: grid; color: #c9c7d4; }
+	.mc-hud b { font-size: clamp(1rem, 3.4vw, 1.35rem); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--plan); }
+	.mc-hud .g b { color: #ff8468; }
+	.mc-no { position: absolute; right: clamp(0.9rem, 2.6vw, 1.5rem); top: 0.8rem; font-size: var(--sl-text-xs); color: #c9c7d4; text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; }
+	.mc .mc-play { position: absolute; left: clamp(0.9rem, 2.6vw, 1.5rem); bottom: 0.8rem; min-height: 44px; color: #eceaf0; background: #0d0e15b3; border-color: #ffffff40; }
+	.mc-chart { position: relative; height: clamp(170px, 30vw, 240px); margin-top: 0.8rem; }
 	.mc-chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
 	.mc-chart canvas:focus-visible { outline: 2px solid var(--plan); outline-offset: 2px; }
 	.mc-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; font-size: var(--sl-text-xs); color: #b9b7c6; }
 	.mc-keys span::before { content: ''; display: inline-block; vertical-align: middle; width: 16px; height: 3px; margin-right: 6px; border-radius: 2px; background: var(--plan); }
 	.mc-keys .g::before { background: var(--got); }
 	.mc-keys .d::before { width: 3px; height: 11px; background: var(--got); box-shadow: 5px -2px 0 #48b795; margin-right: 11px; }
-	.mc .mc-read { margin: 0.7rem 0 0; font-size: var(--sl-text-sm); line-height: 1.45; min-height: 2.9em; color: #dcdae4; }
-	.mc-habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
-	.mc-habit { border: 1px solid var(--sl-color-gray-5); border-radius: 6px; background: var(--sl-color-black); transition: border-color .25s, background .25s; }
-	.mc-habit.on { border-color: #e0583f; background: color-mix(in srgb, #e0583f 11%, var(--sl-color-black)); }
-	.mc .mc-habit button { display: grid; gap: 0.2rem; align-content: start; width: 100%; min-height: 100%; padding: 0.8rem 0.9rem; text-align: left; border: 0; background: none; color: var(--sl-color-white); }
-	.mc .mc-habit.on button { min-height: 0; }
-	.mc-habit button b { display: flex; justify-content: space-between; gap: 0.5rem; font-size: var(--sl-text-base); font-weight: 600; line-height: 1.25; }
-	.mc-habit button b::after { content: ''; flex: none; width: 34px; height: 20px; border-radius: 10px; background: radial-gradient(circle at 10px 50%, #fff 6.5px, transparent 7px) var(--sl-color-gray-4); }
-	.mc-habit.on button b::after { background: radial-gradient(circle at 24px 50%, #fff 6.5px, transparent 7px) #e0583f; }
-	.mc-habit button span { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); line-height: 1.4; }
-	.mc-habit button em { font-style: normal; font-size: var(--sl-text-xs); color: var(--sl-color-gray-2); margin-top: 0.25rem; }
-	.mc-habit label { display: block; padding: 0 0.9rem 0.7rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
-	.mc-habit output { font-weight: 700; color: var(--sl-color-white); }
-	.mc-habit input[type=range] { display: block; width: 100%; min-height: 32px; margin: 0; accent-color: #e0583f; }
-	.mc-verdict { margin-top: 1rem; font-size: var(--sl-text-base); color: var(--sl-color-gray-1); }
-	.mc-verdict ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
-	.mc-verdict p { margin: 0.6rem 0 0; }
-	.mc-more { margin-top: 1rem; border-top: 1px solid var(--sl-color-gray-5); }
+	.mc-keys .l::before { height: 0; border-top: 2px dashed #e0583f; background: none; }
+	.mc .mc-read { margin: 0.6rem 0 0; font-size: var(--sl-text-sm); line-height: 1.45; min-height: 2.9em; color: #dcdae4; }
+
+	.mc-tune { display: grid; gap: 0.35rem; }
+	.mc-tune label { display: grid; grid-template-columns: minmax(0, 1fr) auto 38%; gap: 0 1rem; align-items: center; min-height: 48px; font-size: var(--sl-text-sm); line-height: 1.35; color: var(--sl-color-gray-3); border-bottom: 1px solid var(--sl-color-gray-5); padding-bottom: 0.35rem; }
+	.mc-tune b { font-weight: 600; color: var(--sl-color-white); }
+	.mc-tune output { min-width: 3.6em; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sl-color-white); }
+	.mc-tune input[type=range] { width: 100%; min-height: 32px; margin: 0; accent-color: #e0583f; }
+	.mc .mc-rule { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; margin-top: 0.35rem; padding: 0.65rem 0.9rem; min-height: 52px; text-align: left; line-height: 1.35; color: var(--sl-color-gray-3); background: var(--sl-color-black); }
+	.mc .mc-rule::after { content: ''; flex: none; width: 38px; height: 22px; border-radius: 11px; background: radial-gradient(circle at 11px 50%, #fff 7px, transparent 7.5px) var(--sl-color-gray-4); }
+	.mc .mc-rule[aria-pressed=true] { color: var(--sl-color-gray-2); border-color: #48b795; background: color-mix(in srgb, #48b795 12%, var(--sl-color-black)); }
+	.mc .mc-rule[aria-pressed=true]::after { background: radial-gradient(circle at 27px 50%, #fff 7px, transparent 7.5px) #2f9a7a; }
+	.mc-facts { margin: 1.1rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+	.mc .mc-luck { margin: 0.6rem 0 0; }
+
+	.mc-block { margin-top: 1.6rem; padding-top: 1.3rem; border-top: 1px solid var(--sl-color-gray-5); }
+	.mc-block h3 { margin: 0; font-size: 1.35rem; font-weight: 300; letter-spacing: -0.02em; color: var(--sl-color-white); }
+	.mc-block > p { margin: 0.35rem 0 0.9rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+	.mc-block ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+	.mc-block li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; align-items: center; padding: 0.65rem 0.9rem; border-radius: 6px; background: linear-gradient(90deg, #48b7952e, #48b79514) 0 0 / var(--k) 100% no-repeat, var(--sl-color-black); border: 1px solid var(--sl-color-gray-5); }
+	.mc-block li b { font-weight: 600; color: var(--sl-color-white); }
+	.mc-block li span { grid-column: 1; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); font-variant-numeric: tabular-nums; }
+	.mc-block li button { grid-area: 1 / 2 / 3 / 3; }
+	.mc-fate + .mc-fate { margin-top: 1.1rem; }
+	.mc-fate h4 { margin: 0 0 0.4rem; font-size: var(--sl-text-sm); font-weight: 600; color: var(--sl-color-white); }
+	.mc-crowd { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 5px clamp(1px, 0.4vw, 4px); height: 84px; grid-template-rows: 1fr 1fr; align-items: center; }
+	.mc-crowd i { position: relative; height: calc(var(--h) * 100%); border-radius: 1.5px; background: var(--c); transition: background .5s calc(var(--i) * 7ms), transform .5s calc(var(--i) * 7ms); }
+	.mc-crowd i::before { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; margin-left: -0.5px; background: inherit; opacity: 0.6; }
+	.mc { --pass: #48b795; --open: #8f8da0; --total: #e0583f; --daily: #9c2f22; }
+	:root[data-theme='light'] .mc { --pass: #12865c; --open: #a5a3b3; --total: #d3472d; --daily: #7d2116; }
+	.mc-crowd [data-f=pass] { --c: var(--pass); } .mc-crowd [data-f=open] { --c: var(--open); }
+	.mc-crowd [data-f=total] { --c: var(--total); transform: translateY(12%) rotate(5deg); } .mc-crowd [data-f=daily] { --c: var(--daily); transform: translateY(20%) rotate(-9deg); }
+	.mc-fate p { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; margin: 0.55rem 0 0; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+	.mc-fate p span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: var(--c); }
+	.mc-fate .pass { --c: var(--pass); } .mc-fate .open { --c: var(--open); } .mc-fate .total { --c: var(--total); } .mc-fate .daily { --c: var(--daily); }
+	.mc-fate b { color: var(--sl-color-white); font-variant-numeric: tabular-nums; }
+	.mc-more { margin-top: 1.4rem; border-top: 1px solid var(--sl-color-gray-5); }
 	.mc-more summary { padding: 0.8rem 0; min-height: 44px; cursor: pointer; font-size: var(--sl-text-sm); font-weight: 600; color: var(--sl-color-accent-high); }
-	@media (max-width: 34rem) {
+	@media (max-width: 40rem) {
+		.mc-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.9rem; }
+		.mc .mc-pick button { min-height: 50px; padding: 0.35rem 0.65rem; }
 		.mc-sum { column-gap: 0.6rem; grid-template-columns: repeat(3, minmax(0, auto)); }
-		.mc-habits { grid-template-columns: minmax(0, 1fr); }
-		.mc-chart { height: 215px; }
-		.mc .mc-habit button { padding: 0.65rem 0.8rem; }
-		.mc-habit label { padding: 0 0.8rem 0.4rem; }
-		.mc-habit button > span { display: none; }
+		.mc-sum b { font-size: clamp(1.05rem, 5.4vw, 1.6rem); }
+		.mc-scene { height: 235px; margin-top: 0.7rem; }
+		.mc-chart { height: 160px; }
+		.mc-tune label { grid-template-columns: minmax(0, 1fr) auto; }
+		.mc-tune input[type=range] { grid-column: 1 / -1; }
+		.mc-crowd { gap: 6px 2px; }
 	}
+	@media (max-width: 24rem) { .mc-block li { grid-template-columns: 1fr; } .mc-block li button { grid-area: auto; justify-self: start; margin-top: 0.35rem; } }
+	@media (prefers-reduced-motion: reduce) { .mc-crowd i, .mc-scene canvas { transition: none; } }
 </style>
 
 <script>
-	import { many, series, typical, TRADES, type Habit, type Habits, type Many, type Series, type System } from '../lib/habits';
+	import { batches, hundred, many, series, typical, TRADES, type End, type Fate, type Habit, type Habits, type Limits, type Many, type Series, type System, type Way } from '../lib/habits';
 	import { remember } from '../lib/fields';
-	import { reducedMotion } from '../scripts/quality';
+	import { fpsGuard, initialTier, maxDpr, reducedMotion } from '../scripts/quality';
 
 	const IDS: Habit[] = ['stop', 'lot', 'early', 'revenge'];
-	const RUNS = 1000;
+	const FATES: Fate[] = ['pass', 'open', 'total', 'daily'];
+	const NAMES: Record<Habit, string> = { stop: 'Не двигать стоп', lot: 'Не поднимать лот', early: 'Ждать цель', revenge: 'Не отыгрываться' };
+	const calm = reducedMotion();
 	const num = (n: number, d = 2) => Math.abs(n).toLocaleString('ru-RU', { maximumFractionDigits: d });
 	const sign = (n: number) => (n < 0 ? '−' : '+');
 	const inR = (n: number) => `${sign(n)}${num(n)}R`;
@@ -111,32 +188,53 @@ const habits = [
 		return a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 12 || b > 14) ? few : lots;
 	};
 	const times = (n: number) => `${n} ${word(n, 'раз', 'раза', 'раз')}`;
+	const FATE_TEXT: Record<Fate, string> = { pass: 'взял цель', daily: 'пробил дневной лимит', total: 'пробил общий лимит', open: 'не дошёл ни до цели, ни до лимита' };
 
 	document.querySelectorAll<HTMLElement>('[data-mistake]').forEach((root) => {
 		const field = (n: string) => root.querySelector(`[name=${n}]`) as HTMLInputElement;
 		const v = (n: string) => +field(n).value;
 		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
-		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
+		const canvas = root.querySelector('.mc-chart canvas') as HTMLCanvasElement;
+		const stage = root.querySelector('[data-scene]') as HTMLElement;
 		remember(root, 'pfx-mistake');
 
-		let sys: System, habits: Habits = {}, acc = 10000;
+		let sys: System, habits: Habits = {}, way: Way = {}, limits: Limits, acc = 10000;
 		let shown: Series, all: Many;
-		let index = 0, usual = true, pick: number | null = null;
+		let index = 0, usual = true, pick: number | null = null, playing = false, ran = false;
 		let sysKey = '';
-		const cache = new Map<string, Many>();
-		const run = (h: Habits) => {
-			const k = JSON.stringify(h);
-			let m = cache.get(k);
-			if (!m) cache.set(k, (m = many(sys, h, RUNS)));
-			return m;
-		};
 		// Деньги округляем: точность до доллара здесь ложная
 		const unit = () => (acc >= 5000 ? 10 : 1);
-		const cash = (x: number) => `${(Math.round((x * acc) / unit()) * unit()).toLocaleString('ru-RU')}\u00a0$`;
-		const diff = (x: number) => (Math.abs(x * acc) < unit() / 2 ? '0\u00a0$' : `${sign(x)}${cash(Math.abs(x))}`);
-		// Разница уже округлённых сумм, чтобы вычитание на экране сходилось
 		const whole = (x: number) => (Math.round((x * acc) / unit()) * unit()) / acc;
+		const cash = (x: number) => `${Math.round(whole(x) * acc).toLocaleString('ru-RU')}\u00a0$`;
+		const diff = (x: number) => (Math.abs(x * acc) < unit() / 2 ? '0\u00a0$' : `${sign(x)}${cash(Math.abs(x))}`);
+		const less = (a: number, b: number) => whole(a) - whole(b); // разница округлённых сумм сходится на экране
 		const pc = (x: number) => `${Math.round(x * 100)}%`;
+		const active = () => IDS.filter((id) => habits[id] !== undefined);
+
+		/* ---------- тяжёлый счёт по кусочкам, чтобы страница не замирала ---------- */
+		const cache = new Map<string, Many>();
+		const keyOf = (h: Habits, w: Way) => JSON.stringify([sys, limits, h, w]);
+		let ticket = 0;
+		async function later(jobs: { h: Habits; w: Way; done: (m: Many) => void }[], end: () => void) {
+			const mine = ++ticket;
+			for (const j of jobs) {
+				const k = keyOf(j.h, j.w);
+				let m = cache.get(k);
+				if (!m) {
+					const g = batches(sys, j.h, j.w, limits);
+					for (;;) {
+						await new Promise((ok) => setTimeout(ok));
+						if (mine !== ticket) return;
+						const x = g.next();
+						if (x.done) { m = x.value; break; }
+					}
+					if (cache.size > 200) cache.clear();
+					cache.set(k, m);
+				}
+				j.done(m);
+			}
+			end();
+		}
 
 		/* ---------- график ---------- */
 		let from: { plan: Float64Array; got: Float64Array } | null = null; // откуда плавно переходят линии
@@ -152,20 +250,19 @@ const habits = [
 			const e = 1 - (1 - phase) ** 3;
 			const mix = (a: Float64Array | undefined, b: Float64Array) => (a && phase < 1 ? b.map((y, i) => a[i] + (y - a[i]) * e) : b);
 			const plan = mix(from?.plan, shown.plan), got = mix(from?.got, shown.got);
-			const on = Object.keys(habits).length > 0;
+			const on = active().length > 0 || !!way.guard, floor = 1 - limits.total;
 			let lo = Math.min(1, ...plan, ...got), hi = Math.max(1, ...plan, ...got);
 			const pad = Math.max((hi - lo) * 0.1, 0.01); lo = Math.max(0, lo - pad); hi += pad;
 			c.font = `12px ${getComputedStyle(root).fontFamily}`;
 			const ends = [cash(plan[TRADES]), cash(got[TRADES])];
-			const strip = Math.max(44, H * 0.17), L = 2, R = Math.max(...ends.map((s) => c.measureText(s).width)) + 14, B = 20, T = 8;
+			const strip = Math.max(34, H * 0.2), L = 2, R = Math.max(...ends.map((s) => c.measureText(s).width)) + 14, B = 18, T = 8;
 			const bottom = H - strip - B;
 			plotW = W - L - R;
-			const x = (t: number) => L + (t / TRADES) * (W - L - R);
+			const x = (t: number) => L + (t / TRADES) * plotW;
 			const y = (m: number) => T + (1 - (m - lo) / (hi - lo)) * (bottom - T);
-
-			// Старт
-			c.strokeStyle = 'rgba(236,234,240,.3)'; c.setLineDash([3, 5]); c.lineWidth = 1;
-			c.beginPath(); c.moveTo(L, y(1)); c.lineTo(W - R, y(1)); c.stroke(); c.setLineDash([]);
+			const dash = (m: number, color: string) => { c.strokeStyle = color; c.setLineDash([3, 5]); c.lineWidth = 1; c.beginPath(); c.moveTo(L, y(m)); c.lineTo(W - R, y(m)); c.stroke(); c.setLineDash([]); };
+			dash(1, 'rgba(236,234,240,.3)');
+			if (floor > lo) dash(floor, '#e0583f');
 
 			const line = (a: Float64Array, back = false) => { for (let i = 0; i <= TRADES; i++) { const t = back ? TRADES - i : i; c.lineTo(x(t), y(a[t])); } };
 			if (on) {
@@ -180,12 +277,18 @@ const habits = [
 					c.fillStyle = g; c.fill(); c.restore();
 				}
 			}
-			const stroke = (a: Float64Array, color: string, w: number, glow = 0) => {
-				c.strokeStyle = color; c.lineWidth = w; c.lineJoin = 'round'; c.shadowColor = color; c.shadowBlur = glow;
-				c.beginPath(); line(a); c.stroke(); c.shadowBlur = 0;
+			const stroke = (a: Float64Array, color: string) => { c.strokeStyle = color; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); line(a); c.stroke(); };
+			if (on) stroke(got, '#ff7355');
+			stroke(plan, '#f2b86f');
+			// Где челлендж кончился по лимиту
+			const cross = (a: Float64Array, end: End, color: string) => {
+				if (end.fate !== 'daily' && end.fate !== 'total') return;
+				const cx = x(end.at + 1), cy = y(a[end.at + 1]);
+				c.strokeStyle = '#0d0e15'; c.lineWidth = 6;
+				for (const w of [6, 2.5]) { c.lineWidth = w; if (w < 3) c.strokeStyle = color; c.beginPath(); c.moveTo(cx - 5, cy - 5); c.lineTo(cx + 5, cy + 5); c.moveTo(cx + 5, cy - 5); c.lineTo(cx - 5, cy + 5); c.stroke(); }
 			};
-			if (on) stroke(got, '#ff7355', 2.25, 14);
-			stroke(plan, '#f2b86f', 2.25, 8);
+			if (on) cross(got, shown.gotEnd, '#ffb09c');
+			cross(plan, shown.planEnd, '#ffe0b3');
 
 			// Подписи на концах линий не наезжают друг на друга
 			let ya = y(plan[TRADES]) + 4, yb = y(got[TRADES]) + 4;
@@ -196,9 +299,9 @@ const habits = [
 
 			// Что привычка добавила или забрала в каждой сделке, в долях счёта
 			const mid = H - B - strip / 2;
-			c.strokeStyle = 'rgba(236,234,240,.18)'; c.beginPath(); c.moveTo(L, mid); c.lineTo(W - R, mid); c.stroke();
+			c.lineWidth = 1; c.strokeStyle = 'rgba(236,234,240,.18)'; c.beginPath(); c.moveTo(L, mid); c.lineTo(W - R, mid); c.stroke();
 			const gap = Array.from({ length: TRADES }, (_, t) => (got[t] ? got[t + 1] / got[t] - plan[t + 1] / plan[t] : 0));
-			const max = Math.max(...gap.map(Math.abs), 1e-9), bw = Math.max(1.5, ((W - L - R) / TRADES) * 0.55);
+			const max = Math.max(...gap.map(Math.abs), 1e-9), bw = Math.max(1.5, (plotW / TRADES) * 0.55);
 			if (on) gap.forEach((d, t) => {
 				const h = Math.sqrt(Math.abs(d) / max) * (strip / 2 - 2);
 				if (h < 1.2) return;
@@ -207,40 +310,105 @@ const habits = [
 				c.fillRect(x(t + 0.5) - bw / 2, d < 0 ? mid : mid - h, bw, h);
 			});
 			c.globalAlpha = 1;
-			c.fillStyle = '#b9b7c6'; c.fillText('старт', L, H - 5); c.textAlign = 'right'; c.fillText(`${TRADES} сделок`, W - R, H - 5);
+			c.fillStyle = '#b9b7c6'; c.fillText('старт', L, H - 4); c.textAlign = 'right'; c.fillText(`${TRADES} сделок`, W - R, H - 4);
 
 			if (pick !== null) {
 				const px = x(pick + 1);
-				c.strokeStyle = 'rgba(236,234,240,.55)'; c.beginPath(); c.moveTo(px, T); c.lineTo(px, H - B); c.stroke();
+				c.strokeStyle = 'rgba(236,234,240,.55)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, T); c.lineTo(px, H - B); c.stroke();
 				for (const [a, col] of [[got, '#ff7355'], [plan, '#f2b86f']] as const) { c.fillStyle = col; c.beginPath(); c.arc(px, y(a[pick + 1]), 4.5, 0, 7); c.fill(); }
 			}
 		}
 		function animate() {
 			cancelAnimationFrame(raf);
-			if (reducedMotion() || !from) { phase = 1; draw(); return; }
+			if (calm || !from) { phase = 1; draw(); return; }
 			const t0 = performance.now();
 			phase = 0;
 			const tick = (now: number) => { phase = Math.min(1, Math.max(0, (now - t0) / 650)); draw(); if (phase < 1) raf = requestAnimationFrame(tick); };
 			raf = requestAnimationFrame(tick);
 		}
 
+		/* ---------- 3D-сцена ---------- */
+		type Scene = InstanceType<typeof import('../scripts/twins.js').default>;
+		let scene: Scene | null = null, seen = false, loop = 0, was = 0, time = 0;
+		const look = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
+		const place = () => (pick ?? TRADES - 1);
+		const harm = () => shown.steps.map((s) => s.got * s.size - s.plan + s.extra.reduce((a, e) => a + (e.r - sys.cost) * e.size, 0));
+		function feed(snap = false) {
+			scene?.set(shown.plan, shown.got, harm(), sys.risk, 1 - limits.total, snap);
+			if (calm && scene) still();
+		}
+		function still() { if (!scene) return; scene.resize(stage.clientWidth, stage.clientHeight); scene.frame(1, 0.016, place(), lean, true); }
+		function run(now: number) {
+			loop = 0;
+			if (!scene || !seen || document.hidden) return;
+			const dt = Math.min(0.05, (now - was) / 1000 || 0.016); was = now; time += dt;
+			for (const k of ['x', 'y'] as const) lean[k] += (look[k] - lean[k]) * (1 - Math.exp(-dt * 2));
+			step(now);
+			scene.resize(stage.clientWidth, stage.clientHeight); scene.frame(time, dt, place(), lean); guard?.((now - before) / 1000); before = now;
+			wake();
+		}
+		let guard: ((dt: number) => void) | null = null, before = 0;
+		const wake = () => { if (!loop && scene && seen && !calm && !document.hidden) loop = requestAnimationFrame(run); };
+		async function open() {
+			try {
+				const { default: Twins } = await import('../scripts/twins.js');
+				const tier = initialTier(), cv = stage.querySelector('canvas')!;
+				const s = new Twins(cv, tier === 'low', maxDpr(tier));
+				if (!(await s.ready)) throw new Error('no texture');
+				scene = s;
+				guard = fpsGuard(() => { s.dpr = Math.max(0.7, s.dpr * 0.65); });
+				cv.addEventListener('webglcontextlost', () => { scene = null; stage.classList.remove('live'); });
+				feed(true);
+				stage.classList.add('live');
+				if (calm) { still(); return; }
+				was = before = performance.now(); wake();
+				if (!ran && pick === null) play();
+			} catch { stage.hidden = true; scene = null; playing = false; }
+		}
+		new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; wake(); }, { rootMargin: '80px' }).observe(stage);
+		const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); open(); } }, { rootMargin: '300px' });
+		near.observe(stage);
+		document.addEventListener('visibilitychange', () => { was = performance.now(); wake(); });
+		stage.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = stage.getBoundingClientRect(); look.x = (e.clientX - r.left) / r.width - 0.5; look.y = 0.5 - (e.clientY - r.top) / r.height; });
+		stage.addEventListener('pointerleave', () => { look.x = look.y = 0; });
+
+		/* ---------- прогулка по серии ---------- */
+		const playBtn = root.querySelector('[data-act=play]') as HTMLButtonElement;
+		let begun = 0;
+		if (calm) playBtn.hidden = true;
+		function play() { ran = true; playing = true; pick = 0; begun = performance.now() + 500; playBtn.textContent = 'Остановить'; read(); draw(); wake(); }
+		function stop(to: number | null = pick) { if (!playing) return; playing = false; pick = to; playBtn.textContent = 'Пройти серию'; read(); draw(); }
+		function step(now: number) {
+			if (!playing) return;
+			const n = Math.max(0, Math.floor(((now - begun) / 1000) * 5.5));
+			if (n >= TRADES) return stop(null);
+			if (n !== pick) { pick = n; read(); if (phase === 1) draw(); }
+		}
+		playBtn.addEventListener('click', () => (playing ? stop() : play()));
+
 		/* ---------- тексты ---------- */
 		function read() {
-			const el = o('read');
-			canvas.setAttribute('aria-valuenow', String((pick ?? TRADES - 1) + 1));
+			const el = o('read'), at = place() + 1;
+			o('hudP').textContent = cash(shown.plan[at]); o('hudG').textContent = cash(shown.got[at]);
+			o('hudN').textContent = `№ ${at} из ${TRADES}`;
+			canvas.setAttribute('aria-valuenow', String(at));
 			if (pick === null) {
-				el.textContent = `${usual ? 'На графике серия, близкая к обычной.' : `На графике случайная серия №${index + 1}.`} Веди по нему пальцем или мышкой, чтобы разобрать каждую сделку.`;
+				const end = shown.gotEnd, told = active().length && end.fate !== 'open' ? ` На челлендже двойник с привычкой ${FATE_TEXT[end.fate]} на сделке ${end.at + 1}.` : '';
+				el.textContent = `${usual ? 'Это серия, близкая к обычной.' : `Это случайная серия №${index + 1}.`}${told} Веди по графику, чтобы разобрать каждую сделку.`;
 				canvas.setAttribute('aria-valuetext', 'Стрелки влево и вправо выбирают сделку');
 				return;
 			}
 			const s = shown.steps[pick];
-			const said = [`Сделка ${pick + 1}. По плану ${inR(s.plan)}.`];
-			if (s.moved) said.push(s.got > 0 ? `Стоп сдвинут, и цена вернулась: ${inR(s.got)}.` : `Стоп сдвинут, убыток вырос: ${inR(s.got)}.`);
-			else if (s.early) said.push(`Закрыта рано: ${inR(s.got)}.`);
-			if (s.size > 1) said.push(`Лот ×${num(s.size)} к плановому, на кону ${num(s.size * sys.risk * 100)}% счёта.`);
-			if (s.extra.length) said.push(`Потом отыгрыш: ${s.extra.map((e) => inR(e.r)).join(', ')}.`);
-			if (said.length === 1) said.push('Привычка здесь не сработала, итог тот же.');
-			said.push(`Счёт по плану ${cash(shown.plan[pick + 1])}, с привычкой ${cash(shown.got[pick + 1])}.`);
+			const said = [`Сделка ${at}. По плану ${inR(s.plan)}.`];
+			if (s.skipped) said.push('Правило закрыло день, двойник не торгует.');
+			else {
+				if (s.moved) said.push(s.got > 0 ? `Стоп сдвинут, и цена вернулась: ${inR(s.got)}.` : `Стоп сдвинут, убыток вырос: ${inR(s.got)}.`);
+				else if (s.early) said.push(`Закрыта рано: ${inR(s.got)}.`);
+				if (s.size > 1) said.push(`Лот ×${num(s.size)} к плановому, на кону ${num(s.size * sys.risk * 100)}% счёта.`);
+				if (s.extra.length) said.push(`Потом отыгрыш: ${s.extra.map((e) => inR(e.r)).join(', ')}.`);
+				if (said.length === 1) said.push('Двойник сделал то же самое.');
+			}
+			if (shown.gotEnd.at === pick && shown.gotEnd.fate !== 'open') said.push(`Здесь двойник с привычкой ${FATE_TEXT[shown.gotEnd.fate]}.`);
 			el.textContent = said.join(' ');
 			canvas.setAttribute('aria-valuetext', el.textContent);
 		}
@@ -251,9 +419,9 @@ const habits = [
 				out.push(`Стоп сдвинут ${times(m.length)}. ${times(ok)} цена вернулась в плюс, ${times(m.length - ok)} убыток вырос до ${inR(-habits.stop)}.`);
 			}
 			if (habits.lot) {
-				const sizes = st.flatMap((s) => [s.size, ...s.extra.map((e) => e.size)]);
+				const sizes = st.filter((s) => !s.skipped).flatMap((s) => [s.size, ...s.extra.map((e) => e.size)]);
 				const big = sizes.filter((x) => x > 1).length, top = Math.max(...sizes);
-				out.push(`Больше обычного лот был в ${big} ${word(big, 'сделке', 'сделках', 'сделках')} из ${sizes.length}. Самая большая ставка: ${num(top * sys.risk * 100)}% счёта. Выше трёх подъёмов подряд двойник не идёт.`);
+				out.push(`Больше обычного лот был в ${big} ${word(big, 'сделке', 'сделках', 'сделках')} из ${sizes.length}. Самая большая ставка: ${num(top * sys.risk * 100)}% счёта.`);
 			}
 			if (habits.early) {
 				const cut = st.filter((s) => s.early && s.plan > 0), saved = st.filter((s) => s.early && s.plan < 0).length;
@@ -264,73 +432,118 @@ const habits = [
 				const ex = st.flatMap((s) => s.extra), win = ex.filter((e) => e.r > 0).length;
 				out.push(`${ex.length} ${word(ex.length, 'лишняя сделка', 'лишние сделки', 'лишних сделок')} на отыгрыш, в плюс ${word(win, 'закрылась', 'закрылись', 'закрылось')} ${win}.`);
 			}
+			if (way.guard) {
+				const n = st.filter((s) => s.skipped).length;
+				out.push(`Правило не дало открыть ${n} ${word(n, 'сделку', 'сделки', 'сделок')}.`);
+			}
 			o('facts').replaceChildren(...out.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
 			const l = Math.round(all.luck * 100);
-			o('luck').textContent = !out.length
-				? 'Сейчас двойники торгуют одинаково. Включи привычку, и их пути разойдутся.'
+			o('luck').textContent = !active().length
+				? 'Сейчас у двойника нет привычек. Включи одну, и их пути разойдутся.'
 				: l < 1 ? 'Из 100 таких серий с привычкой почти ни одна не закончилась лучше, чем по плану.'
 				: `Из 100 таких серий в ${l} с привычкой вышло даже лучше, чем по плану. ${l >= 50 ? 'Поэтому кажется, что она работает. Смотри на неудачную серию и просадку: там её настоящая цена.' : 'Из-за них от неё и трудно отказаться.'}`;
 		}
 		function totals() {
-			const a = all.plan, b = all.got, on = Object.keys(habits).length > 0;
+			const a = all.plan, b = all.got, on = active().length > 0 || !!way.guard;
 			const put = (k: string, d: number, text: string, sub: string, good: boolean) => {
 				o(k).textContent = text; o(`${k}2`).textContent = sub;
 				o(k).dataset.tone = !on || Math.abs(d) < 0.0005 ? '' : good ? 'good' : 'bad';
 			};
-			for (const k of ['usual', 'bad'] as const) put(k, b[k] - a[k], on ? diff(whole(b[k]) - whole(a[k])) : cash(a[k]), on ? `${cash(b[k])} вместо ${cash(a[k])}` : 'по плану', b[k] > a[k]);
+			for (const k of ['usual', 'bad'] as const) { const d = less(b[k], a[k]); put(k, d, on ? diff(d) : cash(a[k]), on ? `${cash(b[k])} вместо ${cash(a[k])}` : 'по плану', d > 0); }
 			put('dip', b.dip - a.dip, pc(b.dip), on ? `вместо ${pc(a.dip)}` : 'по плану', b.dip < a.dip);
+		}
+		function crowds() {
+			o('duel').textContent = `Условный челлендж в один этап: цель +${num(limits.target * 100)}%, потерять за день можно ${num(limits.daily * 100)}%, всего ${num(limits.total * 100)}%. По 100 двойников на 100 сделок.`;
+			for (const [k, f] of [['P', all.planFates], ['G', all.gotFates]] as const) {
+				const n = hundred(FATES.map((x) => f[x]));
+				const list = FATES.flatMap((x, i) => Array<Fate>(n[i]).fill(x));
+				// Столбиками слева направо: сначала дошедшие, в конце сломанные
+				root.querySelectorAll<HTMLElement>(`[data-crowd=${k}] i`).forEach((el, i) => { el.dataset.f = list[(i % 50) * 2 + Math.floor(i / 50)]; });
+				FATES.forEach((x, i) => { o(`${x}${k}`).textContent = String(n[i]); });
+			}
+		}
+
+		/* ---------- что изменить первым ---------- */
+		interface Fix { name: string; m: Many; apply: () => void }
+		const fire = (f: HTMLInputElement, value: string) => { f.value = value; f.dispatchEvent(new Event('input', { bubbles: true })); };
+		function advice(list: Fix[]) {
+			const rows = list.map((f) => ({ ...f, usual: less(f.m.got.usual, all.got.usual), bad: less(f.m.got.bad, all.got.bad) }))
+				.map((f) => ({ ...f, sum: f.usual + f.bad })).sort((a, b) => b.sum - a.sum);
+			const top = Math.max(...rows.map((r) => r.sum), 1e-9);
+			o('fixlist').replaceChildren(...rows.map((r) => {
+				const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), btn = document.createElement('button');
+				li.style.setProperty('--k', `${Math.max(0, (r.sum / top) * 100)}%`);
+				b.textContent = r.name; s.textContent = `обычно ${diff(r.usual)}, в неудачной серии ${diff(r.bad)}`;
+				btn.type = 'button'; btn.textContent = 'Применить'; btn.setAttribute('aria-label', `Применить: ${r.name}`); btn.addEventListener('click', r.apply);
+				li.append(b, s, btn); return li;
+			}));
+			o('fixes').hidden = !rows.length;
 		}
 
 		/* ---------- расчёт ---------- */
 		function update(again = false) {
 			const typed = v('acc');
 			acc = typed >= 100 && typed <= 1e7 ? typed : 10000;
-			const next: System = { winrate: v('w') / 100, rr: v('rr'), risk: v('risk') / 100, cost: v('cost'), coin: field('after').value === 'coin' };
+			sys = { winrate: v('w') / 100, rr: v('rr'), risk: v('risk') / 100, cost: v('cost'), coin: field('after').value === 'coin' };
+			limits = { target: v('goal') / 100, daily: v('daily') / 100, total: v('total') / 100 };
+			way = { slip: v('slip') / 100, guard: field('guardOn').value === '1', perDay: v('day') };
 			const solo: Record<Habit, Habits> = { stop: { stop: v('stop') }, lot: { lot: v('lot') }, early: { early: v('early') }, revenge: { revenge: v('revenge') } };
-			o('w').textContent = `${v('w')}%`; o('rr').textContent = inR(next.rr); o('risk').textContent = `${num(v('risk'))}%`; o('cost').textContent = `${num(next.cost)}R`;
-			const key = JSON.stringify(next);
-			const changed = key !== sysKey;
-			sys = next; sysKey = key;
-			if (changed) { cache.clear(); index = typical(IDS.map((id) => run(solo[id]))); usual = true; }
+			o('w').textContent = `${v('w')}%`; o('rr').textContent = inR(sys.rr); o('risk').textContent = `${num(v('risk'))}%`; o('cost').textContent = `${num(sys.cost)}R`; o('day').textContent = `${v('day')}`;
+			for (const k of ['goal', 'daily', 'total']) o(k).textContent = `${v(k)}%`;
+			const key = JSON.stringify(sys);
+			if (key !== sysKey) { sysKey = key; index = typical(IDS.map((id) => many(sys, solo[id], {}, limits, 300))); usual = true; }
 			habits = {};
 			for (const id of IDS) {
-				const on = field(`${id}On`).value === '1', box = root.querySelector(`[data-habit=${id}]`)!;
-				if (on) habits[id] = v(id);
-				box.classList.toggle('on', on);
-				box.querySelector('button')!.setAttribute('aria-pressed', String(on));
-				box.querySelector('label')!.hidden = !on;
-				box.querySelector('output')!.textContent = id === 'stop' ? inR(-v(id)) : id === 'early' ? inR(v(id)) : id === 'lot' ? `×${num(v(id))}` : String(v(id));
-				const m = run(solo[id]);
-				o(`solo-${id}`).textContent = `Обычно ${diff(whole(m.got.usual) - whole(m.plan.usual))}, в неудачной серии ${diff(whole(m.got.bad) - whole(m.plan.bad))}`;
+				const on = field(`${id}On`).value === '1', row = root.querySelector(`[data-strength=${id}]`) as HTMLElement;
+				if (on) Object.assign(habits, solo[id]);
+				root.querySelector(`[data-toggle=${id}]`)!.setAttribute('aria-pressed', String(on));
+				row.hidden = !on;
+				row.querySelector('output')!.textContent = id === 'stop' ? inR(-v(id)) : id === 'early' ? inR(v(id)) : id === 'lot' ? `×${num(v(id))}` : String(v(id));
 			}
-			if (again) { index = (index + 1 + Math.floor(Math.random() * (RUNS - 1))) % RUNS; usual = false; }
-			all = run(habits);
-			const s = series(sys, habits, index);
+			const on = active(), slipRow = root.querySelector('[data-strength=slip]') as HTMLElement;
+			slipRow.hidden = !on.length;
+			slipRow.querySelector('output')!.textContent = v('slip') === 100 ? 'всегда' : `${v('slip') / 10} из 10`;
+			root.querySelector('[data-toggle=guard]')!.setAttribute('aria-pressed', String(!!way.guard));
+			if (again) { index = (index + 1 + Math.floor(Math.random() * 998)) % 1000; usual = false; }
+
+			const k = keyOf(habits, way);
+			all = cache.get(k) ?? many(sys, habits, way, limits); cache.set(k, all);
+			const s = series(sys, habits, index, way, limits);
 			// Первый показ: обе линии стартуют с плана и расходятся на глазах
 			from = shown ? { plan: shown.plan, got: shown.got } : { plan: s.plan, got: s.plan };
 			shown = s;
-			totals(); facts(); read(); animate();
+			totals(); facts(); read(); crowds(); animate(); feed();
+
+			// Цена каждой привычки отдельно и советы досчитываются следом
+			const fixes: Fix[] = [];
+			const jobs: { h: Habits; w: Way; done: (m: Many) => void }[] = IDS.map((id) => ({ h: solo[id], w: { ...way, guard: false }, done: (m: Many) => { o(`solo-${id}`).textContent = `обычно ${diff(less(m.got.usual, m.plan.usual))}`; } }));
+			if (on.length) {
+				if (on.length > 1) for (const id of on) { const h = { ...habits }; delete h[id]; jobs.push({ h, w: way, done: (m) => fixes.push({ name: NAMES[id], m, apply: () => fire(field(`${id}On`), '0') }) }); }
+				const half = Math.max(10, Math.round(v('slip') / 20) * 10);
+				if (half < v('slip')) jobs.push({ h: habits, w: { ...way, slip: half / 100 }, done: (m) => fixes.push({ name: 'Срываться вдвое реже', m, apply: () => fire(field('slip'), String(half)) }) });
+				if (!way.guard) jobs.push({ h: habits, w: { ...way, guard: true }, done: (m) => fixes.push({ name: 'Закрывать терминал после двух убытков за день', m, apply: () => fire(field('guardOn'), '1') }) });
+			}
+			later(jobs, () => advice(fixes));
 		}
 
 		let wait = 0;
 		root.addEventListener('input', () => { cancelAnimationFrame(wait); wait = requestAnimationFrame(() => update()); });
-		for (const id of IDS) root.querySelector(`[data-habit=${id}] button`)!.addEventListener('click', () => {
-			const f = field(`${id}On`);
-			f.value = f.value === '1' ? '0' : '1';
-			pick = null;
-			f.dispatchEvent(new Event('input', { bubbles: true }));
-		});
-		root.querySelector('[data-act=next]')!.addEventListener('click', () => { pick = null; update(true); });
+		root.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+			const f = b.querySelector('input')!, on = f.value !== '1', id = b.dataset.toggle!;
+			fire(f, on ? '1' : '0');
+			// Паспорт трейдера отмечает привычки, которые посетитель включил сам
+			if (on && id !== 'guard') dispatchEvent(new CustomEvent('pfx-use', { detail: { tool: 'mistake-cost', step: id } }));
+		}));
+		root.querySelector('[data-act=next]')!.addEventListener('click', () => { stop(null); pick = null; update(true); });
 
 		const choose = (n: number | null) => {
+			ran = true;
 			const p = n === null ? null : Math.max(0, Math.min(TRADES - 1, n));
+			if (playing) { if (p === null) return; stop(p); }
 			if (p === pick) return;
-			pick = p; read(); if (phase === 1) draw();
+			pick = p; read(); if (phase === 1) draw(); if (calm) still();
 		};
-		const byX = (e: PointerEvent) => {
-			const r = canvas.getBoundingClientRect();
-			choose(Math.floor(((e.clientX - r.left - 2) / plotW) * TRADES));
-		};
+		const byX = (e: PointerEvent) => choose(Math.floor(((e.clientX - canvas.getBoundingClientRect().left - 2) / plotW) * TRADES));
 		canvas.addEventListener('pointermove', byX);
 		canvas.addEventListener('pointerdown', byX);
 		canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') choose(null); });
@@ -343,7 +556,7 @@ const habits = [
 		});
 		canvas.addEventListener('blur', () => choose(null));
 
-		new ResizeObserver(() => { if (phase === 1) draw(); }).observe(canvas);
+		new ResizeObserver(() => { if (phase === 1) draw(); if (calm) still(); }).observe(canvas);
 		update();
 	});
 </script>

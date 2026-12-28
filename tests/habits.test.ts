@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dip, GOOD_AFTER_STOP, many, reach, series, tune, TRADES, type System } from '../src/lib/habits.ts';
+import { dip, GOOD_AFTER_STOP, hundred, LIMITS, many, reach, series, tune, TRADES, type System } from '../src/lib/habits.ts';
 
 const sys: System = { winrate: 0.43, rr: 1.5, risk: 0.01, cost: 0.05 };
 
@@ -29,7 +29,7 @@ test('две из трёх выбитых стопом идей неверные
 test('без привычек двойники неразличимы', () => {
 	const s = series(sys, {}, 7);
 	assert.deepEqual(s.plan, s.got);
-	assert.equal(many(sys, {}, 50).luck, 0);
+	assert.equal(many(sys, {}, {}, LIMITS, 50).luck, 0);
 });
 
 test('рынок у двойников один: сдвиг стопа меняет только убыточные сделки, ранний выход только прибыльные и спасённые', () => {
@@ -67,4 +67,44 @@ test('счёт не уходит ниже нуля', () => {
 	const s = series({ ...sys, risk: 0.05 }, { stop: 3, lot: 3, revenge: 3 }, 1);
 	assert.ok(s.got.every((x) => x >= 0));
 	assert.equal(dip([1, 2, 1, 3]), 0.5);
+});
+
+test('срываться реже: в никогда двойник торгует по плану, в половине мест срывов вдвое меньше и это те же места', () => {
+	const h = { stop: 2, lot: 2, early: 0.5, revenge: 2 };
+	assert.deepEqual(series(sys, h, 4, { slip: 0 }).got, series(sys, h, 4).plan);
+	let half = 0, full = 0;
+	for (let i = 0; i < 100; i++) {
+		const a = series(sys, { stop: 2 }, i).steps, b = series(sys, { stop: 2 }, i, { slip: 0.5 }).steps;
+		b.forEach((x, t) => { if (x.moved) { half++; assert.ok(a[t].moved && a[t].got === x.got); } });
+		full += a.filter((x) => x.moved).length;
+	}
+	assert.ok(Math.abs(half / full - 0.5) < 0.03);
+});
+
+test('правило: после двух убытков день закрыт, утром обычный лот', () => {
+	for (let i = 0; i < 30; i++) {
+		const st = series(sys, { lot: 2, revenge: 3 }, i, { guard: true, perDay: 3 }).steps;
+		for (let d = 0; d < 99; d += 3) {
+			const day = st.slice(d, d + 3);
+			const lost = day.reduce((n, x) => n + (x.skipped ? 0 : +(x.got < 0) + x.extra.filter((e) => e.r < 0).length), 0);
+			assert.ok(lost <= 2 && day[0].size === 1 && !day[0].skipped);
+			assert.ok(!day.some((x) => x.skipped) || lost === 2);
+		}
+	}
+});
+
+test('челлендж: первое событие решает, дневной лимит считается от утра', () => {
+	const lose = { winrate: 0, rr: 1.5, risk: 0.01, cost: 0 };
+	// Тянем только вниз: минус 1% за сделку
+	const run = (l: object, perDay = 3) => series(lose, {}, 1, { perDay }, { ...LIMITS, ...l }).planEnd;
+	const flat = series(lose, {}, 1).steps.every((x) => x.plan === -1);
+	assert.ok(flat);
+	{
+		assert.deepEqual(run({}), { fate: 'total', at: 10 });
+		assert.equal(run({ daily: 0.02 }).fate, 'daily');
+	}
+	const m = many(sys, { lot: 2 }, {}, LIMITS, 200);
+	for (const f of [m.planFates, m.gotFates]) assert.equal(Object.values(f).reduce((a, b) => a + b), 200);
+	assert.ok(m.gotFates.daily + m.gotFates.total > m.planFates.daily + m.planFates.total);
+	assert.deepEqual(hundred([1, 1, 1]), [34, 33, 33]);
 });
