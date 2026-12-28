@@ -1,32 +1,19 @@
-// Календарь новостей: даты, время и файл для календаря телефона. Чистые функции, без DOM. Проверка: tests/news-calendar.test.ts.
-// Только официальные расписания самих ведомств: готовые календари (Forex Factory и подобные) раздавать без разрешения нельзя.
-// Ведомства даты иногда переносят: раз в месяц сверяй по source, правь dates и меняй CHECKED. Расписание на 2028 добавить в декабре 2027.
-export const CHECKED = '2026-12-28';
+// Календарь новостей: время, фильтры и файл для календаря телефона. Чистые функции, без DOM. Проверка: tests/news-calendar.test.ts.
+// Само расписание и как его обновлять: src/data/news-schedule.ts.
+import { CHECKED, SERIES, type Currency, type Impact, type NewsType, type Series } from '../data/news-schedule.ts';
+
+export { CHECKED, SERIES, type Series };
 /** Через сколько дней после сверки страница предупреждает, что даты пора проверить. */
 export const STALE = 45;
 
-export type Kind = 'nfp' | 'cpi' | 'fed' | 'ecb';
-/** id совпадает с id события на карте рынка (src/data/market-map.ts). */
-export interface Series { id: Kind; label: string; short: string; about: string; tz: string; city: string; time: string; /** Пресс-конференция по местному времени. */ press?: string; source: { t: string; url: string }; dates: string[]; /** Заседания, где ФРС показывает свои прогнозы. */ outlook?: string[] }
-const NY = 'America/New_York';
-export const SERIES: Series[] = [
-	{ id: 'nfp', label: 'Рынок труда США', short: 'Рынок труда', about: 'Сколько рабочих мест появилось за месяц и сколько людей без работы.', tz: NY, city: 'Нью-Йорку', time: '08:30', source: { t: 'Бюро статистики труда США', url: 'https://www.bls.gov/schedule/news_release/empsit.htm' },
-		dates: ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02', '2027-05-07', '2027-06-04', '2027-07-02', '2027-08-06', '2027-09-03', '2027-10-08', '2027-11-05', '2027-12-03'] },
-	{ id: 'cpi', label: 'Инфляция США', short: 'Инфляция', about: 'Насколько за месяц подорожала жизнь в США.', tz: NY, city: 'Нью-Йорку', time: '08:30', source: { t: 'Бюро статистики труда США', url: 'https://www.bls.gov/schedule/news_release/cpi.htm' },
-		dates: ['2027-01-13', '2027-02-11', '2027-03-10', '2027-04-13', '2027-05-12', '2027-06-10', '2027-07-14', '2027-08-11', '2027-09-14', '2027-10-14', '2027-11-10', '2027-12-10'] },
-	{ id: 'fed', label: 'Решение ФРС', short: 'ФРС', about: 'Центробанк США говорит, какой будет ставка. Через полчаса выступает его глава.', tz: NY, city: 'Нью-Йорку', time: '14:00', press: '14:30', source: { t: 'ФРС', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
-		dates: ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-11-17'], outlook: ['2027-03-17', '2027-06-09', '2027-09-15', '2027-11-17'] },
-	{ id: 'ecb', label: 'Решение ЕЦБ', short: 'ЕЦБ', about: 'Центробанк еврозоны говорит, какой будет ставка. Через полчаса начинается пресс-конференция.', tz: 'Europe/Berlin', city: 'Франкфурту', time: '14:15', press: '14:45', source: { t: 'ЕЦБ', url: 'https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html' },
-		dates: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-10', '2027-07-22', '2027-09-09', '2027-10-28', '2027-12-16'] },
-];
-
-export interface News { key: string; kind: Kind; date: string; at: number; press?: number; note: string }
+/** day: местный день ведомства. allDay: времени нет, at стоит на начале этого дня по UTC. own: у этой даты своё время, не как обычно. */
+export interface News { key: string; kind: string; date: string; at: number; time?: string; allDay?: true; own?: true; press?: number; note: string }
 
 const parts = (at: number, tz?: string) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(at).map((p) => [p.type, +p.value]));
 /** На сколько минут пояс опережает UTC в этот момент. Без tz: пояс посетителя. */
 export function offset(at: number, tz?: string) {
 	const p = parts(at, tz);
-	return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - at) / 60000);
+	return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(at / 60000) * 60000) / 60000);
 }
 /** Местные дата и время в момент UTC. Перевод часов ночью, все события днём, двух проходов хватает. */
 export function zoned(date: string, time: string, tz: string) {
@@ -36,19 +23,34 @@ export function zoned(date: string, time: string, tz: string) {
 }
 
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-const noteOf = (s: Series, d: string) => (s.press ? (s.outlook?.includes(d) ? 'с новыми прогнозами ФРС' : '') : `за ${MONTHS[(+d.slice(5, 7) + 10) % 12]}`);
-export const NEWS: News[] = SERIES.flatMap((s) => s.dates.map((d) => ({ key: `${s.id}-${d}`, kind: s.id, date: d, at: zoned(d, s.time, s.tz), ...(s.press ? { press: zoned(d, s.press, s.tz) } : {}), note: noteOf(s, d) }))).sort((a, b) => a.at - b.at);
-export const seriesOf = (k: Kind) => SERIES.find((s) => s.id === k)!;
+const byId = new Map(SERIES.map((s) => [s.id, s]));
+export const seriesOf = (id: string): Series => byId.get(id)!;
+function toNews(s: Series, raw: string): News {
+	const [, date, own, text] = raw.match(/^(\d{4}-\d\d-\d\d)(?:@(\d\d:\d\d))?(?: (.+))?$/)!;
+	const time = own ?? s.time;
+	const note = text ?? (s.lag ? `за ${MONTHS[(+date.slice(5, 7) + 11 - s.lag) % 12]}` : '');
+	return { key: `${s.id}-${date}`, kind: s.id, date, at: time ? zoned(date, time, s.tz) : Date.parse(date), note, ...(time ? { time } : { allDay: true as const }), ...(own ? { own: true as const } : {}), ...(s.press ? { press: zoned(date, s.press, s.tz) } : {}) };
+}
+/** По времени, в одну минуту сначала важные. */
+export const NEWS: News[] = SERIES.flatMap((s) => s.dates.map((d) => toNews(s, d))).sort((a, b) => a.at - b.at || seriesOf(b.kind).impact - seriesOf(a.kind).impact);
+
+/* ---------- Фильтры и недели ---------- */
+export interface Filter { impact: Impact[]; cur: Currency[]; type: NewsType[] }
+/** Пустой список значит «без ограничений». */
+export const passes = (n: News, f: Filter) => { const s = seriesOf(n.kind); return (!f.impact.length || f.impact.includes(s.impact)) && (!f.cur.length || f.cur.includes(s.cur)) && (!f.type.length || f.type.includes(s.type)); };
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** День новости по часам посетителя. У новостей без времени это день ведомства. */
+export function dayOf(n: News, tz?: string) { return n.allDay ? n.date : today(n.at, tz); }
+export function today(at: number, tz?: string) { const p = parts(at, tz); return iso(Date.UTC(p.year, p.month - 1, p.day)); }
+/** Понедельник недели, в которой лежит день. */
+export function monday(day: string) { const t = Date.parse(day), w = (new Date(t).getUTCDay() + 6) % 7; return iso(t - w * 86400000); }
+export const shift = (day: string, n: number) => iso(Date.parse(day) + n * 86400000);
 
 /** Сколько новость ещё остаётся главной после выхода. */
 export const FRESH = 60 * 60000;
 /** Ближайшая новость. null: расписание кончилось. */
-export const nextNews = (now: number, list = NEWS): News | null => list.find((n) => n.at + FRESH > now) ?? null;
+export const nextNews = (now: number, list = NEWS): News | null => list.find((n) => !n.allDay && n.at + FRESH > now) ?? null;
 
-export function countdown(ms: number) {
-	const s = Math.max(0, Math.floor(ms / 1000));
-	return { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 };
-}
 /** 1 день, 2 дня, 5 дней */
 export function plural(n: number, one: string, few: string, many: string) {
 	const a = n % 100, b = n % 10;
@@ -61,14 +63,17 @@ export function nights(now: number, at: number, tz?: string) {
 }
 /** США, Европа и посетитель переводят часы в разные дни. Если из-за этого новость выйдет не в привычное время, возвращает привычное. */
 export function usualTime(n: News, tz?: string): string | null {
+	if (n.allDay || n.own) return null;
 	const clock = (x: News) => { const p = parts(x.at, tz); return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
-	const all = NEWS.filter((x) => x.kind === n.kind).map(clock), mine = clock(n);
+	const all = NEWS.filter((x) => x.kind === n.kind && !x.own).map(clock), mine = clock(n);
 	const count = (t: string) => all.filter((x) => x === t).length;
 	const usual = [...new Set(all)].sort((a, b) => count(b) - count(a))[0];
 	return mine !== usual && count(mine) <= 2 ? usual : null;
 }
 export const stale = (now: number) => now - Date.parse(CHECKED) > STALE * 86400000;
 
+/** Эти новости есть на карте рынка. */
+export const MAPPED = ['nfp', 'cpi', 'fed', 'ecb'];
 /** Файл .ics. На него можно подписаться, и поправленные даты придут в телефон сами. */
 export function ics(list: News[], page: string, name: string) {
 	const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, '');
@@ -82,7 +87,7 @@ export function ics(list: News[], page: string, name: string) {
 	return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//primeson fx//news//RU', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${text(name)}`, 'REFRESH-INTERVAL;VALUE=DURATION:P1D', 'X-PUBLISHED-TTL:P1D',
 		...list.flatMap((n) => {
 			const s = seriesOf(n.kind);
-			return ['BEGIN:VEVENT', `UID:${n.key}@primeson-fx`, `DTSTAMP:${stamp(Date.parse(CHECKED))}`, `DTSTART:${stamp(n.at)}`, `DTEND:${stamp((n.press ?? n.at) + 30 * 60000)}`, `SUMMARY:${text(s.label + (n.note ? ` ${n.note}` : ''))}`,
-				`DESCRIPTION:${text(`${s.about}\nЧто обычно бывает после: ${page}tools/market-map/?e=${n.kind}-up\nДата с сайта ведомства: ${s.source.url}\nЭто не сигнал и не совет.`)}`, `URL:${s.source.url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'];
+			return ['BEGIN:VEVENT', `UID:${n.key}@primeson-fx`, `DTSTAMP:${stamp(Date.parse(CHECKED))}`, ...(n.allDay ? [`DTSTART;VALUE=DATE:${n.date.replace(/-/g, '')}`] : [`DTSTART:${stamp(n.at)}`, `DTEND:${stamp((n.press ?? n.at) + 30 * 60000)}`]), `SUMMARY:${text(s.label + (n.note ? ` ${n.note}` : ''))}`,
+				`DESCRIPTION:${text(`${s.about}\n${MAPPED.includes(n.kind) ? `Что обычно бывает после: ${page}tools/market-map/?e=${n.kind}-up\n` : ''}${s.rough ? 'Время примерное.\n' : ''}Дата с сайта ведомства: ${s.source.url}\nЭто не сигнал и не совет.`)}`, `URL:${s.source.url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'];
 		}), 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }

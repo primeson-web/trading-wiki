@@ -1,154 +1,158 @@
-// Поведение «Календаря новостей»: отсчёт, время посетителя, выбор новости и подписка. Даты: src/lib/news-calendar.ts.
-import { countdown, FRESH, NEWS, nextNews, nights, offset, plural, seriesOf, stale, usualTime, type Kind, type News } from '../lib/news-calendar';
-import { initialTier, maxDpr, reducedMotion, tuner } from './quality';
+// Поведение «Календаря новостей»: неделя по дням, фильтры, пояснение по нажатию и подписка. Расписание: src/data/news-schedule.ts.
+import { CURRENCIES, IMPACTS, TYPES, type Currency } from '../data/news-schedule';
+import { dayOf, FRESH, monday, NEWS, nextNews, nights, offset, passes, plural, seriesOf, shift, stale, today, usualTime, type Filter, type News } from '../lib/news-calendar';
 
 const root = document.querySelector<HTMLElement>('[data-news-calendar]')!;
 const o = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
-const all = (q: string) => [...root.querySelectorAll<HTMLElement>(q)];
+const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const fmt = (opt: Intl.DateTimeFormatOptions) => { const f = new Intl.DateTimeFormat('ru', opt); return (t: number) => f.format(t); };
-const clock = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), day = fmt({ day: 'numeric', month: 'long' }), week = fmt({ weekday: 'long' }), short = fmt({ day: 'numeric', month: 'short' }), wd = fmt({ weekday: 'short' });
-const utc = (t: number) => { const m = offset(t), a = Math.abs(m); return `UTC${m < 0 ? '−' : '+'}${Math.floor(a / 60)}${a % 60 ? `:${String(a % 60).padStart(2, '0')}` : ''}`; };
-const inDays = (t: number) => { const n = nights(Date.now(), t); return n === 0 ? 'сегодня' : n === 1 ? 'завтра' : n < 0 ? 'уже вышло' : `через ${n} ${plural(n, 'день', 'дня', 'дней')}`; };
+const clock = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// Дни уже посчитаны по часам посетителя, здесь только слова
+const word = (opt: Intl.DateTimeFormatOptions) => { const f = fmt({ timeZone: 'UTC', ...opt }); return (d: string) => f(Date.parse(d)); };
+const full = word({ day: 'numeric', month: 'long' }), week = word({ weekday: 'long' }), num = word({ day: 'numeric' }), month = (d: string) => full(d).replace(/^\d+\s/, '');
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const days = (n: number) => (n === 0 ? 'сегодня' : n === 1 ? 'завтра' : n === -1 ? 'вчера' : n < 0 ? '' : `через ${n} ${plural(n, 'день', 'дня', 'дней')}`);
+const past = (n: News, t: number) => (n.allDay ? n.date < today(t) : n.at + FRESH < t);
+const timeOf = (n: News) => (n.allDay ? '' : `${seriesOf(n.kind).rough ? '≈ ' : ''}${clock(n.at)}`);
 
-let kind: Kind | 'all' = 'all', now: News | null = null, chosen = false;
-const list = () => (kind === 'all' ? NEWS : NEWS.filter((n) => n.kind === kind));
+/* ---------- Фильтры ---------- */
+const SAVE = 'pfx-news-filter', empty = (): Filter => ({ impact: [], cur: [], type: [] });
+let filter = empty();
+try {
+	const s = JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Record<string, unknown>;
+	const ok = (k: string, all: object) => (Array.isArray(s[k]) ? (s[k] as unknown[]).filter((x) => String(x) in all) : []);
+	filter = { impact: ok('impact', IMPACTS), cur: ok('cur', CURRENCIES), type: ok('type', TYPES) } as Filter;
+} catch { /* хранилище закрыто или испорчено: показываем всё */ }
+const count = () => filter.impact.length + filter.cur.length + filter.type.length;
+const list = () => NEWS.filter((n) => passes(n, filter));
 
-/* ---------- Сцена ---------- */
-type Scene = { wide: boolean; step(dt: number): void; select(i: number, heat: number, now?: boolean): void; spot(i: number): [number, number, number] | null; look(x: number): void; quality(r: number): void };
-let scene: Scene | null = null, seen = false, raf = 0, last = 0;
-const stage = root.querySelector<HTMLElement>('.nc-stage')!, tags = o('tags');
-/** За месяц до новости камень тлеет, в день выхода горит в полную силу. */
-const heat = (n: News) => 1 - Math.min(1, Math.max(0, (n.at - Date.now()) / (30 * 86400000)));
-const label = NEWS.map((n) => { const s = document.createElement('span'); s.textContent = short(n.at).replace('.', ''); s.hidden = true; tags.append(s); return s; });
-function place() {
-	const i = NEWS.indexOf(now!), box: [number, number][] = [];
-	label.forEach((s, j) => {
-		const p = j > i && j <= i + 7 && (kind === 'all' || NEWS[j].kind === kind) ? scene!.spot(j) : null;
-		// Подписи не должны ложиться друг на друга и на текст слева
-		s.hidden = !p || box.some(([x, y]) => Math.abs(x - p[0]) < 58 && Math.abs(y - p[1]) < 20) || (scene!.wide && p[0] < stage.clientWidth * 0.55);
-		if (p && !s.hidden) { box.push([p[0], p[1]]); s.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`; s.style.opacity = String(p[2]); }
-	});
-}
-const tier = initialTier(), guard = tuner((k) => scene?.quality(maxDpr(tier) * k));
-function loop(t: number) {
-	raf = 0;
-	const real = (t - last) / 1000; last = t;
-	scene?.step(Math.min(0.05, Math.max(0, real))); if (now) place(); guard(real); wake();
-}
-function wake() { if (scene && seen && !raf && !document.hidden) { if (performance.now() - last > 200) last = performance.now(); raf = requestAnimationFrame(loop); } }
-function live() {
-	const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-	if (reducedMotion() || save) return;
-	new IntersectionObserver((es) => {
-		seen = es[es.length - 1].isIntersecting;
-		if (seen && !scene) import('./calendar-scene.js').then(({ calendarScene }) => {
-			if (scene || !now) return;
-			root.classList.add('live');
-			const t0 = NEWS[0].at;
-			try { scene = calendarScene(o('gl'), NEWS.map((n) => ({ kind: n.kind, day: (n.at - t0) / 86400000, past: n.at + FRESH < Date.now() })), { lite: tier === 'low', dpr: maxDpr(tier), isWide: () => getComputedStyle(stage).display === 'grid' }) as Scene; } catch { root.classList.remove('live'); return; }
-			scene.select(NEWS.indexOf(now), heat(now), true);
-			wake();
-		}).catch(() => root.classList.remove('live'));
-		wake();
-	}, { rootMargin: '200px' }).observe(stage);
-	document.addEventListener('visibilitychange', wake);
-	stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const r = stage.getBoundingClientRect(); scene?.look(((e.clientX - r.left) / r.width) * 2 - 1); } });
-}
-
-/* ---------- Главная новость ---------- */
-function show(n: News | null) {
-	now = n;
-	root.toggleAttribute('data-over', !n);
-	if (!n) { o('title').textContent = 'Расписание закончилось'; o('about').textContent = 'Даты на следующий год ещё не добавлены.'; return; }
-	const s = seriesOf(n.kind), own = clock(n.at);
-	o('title').textContent = s.label;
-	o('about').textContent = s.about;
-	o('note').textContent = n.note; o('note').hidden = !n.note;
-	o('day').textContent = `${day(n.at)}, ${week(n.at)}`;
-	o('time').textContent = `${own} по твоему времени (${utc(n.at)})`;
-	o('there').textContent = `${s.time.replace(/^0/, '')} по ${s.city}${n.press ? `. Пресс-конференция у тебя в ${clock(n.press)}` : ''}`;
-	const usual = usualTime(n);
-	o('shift').hidden = !usual; o('shift').textContent = usual ? `Обычно у тебя это ${usual}, а в этот раз ${own}: виноват перевод часов.` : '';
-	const near = NEWS.filter((x) => x !== n && Math.abs(nights(n.at, x.at)) <= 2);
-	o('near').hidden = !near.length;
-	o('near').replaceChildren('Рядом: ', ...near.flatMap((x, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.key = x.key; b.textContent = `${seriesOf(x.kind).short}, ${day(x.at)}`; return [i ? ' ' : '', b]; }));
-	all('[data-map]').forEach((b) => (b.hidden = b.dataset.map !== n.kind));
-	all('[data-row]').forEach((b) => { if (b.dataset.row === n.key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-	const l = list(), i = l.indexOf(n);
-	(o('prev') as HTMLButtonElement).disabled = i <= 0; (o('next') as HTMLButtonElement).disabled = i < 0 || i >= l.length - 1;
-	scene?.select(NEWS.indexOf(n), heat(n));
-	tick();
-}
-function tick() {
-	if (!now) return;
-	const left = now.at - Date.now(), c = countdown(left), out = left <= 0;
-	const first = nextNews(Date.now(), list());
-	// Новость прошла, а человек её не выбирал: показываем следующую
-	if (!chosen && first !== now) { show(first); rows(); return; }
-	o('kick').textContent = out ? (left > -FRESH ? 'Только что вышло' : 'Уже вышло') : now === first ? (kind === 'all' ? 'Ближайшая новость' : 'Ближайшая из выбранных') : inDays(now.at)[0].toUpperCase() + inDays(now.at).slice(1);
-	o('count').hidden = out; o('done').hidden = !out;
-	if (out) { const a = o('site') as HTMLAnchorElement, s = seriesOf(now.kind).source; a.href = s.url; a.textContent = s.t; return; }
-	(['d', 'h', 'm', 's'] as const).forEach((k) => { o(k).textContent = k === 'd' ? String(c.d) : String(c[k]).padStart(2, '0'); });
-	o('dw').textContent = plural(c.d, 'день', 'дня', 'дней');
-}
+let from = '', open = '';
+const jump = (t: number) => { const n = nextNews(t, list()); from = monday(n ? dayOf(n) : today(t)); };
 
 /* ---------- Список ---------- */
-/** Сколько ближайших новостей видно, пока не открыт весь год. */
-const SHOWN = 8;
-function rows() {
-	const t = Date.now(), soon = list().filter((n) => n.at + FRESH > t), short8 = new Set(soon.slice(0, SHOWN));
-	for (const n of NEWS) {
-		const r = root.querySelector<HTMLElement>(`[data-row="${n.key}"]`)!;
-		r.querySelector('[data-c=day]')!.textContent = `${short(n.at).replace('.', '')}, ${wd(n.at)}`;
-		r.querySelector('[data-c=time]')!.textContent = clock(n.at);
-		r.querySelector('[data-c=left]')!.textContent = inDays(n.at);
-		const past = n.at + FRESH < t;
-		r.toggleAttribute('data-past', past);
-		r.parentElement!.hidden = (past && !root.hasAttribute('data-old')) || (kind !== 'all' && n.kind !== kind) || (!past && !root.hasAttribute('data-year') && !short8.has(n) && n !== now);
+function mark(k: number) { const m = el('i', `nc-mark m${k}`); m.setAttribute('role', 'img'); m.setAttribute('aria-label', IMPACTS[k as keyof typeof IMPACTS]); m.append(el('i'), el('i'), el('i')); return m; }
+function details(n: News) {
+	const s = seriesOf(n.kind), box = el('div', 'nc-more');
+	box.id = `nc-${n.key}`;
+	box.append(el('p', '', s.about));
+	const when: string[] = [];
+	if (n.time) when.push(`${n.time.replace(/^0/, '')} по ${s.city}.`);
+	else if (s.impact) when.push('Известен только день, точного времени в графике нет.');
+	if (n.press) when.push(`Пресс-конференция у тебя в ${clock(n.press)}.`);
+	if (s.rough) when.push('Время обычное: в графике ведомства его нет, поэтому может сдвинуться.');
+	if (s.rule) when.push(`Дата посчитана по правилу «${s.rule}», в праздники её могут перенести.`);
+	const usual = usualTime(n);
+	if (usual) when.push(`Обычно у тебя это ${usual}, а в этот раз ${clock(n.at)}: виноват перевод часов.`);
+	if (when.length) box.append(el('p', 'nc-dim', when.join(' ')));
+	const map = root.querySelector<HTMLTemplateElement>(`template[data-map=${n.kind}]`);
+	if (map) box.append(map.content.cloneNode(true));
+	const src = el('p', 'nc-dim', past(n, Date.now()) && s.impact ? 'Вышедшие цифры и график: ' : 'Источник: '), a = el('a', '', s.source.t) as HTMLAnchorElement;
+	a.href = s.source.url; a.rel = 'noopener'; src.append(a); box.append(src);
+	return box;
+}
+function row(n: News, t: number, next: News | null) {
+	const s = seriesOf(n.kind), li = el('li'), b = el('button') as HTMLButtonElement, name = el('span', 'n', s.label);
+	b.type = 'button'; b.dataset.row = n.key;
+	b.setAttribute('aria-expanded', String(open === n.key));
+	if (n.note) name.append(' ', el('small', '', n.note));
+	b.append(el('span', 't', timeOf(n) || 'весь день'), el('span', 'c', s.cur), mark(s.impact), name);
+	li.toggleAttribute('data-past', past(n, t));
+	li.toggleAttribute('data-next', n === next);
+	li.append(b);
+	if (open === n.key) { b.setAttribute('aria-controls', `nc-${n.key}`); li.append(details(n)); }
+	return li;
+}
+function draw() {
+	const t = Date.now(), all = list(), next = nextNews(t, all), to = shift(from, 6), now = today(t);
+	const shown = all.filter((n) => { const d = dayOf(n); return d >= from && d <= to; });
+	const box = o('list'); box.replaceChildren();
+	for (let d = from; d <= to; d = shift(d, 1)) {
+		const its = shown.filter((n) => dayOf(n) === d).sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay));
+		if (!its.length) continue;
+		const sec = el('section'), h = el('h3'), ul = el('ul');
+		const far = Math.round((Date.parse(d) - Date.parse(now)) / 86400000);
+		h.append(el('b', '', num(d)), ' ', el('i', '', month(d)), ' ', el('small', '', week(d)));
+		if (Math.abs(far) <= 1) h.append(' ', el('span', '', days(far)));
+		ul.append(...its.map((n) => row(n, t, next)));
+		sec.append(h, ul); box.append(sec);
 	}
-	all('[data-month]').forEach((m) => (m.hidden = ![...m.querySelectorAll<HTMLElement>('li')].some((li) => !li.hidden)));
-	o('year').hidden = soon.length <= SHOWN;
-	o('old').hidden = NEWS[0].at + FRESH > t;
+	o('done').textContent = shown.length ? `Показать ${shown.length} ${plural(shown.length, 'новость', 'новости', 'новостей')} недели` : 'Закрыть фильтры';
+	if (!shown.length) {
+		const p = el('p', 'nc-empty', NEWS.some((n) => dayOf(n) >= from) ? (`На этой неделе ${count() ? 'по твоим фильтрам ' : ''}новостей нет.`) : 'Расписание на 2028 год ещё не добавлено.');
+		box.append(p);
+	}
+	const same = from.slice(0, 7) === to.slice(0, 7);
+	o('week').textContent = `${same ? num(from) : full(from)} – ${full(to)}`;
+	root.querySelector<HTMLButtonElement>('[data-act=prev]')!.disabled = from <= monday(NEWS[0].date);
+	root.querySelector<HTMLButtonElement>('[data-act=next]')!.disabled = from >= monday(NEWS[NEWS.length - 1].date);
+	o('now').hidden = !next || from === monday(dayOf(next));
+	head(t, all);
+}
+/** Строка сверху: ближайшая важная из выбранных, а если важных нет, просто ближайшая. */
+function head(t: number, all = list()) {
+	const n = nextNews(t, all.filter((x) => seriesOf(x.kind).impact === 3)) ?? nextNews(t, all), p = o('next');
+	p.hidden = !n; if (!n) return;
+	const left = n.at - t, m = Math.max(0, Math.ceil(left / 60000)), far = nights(t, n.at);
+	const soon = left <= 0 ? 'только что вышла' : m < 60 ? `через ${m} мин` : m < 24 * 60 ? `через ${Math.floor(m / 60)} ч ${m % 60} мин` : days(far);
+	const b = el('button', '', seriesOf(n.kind).label) as HTMLButtonElement; b.type = 'button'; b.dataset.go = n.key;
+	p.replaceChildren(el('small', '', seriesOf(n.kind).impact === 3 ? 'Ближайшая важная' : 'Ближайшая'), b, el('span', '', `${full(today(n.at))}, ${timeOf(n)}`), el('b', '', soon));
 }
 
 /* ---------- Подписка ---------- */
 const base = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/calendar/`, import.meta.env.SITE).href;
 function links() {
-	const url = `${base}${kind}.ics`, cal = url.replace(/^https?/, 'webcal');
+	const one: Currency | null = filter.cur.length === 1 ? filter.cur[0] : null;
+	const url = `${base}${one ? one.toLowerCase() : 'all'}.ics`, cal = url.replace(/^https?/, 'webcal');
 	(o('apple') as HTMLAnchorElement).href = cal;
 	(o('google') as HTMLAnchorElement).href = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(cal)}`;
 	(o('file') as HTMLAnchorElement).href = url;
-	o('what').textContent = kind === 'all' ? 'Все новости этой страницы' : `Только «${seriesOf(kind).label}»`;
+	o('what').textContent = `${one ? `Подпишись на все новости ${one}.` : 'Подпишись на важные новости всех валют. Нужна одна валюта, выбери её в фильтре.'} Если дату перенесут и мы её поправим, она обновится сама.`;
+}
+function controls() {
+	root.querySelectorAll<HTMLElement>('[data-group]').forEach((b) => b.setAttribute('aria-pressed', String((filter[b.dataset.group as keyof Filter] as unknown[]).map(String).includes(b.dataset.value!))));
+	const n = count();
+	o('open').textContent = n ? `Фильтры: ${n}` : 'Фильтры';
+	o('open').toggleAttribute('data-on', n > 0);
+	o('reset').hidden = !n;
+	links();
 }
 
 root.addEventListener('click', (e) => {
 	const b = (e.target as Element).closest<HTMLElement>('button');
 	if (!b) return;
-	const { filter, row, key, act } = b.dataset;
-	if (filter) {
-		kind = filter as Kind | 'all'; chosen = false;
-		all('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-		links(); show(nextNews(Date.now(), list())); rows();
-	} else if (row || key) {
-		const n = NEWS.find((x) => x.key === (row ?? key))!;
-		if (kind !== 'all' && n.kind !== kind) { kind = 'all'; all('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.filter === 'all'))); links(); rows(); }
-		chosen = true; show(n); rows();
-		if (row) { stage.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }); }
-		else o('title').focus({ preventScroll: true });
-	} else if (act === 'prev' || act === 'next') {
-		const l = list(), n = now && l[l.indexOf(now) + (act === 'next' ? 1 : -1)];
-		if (n) { chosen = true; show(n); rows(); }
-	} else if (act === 'year') {
-		const on = root.toggleAttribute('data-year'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Показать только ближайшие' : 'Показать весь год'; rows();
-	} else if (act === 'old') {
-		const on = root.toggleAttribute('data-old'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Скрыть прошедшие' : 'Показать прошедшие'; rows();
+	const { group, value, row: key, go, act } = b.dataset;
+	if (group) {
+		const v = group === 'impact' ? +value! : value!, l = filter[group as keyof Filter] as unknown[];
+		(filter as unknown as Record<string, unknown[]>)[group] = l.includes(v) ? l.filter((x) => x !== v) : [...l, v];
+	} else if (act === 'reset') filter = empty();
+	if (group || act === 'reset') {
+		try { localStorage.setItem(SAVE, JSON.stringify(filter)); } catch { /* не сохранится, но работает */ }
+		if (act === 'reset') o('open').focus();
+		controls(); draw();
+	} else if (key) {
+		open = open === key ? '' : key; draw();
+		root.querySelector<HTMLElement>(`[data-row="${key}"]`)?.focus({ preventScroll: true });
+	} else if (go) {
+		const n = NEWS.find((x) => x.key === go)!;
+		from = monday(dayOf(n)); open = go; draw();
+		const r = root.querySelector<HTMLElement>(`[data-row="${go}"]`)!;
+		r.focus({ preventScroll: true }); r.scrollIntoView({ block: 'center' });
+	} else if (act === 'prev' || act === 'next') { from = shift(from, act === 'next' ? 7 : -7); open = ''; draw(); }
+	else if (act === 'now') { jump(Date.now()); draw(); }
+	else if (act === 'filters' || act === 'done') {
+		const on = o('filters').hidden; o('filters').hidden = !on; o('open').setAttribute('aria-expanded', String(on));
+		if (act === 'done') { o('open').focus({ preventScroll: true }); root.scrollIntoView({ block: 'start' }); }
 	}
 });
 
 root.classList.add('on');
 o('stale').hidden = !stale(Date.now());
-links(); show(nextNews(Date.now())); rows(); live();
-// Раз в секунду, а в полночь меняются и слова «завтра», «через 3 дня»
-let today = new Date().getDate();
-setInterval(() => { if (document.hidden) return; tick(); if (new Date().getDate() !== today) { today = new Date().getDate(); rows(); } }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); rows(); } });
+const min = offset(Date.now()), abs = Math.abs(min);
+o('zone').textContent = `Время твоё, UTC${min < 0 ? '−' : '+'}${Math.floor(abs / 60)}${abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : ''}. Знак ≈ значит примерно. Нажми на новость, чтобы узнать, что это.`;
+jump(Date.now()); controls(); draw();
+// Раз в минуту меняется отсчёт. Список перерисовываем, только когда сменилась ближайшая новость или день
+const state = () => `${today(Date.now())} ${nextNews(Date.now(), list())?.key}`;
+let was = state();
+function tick() { if (document.hidden) return; if (state() !== was) { was = state(); if (!root.querySelector('.nc-list :focus')) { draw(); return; } } head(Date.now()); }
+setInterval(tick, 30000);
+document.addEventListener('visibilitychange', tick);
