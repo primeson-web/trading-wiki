@@ -42,7 +42,7 @@ export function guilloche(c: Ctx, w: number, h: number, seed = 0) {
 }
 
 /** Портрет без лица: человек с фонарём на свече своего уровня. Впереди пустые свечи, их ещё не построили. */
-export function portrait(c: Ctx, w: number, h: number, level: number, total = LEVELS.length) {
+export function portrait(c: Ctx, w: number, h: number, level: number, t = 0, total = LEVELS.length) {
 	c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
 	const cw = w / (total + 1.5), step = (h * 0.42) / total, base = h * 0.86, top = (i: number) => base - i * step - h * 0.05;
 	const px = cw * (level - 0.1), py = top(level - 1);
@@ -50,6 +50,10 @@ export function portrait(c: Ctx, w: number, h: number, level: number, total = LE
 	const g = c.createRadialGradient(px + w * 0.09, py - h * 0.12, 0, px, py - h * 0.1, h * 0.75);
 	g.addColorStop(0, '#d9945a'); g.addColorStop(0.16, '#8a5c43'); g.addColorStop(0.5, '#2b2632'); g.addColorStop(1, '#11121a');
 	c.fillStyle = g; c.fillRect(0, 0, w, h);
+	// Далёкие свечи в тумане
+	const far = rand(97); c.fillStyle = '#0d0e15';
+	for (let i = 0; i < 9; i++) { const x = ((i + far() * 0.6) / 9) * w * 1.1 - w * 0.05, y = h * (0.2 + far() * 0.42), bw = w * (0.05 + far() * 0.035); c.globalAlpha = 0.22 + far() * 0.2; c.fillRect(x, y, bw, h); c.fillRect(x + bw * 0.44, y - h * 0.07, bw * 0.12, h * 0.08); }
+	c.globalAlpha = 1;
 	for (let i = 0; i < total; i++) {
 		const x = cw * (i + 0.5), y = top(i), bw = cw * 0.74, on = i < level;
 		c.fillStyle = '#0b0c12'; c.strokeStyle = on ? (i === level - 1 ? AMBER : '#8f6a4a') : '#6f6d82'; c.lineWidth = w / 150;
@@ -67,9 +71,30 @@ export function portrait(c: Ctx, w: number, h: number, level: number, total = LE
 	c.beginPath(); c.arc(x + u * 0.01, y - u * 0.88, u * 0.105, 0, P2); c.fill();
 	const lx = x + u * 0.42, ly = y - u * 0.4;
 	c.lineWidth = u * 0.075; c.beginPath(); c.moveTo(x + u * 0.08, y - u * 0.66); c.lineTo(lx, ly - u * 0.12); c.stroke();
-	const l = c.createRadialGradient(lx, ly, 0, lx, ly, u * 0.9);
+	const beat = 0.92 + 0.05 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 7.3 + 1), l = c.createRadialGradient(lx, ly, 0, lx, ly, u * beat);
 	l.addColorStop(0, '#fff0d2'); l.addColorStop(0.1, '#ffd49c'); l.addColorStop(0.3, '#f2b86f66'); l.addColorStop(1, '#f2b86f00');
 	c.fillStyle = l; c.fillRect(lx - u, ly - u, u * 2, u * 2);
+	// Искры поднимаются от фонаря
+	const sp = rand(31); c.fillStyle = '#ffd49c';
+	for (let i = 0; i < 16; i++) { const v = 0.05 + sp() * 0.06, k = (sp() + t * v) % 1, x0 = (sp() - 0.5) * w * 0.7; c.globalAlpha = 0.75 * Math.sin(k * Math.PI) ** 2; c.beginPath(); c.arc(lx + x0 + Math.sin(k * 7 + i) * w * 0.025, ly + h * 0.16 - k * h * 0.6, w * (0.002 + sp() * 0.004), 0, P2); c.fill(); }
+	c.globalAlpha = 1;
+	c.restore();
+}
+
+/** График прогресса: свеча на день. Пустые места пунктиром. */
+export function climb(c: Ctx, w: number, h: number, list: { from: number; to: number }[], goal: number) {
+	const N = 14, cw = w / N, hi = Math.max(goal, list.at(-1)?.to ?? 0) * 1.04, y = (v: number) => h - 2 - (v / hi) * (h - 12);
+	c.save(); c.lineWidth = 1;
+	c.strokeStyle = '#f2b86f8c'; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(0, y(goal)); c.lineTo(w, y(goal)); c.stroke();
+	const last = list.at(-1)?.to ?? 0;
+	for (let i = list.length; i < N; i++) { const k = (i - list.length + 1) / (N - list.length), a = last + (goal - last) * (k - 1 / (N - list.length)), b = last + (goal - last) * k; c.strokeStyle = '#6f6d8280'; c.strokeRect(i * cw + cw * 0.2, y(b), cw * 0.6, Math.max(2, y(a) - y(b))); }
+	c.setLineDash([]);
+	list.forEach((d, i) => {
+		const x = i * cw + cw * 0.2, top = y(d.to), bh = Math.max(3, y(d.from) - top), now = i === list.length - 1;
+		c.shadowColor = AMBER; c.shadowBlur = now ? 14 : 0;
+		const g = c.createLinearGradient(x, 0, x + cw * 0.6, 0); g.addColorStop(0, now ? '#ffd49c' : '#5cc9a6'); g.addColorStop(1, now ? '#c98645' : '#23705c');
+		c.fillStyle = g; c.fillRect(x, top, cw * 0.6, bh); c.fillRect(x + cw * 0.27, top - 5, cw * 0.06, bh + 8);
+	});
 	c.restore();
 }
 
@@ -87,11 +112,15 @@ const GLYPH: Record<string, string> = {
 	trainer: 'M15.500 6.500a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0ZM9 10h6M10.500 10c0 4-1 6-3 8h9c-2-2-3-4-3-8M6 21h12',
 	survive: 'M6 3v4M6 14v4M4 7h4v7H4ZM12 7v3M12 17v4M10 10h4v7h-4ZM18 2v2M18 12v4M16 4h4v8h-4Z',
 	neat: 'M4 12.500l5.500 5.500L20 6.500',
+	memory: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4M12 8v4.500l3 2',
+	'market-map': 'M4 12h5M9 12 15 5h5M9 12h11M9 12l6 7h5M17.500 2.500 20 5l-2.500 2.500M17.500 16.500 20 19l-2.500 2.500',
+	'mistake-cost': 'M3 5l5 5 3-3 4 4M3 5v16h18M15 11l5 7M20 13.500V18h-4.500',
 	other: 'M12 3l2.600 6 6.400.6-4.900 4.300 1.500 6.300L12 16.900 6.400 20.200l1.500-6.300L3 9.600 9.400 9Z',
 };
 const LOOK: Record<string, [shape: number, color: string, turn: number]> = {
 	basics: [0, '#f2b86f', -0.12], markets: [2, '#5cc9a6', 0.09], orders: [1, '#b3a9e0', -0.06], risk: [3, '#ee7258', 0.1], analysis: [0, '#8fc4e8', 0.13], economy: [2, '#f2b86f', -0.1],
 	why: [1, '#5cc9a6', 0.07], psychology: [0, '#b3a9e0', -0.14], prop: [3, '#f2b86f', -0.07], trainer: [1, '#8fc4e8', 0.08], survive: [0, '#ee7258', 0.1], neat: [2, '#5cc9a6', -0.09],
+	memory: [3, '#b3a9e0', 0.11], 'market-map': [1, '#f2b86f', -0.05], 'mistake-cost': [1, '#ee7258', 0.06],
 };
 const dmy = (d: string) => d.split('-').reverse().join('.');
 
@@ -178,8 +207,9 @@ export async function card(p: Passport, name: string, lines: [string, string], u
 	text(p.level.name, 400, 526 + y, 56, 300, AMBER, 'left', 590);
 	([['Очки', p.points], ['Статьи', p.counts.articles], ['Сделки без ошибок', p.counts.clean]] as const).forEach(([k, v], i) => { const x = 400 + [0, 160, 330][i]; text(k, x, 628, 26, 300, MUTE); text(String(v), x, 682, 46, 300); });
 
-	const got = p.stamps.filter((s) => s.date), list = [...got, ...p.stamps.filter((s) => !s.date)].slice(0, 12);
-	list.forEach((s, i) => stampAt(c, s, 48 + W * ((i % 4) + 0.5) / 4, 860 + Math.floor(i / 4) * 236, 106));
+	// Полученные впереди. Рядов столько, сколько нужно, штампы подстраиваются под высоту
+	const list = [...p.stamps.filter((s) => s.date), ...p.stamps.filter((s) => !s.date)].slice(0, 20), rows = Math.ceil(list.length / 4), rh = 736 / rows, sr = Math.min(106, rh * 0.45);
+	list.forEach((s, i) => { const row = Math.floor(i / 4), n = Math.min(4, list.length - row * 4); stampAt(c, s, 540 + (i % 4 - (n - 1) / 2) * (sr * 2 + (W - 24 - sr * 8) / 4), 726 + rh * (row + 0.5), sr); });
 	c.fillStyle = '#0c0d14b3'; c.fillRect(X + 1, 1468, W - 2, 112);
 	c.font = `300 34px ${F}`; c.fillStyle = '#cfced9'; c.textAlign = 'center';
 	lines.forEach((l, k) => [...l].forEach((ch, i) => c.fillText(ch, 88 + (904 * (i + 0.5)) / l.length, 1515 + k * 44)));

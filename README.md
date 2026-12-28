@@ -85,6 +85,8 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 ## Паспорт трейдера
 - Страница `/passport/`: `src/components/Passport.astro`. Очки, уровни и штампы: `src/lib/passport.ts` (тесты `tests/passport.test.ts`), рисунки и карточка 1080×1920: `src/scripts/passport-art.ts`.
 - Список статей и разделов собирается при сборке (`src/lib/catalog.ts`): новая статья или раздел попадает сама. Значок и цвет штампа нового раздела: `GLYPH` и `LOOK` в `passport-art.ts`, без них будет звезда.
-- Пороги уровней в очках, полученный штамп остаётся навсегда, поэтому новые статьи ничего не отбирают. Прибыль в игре очков не даёт.
-- В браузере: `pfx-passport` (имя, дата, штампы), `pfx-read` (дочитанные статьи). Остальное читается из `pfx-quiz`, `pfx-trainer`, `pfx-survive-log`: при смене их формата правь и `passport.ts`.
-- Строка под статьёй и сообщение о штампе: `src/components/PassportStrip.astro`, слушает событие `pfx-progress` из `src/lib/progress.ts`.
+- Уровень: очки плюс штампы (`LEVELS`). Полученный штамп остаётся навсегда, поэтому новые статьи ничего не отбирают. Прибыль в игре очков не даёт.
+- Новый инструмент со штампом: добавить в `TOOLS` (`passport.ts`) и на странице инструмента отправлять `dispatchEvent(new CustomEvent('pfx-use', { detail: { tool: 'id страницы', step: 'что сделал' } }))`. Штамп виден, только если страница `/tools/<id>/` есть на сайте.
+- В браузере: `pfx-passport` (имя, дата, штампы, очки по дням), `pfx-read` (дочитанные статьи), `pfx-review` (повторы викторин), `pfx-tools` (шаги в инструментах). Остальное читается из `pfx-quiz`, `pfx-trainer`, `pfx-survive-log`: при смене их формата правь и `passport.ts`.
+- Копия прогресса в файл и обратно: `src/components/PassportCopy.astro`, соединение двух копий `restore()`.
+- Строка под статьёй и инструментом, сообщение о штампе: `src/components/PassportStrip.astro`, слушает событие `pfx-progress` из `src/lib/progress.ts`.

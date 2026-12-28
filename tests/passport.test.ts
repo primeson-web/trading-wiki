@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanName, keep, LEVELS, mrz, passport, saved, steps, type Article } from '../src/lib/passport.ts';
+import { backup, candles, cleanName, keep, restore, reviewed, LEVELS, mrz, passport, saved, steps, type Article } from '../src/lib/passport.ts';
 
 const D = '2026-12-28';
 const store = (o: Record<string, unknown>) => ({ getItem: (k: string) => (k in o ? (typeof o[k] === 'string' ? (o[k] as string) : JSON.stringify(o[k])) : null) });
@@ -19,7 +19,7 @@ test('пустой и испорченный браузер: первый уро
 });
 test('очки складываются, пройденная викторина засчитывает чтение один раз', () => {
 	const p = of({ 'pfx-read': { 'wiki/why/a': D, 'wiki/risk/e': D, start: D }, 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/why/b': [1, 2] }, 'pfx-trainer': { best: 6, rounds: 2 }, 'pfx-survive-log': [game(30, 20), game(10, 4)] });
-	assert.deepEqual(p.by, { read: 15, quiz: 15, trainer: 30, game: 24 });
+	assert.deepEqual(p.by, { read: 15, quiz: 15, again: 0, trainer: 30, game: 24, tools: 0 });
 	assert.equal(p.level.name, 'Ученик');
 	assert.ok(Math.abs(p.part - 44 / 110) < 1e-9);
 });
@@ -48,14 +48,53 @@ test('штампы игры: выжить нужно всю партию, а ч�
 	assert.equal(st(of({ 'pfx-survive-log': [game(9, 9)] }), 'neat').date, null);
 	assert.equal(st(of({ 'pfx-survive-log': [game(30, 26)] }), 'neat').date, null);
 });
-test('последний уровень достижим и дальше порога нет', () => {
-	const many = Array.from({ length: 60 }, (_, i) => art(`risk/x${i}`)), p = of({ 'pfx-quiz': Object.fromEntries(many.map((a) => [a.id, [2, 2]])) }, many);
-	assert.equal(p.points, 900); assert.equal(p.level, LEVELS.at(-1)); assert.equal(p.next, null); assert.equal(p.part, 1);
+test('с третьего уровня одного чтения мало: держат штампы', () => {
+	const list = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((k) => Array.from({ length: 10 }, (_, i) => art(`${k}/x${i}`))), S = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }));
+	const go = (o: Record<string, unknown>) => passport(store({ 'pfx-quiz': Object.fromEntries(list.map((a) => [a.id, [2, 2]])), ...o }), list, S, D);
+	const p = go({});
+	assert.equal(p.points, 900); assert.equal(p.level.name, 'Практикант'); assert.equal(p.part, 1);
+	assert.deepEqual(p.needs.map((n) => n.ok), [true, true, false]);
+	assert.equal(go({ 'pfx-trainer': { best: 8 } }).level.name, 'Знаток');
+	assert.equal(go({ 'pfx-trainer': { best: 8 }, 'pfx-survive-log': [game(10, 10)] }).level.name, 'Аналитик');
+	const top = go({ 'pfx-trainer': { best: 8 }, 'pfx-survive-log': [game(30, 30)] });
+	assert.equal(top.level, LEVELS.at(-1)); assert.equal(top.next, null); assert.deepEqual(top.needs, []);
 });
-test('следующие шаги: сначала маршрут, потом ближайший штамп и практика', () => {
-	const o = { 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/risk/c': [1, 2] } }, s = store(o), list = steps(s, of(o), arts, ['wiki/risk/c']);
-	assert.deepEqual(list.map((x) => x.href), ['/wiki/risk/c/#quiz', '/wiki/why/b/', '/tools/trainer/']);
-	assert.equal(steps(store({}), of({}), arts, ['wiki/risk/c'])[0].href, '/wiki/risk/c/');
+const plan = { route: ['wiki/risk/c'], topics: { 'stop-1': { name: 'Стоп', id: 'wiki/risk/d' } } };
+const steps0 = (o: Record<string, unknown>, day = D) => steps(store(o), passport(store(o), arts, secs, day), arts, plan, day);
+test('план: сначала маршрут, потом слабая тема и практика, без повторов', () => {
+	assert.equal(steps0({})[0].href, '/wiki/risk/c/'); assert.equal(steps0({})[0].gain, 15);
+	const list = steps0({ 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/risk/c': [1, 2] }, 'pfx-trainer': { best: 4, miss: ['stop-1', 'нет такой'] } });
+	assert.deepEqual(list.map((x) => [x.href, x.gain]), [['/wiki/risk/c/#quiz', 5], ['/wiki/risk/d/', 5], ['/wiki/why/b/', 15], ['/tools/trainer/', 30]]);
+});
+test('план: очков хватает, первым идёт недостающий штамп', () => {
+	const o = { 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/risk/c': [2, 2], 'wiki/risk/d': [1, 2] }, 'pfx-survive-log': [game(30, 25), game(30, 25), game(30, 25), game(30, 25)] };
+	const p = of(o); assert.equal(p.level.name, 'Ученик'); assert.equal(steps0(o)[0].href, '/wiki/why/b/');
+});
+test('повторение: засчитывается после двух недель и даёт штамп', () => {
+	assert.deepEqual(reviewed(undefined, D), { d: D, n: 0 });
+	assert.deepEqual(reviewed({ d: '2026-12-15', n: 1 }, D), { d: D, n: 1 });
+	assert.deepEqual(reviewed({ d: '2026-12-14', n: 1 }, D), { d: D, n: 2 });
+	const o = { 'pfx-quiz': { 'wiki/risk/c': [2, 2] }, 'pfx-review': { 'wiki/risk/c': { d: '2026-12-01', n: 5 } } };
+	assert.ok(steps0(o).some((x) => x.note === 'Пора повторить: прошло 27 дн.')); assert.ok(st(of(o), 'memory').date); assert.equal(of(o).by.again, 15);
+	assert.ok(!steps0(o, '2026-12-10').some((x) => /повторить/.test(x.note)));
+});
+test('инструменты считаются, только если они есть на сайте', () => {
+	const s = store({ 'pfx-tools': { 'market-map': ['a', 'b', 'b', 'c', 'd', 'e', 'f'], чужой: ['x'] } });
+	assert.equal(passport(s, arts, secs, D).by.tools, 0);
+	const p = passport(s, arts, secs, D, ['market-map', 'drawdown']);
+	assert.equal(p.by.tools, 25); assert.equal(st(p, 'market-map').date, D); assert.equal(st(p, 'mistake-cost'), undefined);
+});
+test('график: свеча на день, когда очков прибавилось', () => {
+	assert.deepEqual(candles({ '2026-12-03': 40, '2026-12-01': 10, '2026-12-02': 10 }), [{ d: '2026-12-01', from: 0, to: 10 }, { d: '2026-12-03', from: 10, to: 40 }]);
+});
+test('копия: берётся лучшее из двух, чужой файл отклоняется', () => {
+	const g = { ...game(10, 9), pair: 'EURUSD' }, a = { 'pfx-quiz': { 'wiki/why/a': [1, 2] }, 'pfx-survive-log': [g], 'pfx-passport': { name: '', since: '2026-12-20', stamps: {} } };
+	const b = { 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/why/b': [2, 2] }, 'pfx-survive-log': [g, { ...g, final: 1 }], 'pfx-trainer': { best: 9, rounds: 2, miss: [] }, 'pfx-passport': { name: 'Аня', since: '2026-12-01', stamps: { why: '2026-12-05' } } };
+	const out = restore(store(a), backup(store(b)))!, p = of(out);
+	assert.equal(p.counts.games, 2); assert.equal(p.counts.best, 9); assert.equal(st(p, 'why').date, '2026-12-05');
+	assert.deepEqual([saved(store(out)).name, saved(store(out)).since], ['Аня', '2026-12-01']);
+	for (const x of ['', '[]', '{"data":{}}', 'null']) assert.equal(restore(store(a), x), null);
+	assert.equal(of(restore(store({}), '{"passport":1,"data":{"pfx-quiz":[1],"pfx-survive-log":[{"r":"x"}],"pfx-passport":7}}')!).points, 0);
 });
 test('машиночитаемые строки: ровная ширина, латиница, без мусора', () => {
 	const p = of({ 'pfx-trainer': { best: 10 } });

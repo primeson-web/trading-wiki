@@ -3,6 +3,10 @@ import '@fontsource-variable/geologica';
 import { BRAND, TELEGRAM_URL } from '../consts';
 import Obj from '../components/Obj.astro';
 import PassportCover from '../components/PassportCover.astro';
+import { catalog } from '../lib/catalog';
+import { pack } from '../lib/passport';
+const all = await catalog();
+const passData = JSON.stringify({ articles: pack(all.articles), sections: all.sections, tools: all.tools });
 
 const title = `${BRAND}: вики по трейдингу и путь трейдера с нуля`;
 const description =
@@ -232,7 +236,7 @@ const tools = [
 					<div>
 						<h2>Паспорт трейдера</h2>
 						<p class="lead">Статьи, викторины и игра складываются в один прогресс. За каждый раздел штамп, за прибыль в игре ни одного очка: считается дисциплина.</p>
-						<p class="pass-now" data-pass hidden></p>
+						<p class="pass-now" data-pass={passData} hidden></p>
 						<span class="btn solid">Открыть паспорт</span>
 					</div>
 				</a>
@@ -535,9 +539,9 @@ const tools = [
 
 <script>
 	import { markRoute } from '../lib/progress';
-	import { passport } from '../lib/passport';
+	import { passport, unpack } from '../lib/passport';
 	try {
-		const { points, level } = passport(localStorage, [], [], ''), el = document.querySelector<HTMLElement>('[data-pass]')!;
+		const el = document.querySelector<HTMLElement>('[data-pass]')!, all = JSON.parse(el.dataset.pass!), { points, level } = passport(localStorage, unpack(all.articles), all.sections, new Date().toISOString().slice(0, 10), all.tools);
 		if (points) { el.textContent = `Твой уровень: ${level.n}, ${level.name}`; el.hidden = false; }
 	} catch { /* хранилище закрыто */ }
 	markRoute([...document.querySelectorAll<HTMLAnchorElement>('.start a')]);
