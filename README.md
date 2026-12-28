@@ -48,6 +48,7 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Честный проп-баланс (`PropBalance`): расчёты в `src/lib/prop-balance.ts`, записи только в localStorage посетителя.
 - Тренажёр (`Trainer`): ситуации в `src/data/trainer.ts`.
 - Карта рынка (`MarketMap`): тексты, стрелки и источники в `src/data/market-map.ts`, реальные случаи вырезает `node tools/market-cases.mjs` в `src/data/market-cases.json`. Стрелку ставим только там, где её показывают исследования. Поведение страницы в `src/scripts/market-map.ts`, 3D-сцена в `src/scripts/market-scene.js`; без WebGL и при выключенной анимации остаётся простая схема.
+- Цена ошибки (`MistakeCost`): модель двойников в `src/lib/habits.ts`. Допущение «после стопа две идеи из трёх неверные» задаёт `GOOD_AFTER_STOP`; цифры в тексте страницы `mistake-cost.mdx` посчитаны при нём. Челлендж, частота срывов и правило двух убытков там же (`Way`, `Limits`). 3D-сцена `src/scripts/twins.js`: без WebGL остаётся график, при reduced-motion рисуются отдельные кадры. Привычка, которую посетитель включил сам, шлёт событие `pfx-use`.
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
