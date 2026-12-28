@@ -1,11 +1,14 @@
 ---
 // Страница раздела: статьи по порядку. Викторина без ошибок зажигает свечу зелёным, с ошибками красным, следующая статья горит янтарём.
 import { getCollection } from 'astro:content';
+import Step from './Step.astro';
+import { stepsFor } from '../data/links';
 import { LEVEL, lookOf, minutesOf, sectionOf } from '../lib/page-look';
 import { SECTION_NAMES } from '../route-data';
 
 const { entry } = Astro.locals.starlightRoute, sec = sectionOf(entry.id)!;
 const list = (await getCollection('docs', (e) => e.data.section === sec)).sort((a, b) => (a.data.sidebar.order ?? 0) - (b.data.sidebar.order ?? 0));
+const steps = stepsFor(sec).slice(0, 3);
 const others = Object.entries(SECTION_NAMES).filter(([k]) => k !== sec);
 ---
 
@@ -25,6 +28,7 @@ const others = Object.entries(SECTION_NAMES).filter(([k]) => k !== sec);
 			</a></li>
 		))}
 	</ol>
+	{steps.length > 0 && <><h2 id="practice">Попробуй на деле</h2><div class="steps">{steps.map((s) => <Step {...s} />)}</div></>}
 	<h2 id="other">Другие разделы</h2>
 	<ul class="art-other">{others.map(([k, name]) => <li><a href={`/wiki/${k}/`}>{name}</a></li>)}</ul>
 </div>

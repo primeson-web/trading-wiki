@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import START from '../data/start.json';
+import Practice from './Practice.astro';
 // «Проверь себя» из frontmatter `quiz`. Ответы проверяются в браузере.
 const { entry } = Astro.locals.starlightRoute;
 const { quiz } = entry.data;
@@ -10,6 +11,9 @@ const own = all.filter((e) => e.data.section === entry.data.section), at = own.f
 const later = [...own.slice(at + 1), ...own.slice(0, at), ...START.map((s) => all.find((e) => `/${e.id}/` === s.href))].filter((e) => e !== undefined && e.id !== entry.id)
 	.map((e) => ({ id: e!.id, t: e!.data.title }));
 ---
+
+{/* Практика стоит сразу после текста статьи, до вопросов. Так её не нужно вписывать в каждую статью */}
+<Practice />
 
 {quiz.length > 0 && (
 	<section class="pfx-quiz not-content" data-quiz={entry.id} aria-labelledby="quiz">
