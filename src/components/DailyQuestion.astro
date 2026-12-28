@@ -27,7 +27,7 @@ import { KINDS, THEMES } from '../lib/question';
 <script>
 	import { answers, build, clock, dayNo, dayOf, pickOf, priceOf, slot, score, streak, THEMES, type Bar, type Kind, type Question, type Raw } from '../lib/question';
 	import { saveAnswer } from '../lib/progress';
-	import { initialTier, reducedMotion } from '../scripts/quality';
+	import { initialTier, reducedMotion, tuner } from '../scripts/quality';
 	type Scene = InstanceType<typeof import('../scripts/day-scene.js').default>;
 
 	const base = import.meta.env.BASE_URL.replace(/\/$/, ''), still = reducedMotion();
@@ -95,7 +95,7 @@ import { KINDS, THEMES } from '../lib/question';
 	}
 
 	/* ---------- рисование ---------- */
-	let scene: { world: Scene; dpr: number; gl: import('three').WebGLRenderer; ptr: Record<string, any> } | null = null, loop = 0, seen = false, last = 0, time = 0, fade = 0, slow = 0, frames = 0, cuts = 0;
+	let scene: { world: Scene; dpr: number; gl: import('three').WebGLRenderer; ptr: Record<string, any> } | null = null, loop = 0, seen = false, last = 0, time = 0, fade = 0, slow = 0, frames = 0, tune: ReturnType<typeof tuner> | null = null;
 	const user = { x: 0.6, y: 0.5, at: -99 };
 	function paintFlat() {
 		const d = Math.min(2, devicePixelRatio || 1), c = flat.getContext('2d')!; if (flat.width !== Math.round(W * d) || flat.height !== Math.round(H * d)) { flat.width = Math.round(W * d); flat.height = Math.round(H * d); }
@@ -133,7 +133,7 @@ import { KINDS, THEMES } from '../lib/question';
 	function tick(now: number) {
 		loop = 0; if (!q || !W) return;
 		const raw = (now - last) / 1000; last = now;
-		if (scene && raw < 0.5 && time > 2) { slow += raw; if (++frames === 60) { const avg = slow / frames; slow = frames = 0; if (avg > 0.024 && cuts < 3) { scene.dpr *= 0.8; cuts++; } else if (avg > 0.05) { drop(); } } }
+		if (scene && raw < 0.5 && time > 2) { tune?.(raw); slow += raw; if (++frames === 180) { const avg = slow / frames; slow = frames = 0; if (avg > 0.05) drop(); } }
 		advance(Math.min(0.05, Math.max(0.001, raw)));
 		if (!document.hidden && seen && (scene ? !still || moving() : moving())) loop = requestAnimationFrame(tick);
 	}
@@ -144,9 +144,12 @@ import { KINDS, THEMES } from '../lib/question';
 		try {
 			const [T, { default: DayScene }] = await Promise.all([import('three'), import('../scripts/day-scene.js')]), low = initialTier() === 'low';
 			const gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); gl.autoClear = false; gl.outputColorSpace = T.LinearSRGBColorSpace;
-			const world = new DayScene(gl, low), ready = () => { if (scene) return; o('gl').append(gl.domElement); scene = { world, gl, dpr: Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), ptr: { x: 0.6, y: 0.5, a: new T.Vector2(0.6, 0.5), b: new T.Vector2(0.6, 0.5), moved: false, auto: true } }; stage.classList.add('live'); draw(); };
-			gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); drop(); });
-			if (world.shared.rock.value?.image) ready(); else T.DefaultLoadingManager.onLoad = ready;
+			const world = new DayScene(gl, low);
+			let lost = false;
+			gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; drop(); });
+			// Пока шейдеры собираются в фоне, вопрос решается на плоском графике
+			await world.warm(); if (lost) return;
+			o('gl').append(gl.domElement); scene = { world, gl, dpr: Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), ptr: { x: 0.6, y: 0.5, a: new T.Vector2(0.6, 0.5), b: new T.Vector2(0.6, 0.5), moved: false, auto: true } }; const sharp = scene.dpr; tune = tuner((k) => { if (scene) scene.dpr = sharp * k; }); stage.classList.add('live'); draw();
 		} catch { /* остаётся плоский график */ }
 	}
 	new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; if (seen) draw(); }, { rootMargin: '60px' }).observe(stage);

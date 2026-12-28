@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { softboxes } from './softboxes.js';
 import { stoneMaps } from './atelier';
+import { warm } from './warm.js';
 
 const LANE = { nfp: -1.8, cpi: -0.6, fed: 0.6, ecb: 1.8 }, DAY = 0.36, TALL = 1.75, FOV = 30, AMBER = new T.Color('#ff9a48');
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -52,12 +53,13 @@ export function calendarScene(host, news, { lite = false, dpr = 1.5, isWide = ()
 	const dust = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(pos, 3)), new T.PointsMaterial({ map: spot, color: '#ffae66', size: 0.07, transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false }));
 	dust.frustumCulled = false; scene.add(dust);
 
+	let ready = false;
 	stoneMaps().then((tex) => {
 		for (const m of [dim, hot, gone]) { for (const k in tex) { m[k] = tex[k].clone(); m[k].repeat.set(0.45, 0.9); m[k].needsUpdate = true; } m.bumpScale = 2.4; m.needsUpdate = true; }
 		ground.map = tex.map.clone(); ground.bumpMap = tex.bumpMap.clone(); ground.bumpScale = 3;
 		for (const m of [ground.map, ground.bumpMap]) { m.repeat.set(12, 18); m.needsUpdate = true; }
 		ground.needsUpdate = true;
-	});
+	}).catch(() => {}).then(() => warm(R, [[scene, cam]])).then(() => { ready = true; });
 
 	let W = 0, H = 0, wide = true, t = 0, sel = 0, near = 0.5, px = 0, mx = 0, trip = 1;
 	const from = new T.Vector3(), at = new T.Vector3(), goal = new T.Vector3(), v = new T.Vector3();
@@ -70,7 +72,7 @@ export function calendarScene(host, news, { lite = false, dpr = 1.5, isWide = ()
 		cam.updateProjectionMatrix();
 	}
 	function step(dt) {
-		size(); if (!W) return;
+		size(); if (!W || !ready) return;
 		t += dt; trip = Math.min(1, trip + dt / 1.3); mx += (px - mx) * (1 - Math.exp(-dt * 4));
 		at.lerpVectors(from, goal, ease(trip));
 		const far = wide ? 7.3 : 6.6;
@@ -95,6 +97,7 @@ export function calendarScene(host, news, { lite = false, dpr = 1.5, isWide = ()
 		},
 		/** Где на экране верх камня. null: за кадром или далеко */
 		spot(i) {
+			if (!ready) return null;
 			v.copy(stones[i].position); const deep = at.z - v.z; if (deep < -0.5 || deep > 11) return null;
 			v.y = TALL + 0.2; v.project(cam);
 			const x = (v.x * 0.5 + 0.5) * W, y = (0.5 - v.y * 0.5) * H;

@@ -61,7 +61,7 @@ export const PRACTICE: Record<string, Step[]> = {
 	'wiki/analysis/breakout': [game('Поймай пробой на истории', 'Листай рынок свеча за свечой и считай, сколько пробоев оказались ложными.')],
 	'wiki/analysis/timeframes': [game('Открой несколько таймфреймов рядом', 'Один рынок на нескольких графиках сразу: старший и младший.')],
 	'wiki/analysis/indicators': [game('Включи индикатор и проверь', 'Поставь его на настоящий график и посмотри, насколько он опаздывает.')],
-	'wiki/analysis/economic-calendar': [map('cpi-up', 'Посмотри, что бывает после новости', 'Выбери событие из календаря. Карта покажет, куда рынки чаще шли и когда выходило наоборот.'), trainer('Входить ли перед новостью и что делать с открытой сделкой.')],
+	'wiki/analysis/economic-calendar': [tool('news-calendar/', 'Посмотри, когда выйдет новость', 'Отсчёт до инфляции, рынка труда, ФРС и ЕЦБ. Время по твоим часам.'), map('cpi-up', 'Посмотри, что бывает после новости', 'Выбери событие из календаря. Карта покажет, куда рынки чаще шли и когда выходило наоборот.'), trainer('Входить ли перед новостью и что делать с открытой сделкой.')],
 
 	'wiki/economy/cpi': [map('cpi-up', 'Посмотри, куда шли рынки после CPI', 'Доллар, золото и индексы, когда инфляция выше прогноза. С примерами настоящих дней.')],
 	'wiki/economy/ppi': [map('cpi-up', 'Посмотри, что делает высокая инфляция', 'PPI часто читают как подсказку к CPI. На карте видно, как рынки отвечали на сам CPI.')],
@@ -94,7 +94,9 @@ export const NEXT: Record<string, Step[]> = {
 	'market-map': [tool('trainer/', 'Тренажёр для новичка', 'Входить ли перед новостью? Проверь себя на ситуациях.')],
 	'challenge-check': [game('Игра «Выживи 30 сделок»', 'Нет своей статистики? Сделки из игры можно проверить здесь же.')],
 	'prop-balance': [tool('challenge-check/', 'Готов ли ты к челленджу', 'Прежде чем платить за следующий, узнай свой шанс.')],
-	trainer: [game('Игра «Выживи 30 сделок»', 'Теперь то же самое на настоящем рынке, свеча за свечой.')],
+	'news-calendar': [tool('market-map/', 'Карта рынка', 'Дата известна. Посмотри, куда рынки чаще шли после такой новости.')],
+	'daily-question': [tool('trainer/', 'Тренажёр для новичка', 'Одного вопроса мало? Здесь десять ситуаций подряд, ошибки повторяются.')],
+	trainer: [tool('daily-question/', 'Вопрос дня', 'Каждый день одна новая ситуация с настоящего графика.'), game('Игра «Выживи 30 сделок»', 'Теперь то же самое на настоящем рынке, свеча за свечой.')],
 };
 
 /** Ошибка из разбора партии (src/lib/review.ts) и место, где она разобрана. */
@@ -115,6 +117,8 @@ export const pageOf = (to: string) => to.split(/[?#]/)[0].replace(/^\/|\/$/g, ''
 /** Что показать под инструментом первым. Остальное добирается само из PRACTICE. */
 export const FIRST: Record<string, string[]> = {
 	'tools/market-map': ['wiki/economy/cpi', 'wiki/economy/unemployment', 'wiki/economy/fed-ecb', 'wiki/analysis/economic-calendar'],
+	'tools/news-calendar': ['wiki/analysis/economic-calendar', 'wiki/economy/cpi', 'wiki/economy/unemployment', 'wiki/economy/fed-ecb'],
+	'tools/daily-question': ['wiki/risk/position-size', 'wiki/orders/stop-loss', 'wiki/risk/r-multiple', 'wiki/orders/slippage-gap'],
 	'tools/mistake-cost': ['wiki/orders/stop-loss', 'wiki/risk/risk-per-trade', 'wiki/psychology/tilt-fomo', 'wiki/orders/take-profit'],
 	'tools/monte-carlo': ['wiki/risk/losing-streak', 'wiki/risk/risk-reward-winrate', 'wiki/risk/r-multiple', 'wiki/risk/drawdown'],
 	'tools/drawdown': ['wiki/risk/drawdown', 'wiki/risk/losing-streak', 'wiki/basics/margin-call-stop-out'],

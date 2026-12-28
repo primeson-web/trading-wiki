@@ -1,6 +1,6 @@
 // Поведение «Календаря новостей»: отсчёт, время посетителя, выбор новости и подписка. Даты: src/lib/news-calendar.ts.
 import { countdown, FRESH, NEWS, nextNews, nights, offset, plural, seriesOf, stale, usualTime, type Kind, type News } from '../lib/news-calendar';
-import { fpsGuard, initialTier, maxDpr, reducedMotion } from './quality';
+import { initialTier, maxDpr, reducedMotion, tuner } from './quality';
 
 const root = document.querySelector<HTMLElement>('[data-news-calendar]')!;
 const o = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
@@ -29,7 +29,7 @@ function place() {
 		if (p && !s.hidden) { box.push([p[0], p[1]]); s.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`; s.style.opacity = String(p[2]); }
 	});
 }
-const tier = initialTier(), guard = fpsGuard(() => scene?.quality(1));
+const tier = initialTier(), guard = tuner((k) => scene?.quality(maxDpr(tier) * k));
 function loop(t: number) {
 	raf = 0;
 	const real = (t - last) / 1000; last = t;
