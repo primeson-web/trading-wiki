@@ -29,6 +29,7 @@ export default defineConfig({
 			},
 			sidebar: [
 				{ label: 'Начни здесь', link: '/start/' },
+				{ label: 'Паспорт трейдера', link: '/passport/' },
 				{
 					label: 'Вики',
 					items: [

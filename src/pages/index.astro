@@ -2,6 +2,7 @@
 import '@fontsource-variable/geologica';
 import { BRAND, TELEGRAM_URL } from '../consts';
 import Obj from '../components/Obj.astro';
+import PassportCover from '../components/PassportCover.astro';
 
 const title = `${BRAND}: вики по трейдингу и путь трейдера с нуля`;
 const description =
@@ -226,6 +227,20 @@ const tools = [
 
 		<section class="band">
 			<div class="in">
+				<a class="feature flip pass" href="/passport/">
+					<PassportCover />
+					<div>
+						<h2>Паспорт трейдера</h2>
+						<p class="lead">Статьи, викторины и игра складываются в один прогресс. За каждый раздел штамп, за прибыль в игре ни одного очка: считается дисциплина.</p>
+						<p class="pass-now" data-pass hidden></p>
+						<span class="btn solid">Открыть паспорт</span>
+					</div>
+				</a>
+			</div>
+		</section>
+
+		<section class="band">
+			<div class="in">
 				<div class="head"><h2>Правила проекта</h2></div>
 				<div class="rules">
 					<div><Obj name="stones" /><h3>Без обещаний</h3><p>Никаких «заработай X» и гарантий доходности.</p></div>
@@ -360,6 +375,9 @@ const tools = [
 	.feature .lead { margin: 26px 0 32px; }
 	.more { font-weight: 600; color: var(--amber); padding-bottom: 6px; background: linear-gradient(var(--amber), var(--amber)) 0 100% / 100% 1px no-repeat; transition: background-size .6s; }
 	a:hover .more { background-size: 40% 1px; }
+	.pass .pp-cover { order: 1; justify-self: center; width: min(74%, 340px); aspect-ratio: 5 / 7; rotate: 5deg; box-shadow: inset 0 0 0 1px #ffffff14, inset 10px 0 14px -8px #000a, 0 40px 70px #000a; transition: rotate .8s, translate .8s; }
+	.pass:hover .pp-cover { rotate: 1deg; translate: 0 -8px; }
+	.pass-now { margin: -14px 0 28px; color: var(--amber); }
 	.soon { margin: clamp(56px, 6vw, 96px) 0 0; padding-top: 28px; border-top: 1px solid var(--rule); color: var(--mute); }
 	.soon b { color: var(--ink); font-weight: 600; }
 
@@ -493,7 +511,7 @@ const tools = [
 		.head { grid-template-columns: minmax(0, 1fr); }
 		.feature { grid-template-columns: minmax(0, 1fr); }
 		.feature .obj { width: min(100%, 400px); }
-		.feature.flip .obj { order: 0; }
+		.feature.flip .obj, .pass .pp-cover { order: 0; } .pass .pp-cover { margin: 16px 0 28px; }
 		.start .ss { display: none; }
 		.route { grid-template-columns: minmax(0, 1fr); } .route .obj { position: relative; top: 0; width: min(78%, 300px); margin: 0 auto; }
 		.rules { grid-template-columns: minmax(0, 1fr); } .rules div { display: grid; grid-template-columns: 116px minmax(0, 1fr); column-gap: 18px; align-items: end; } .rules .obj { grid-row: 1 / 3; margin: 0; align-self: center; } .rules h3 { margin-bottom: 4px; } .rules p { align-self: start; }
@@ -517,5 +535,10 @@ const tools = [
 
 <script>
 	import { markRoute } from '../lib/progress';
+	import { passport } from '../lib/passport';
+	try {
+		const { points, level } = passport(localStorage, [], [], ''), el = document.querySelector<HTMLElement>('[data-pass]')!;
+		if (points) { el.textContent = `Твой уровень: ${level.n}, ${level.name}`; el.hidden = false; }
+	} catch { /* хранилище закрыто */ }
 	markRoute([...document.querySelectorAll<HTMLAnchorElement>('.start a')]);
 </script>

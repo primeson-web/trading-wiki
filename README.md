@@ -81,3 +81,10 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Результаты викторин (`src/lib/progress.ts`) отмечаются на «Начни здесь» и на главной.
 - Проверка готовности берёт сделки из игры (`src/lib/game-trades.ts`, читает `pfx-survive` версии 2 и журнал партий `pfx-survive-log`). Прямая ссылка: `/tools/challenge-check/?from=game`.
 - Инструменты калькулятора позиции: `src/lib/position.ts`.
+
+## Паспорт трейдера
+- Страница `/passport/`: `src/components/Passport.astro`. Очки, уровни и штампы: `src/lib/passport.ts` (тесты `tests/passport.test.ts`), рисунки и карточка 1080×1920: `src/scripts/passport-art.ts`.
+- Список статей и разделов собирается при сборке (`src/lib/catalog.ts`): новая статья или раздел попадает сама. Значок и цвет штампа нового раздела: `GLYPH` и `LOOK` в `passport-art.ts`, без них будет звезда.
+- Пороги уровней в очках, полученный штамп остаётся навсегда, поэтому новые статьи ничего не отбирают. Прибыль в игре очков не даёт.
+- В браузере: `pfx-passport` (имя, дата, штампы), `pfx-read` (дочитанные статьи). Остальное читается из `pfx-quiz`, `pfx-trainer`, `pfx-survive-log`: при смене их формата правь и `passport.ts`.
+- Строка под статьёй и сообщение о штампе: `src/components/PassportStrip.astro`, слушает событие `pfx-progress` из `src/lib/progress.ts`.

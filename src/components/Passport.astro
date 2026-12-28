@@ -1,0 +1,220 @@
+---
+// Паспорт трейдера: разворот с данными и штампами. Расчёты: src/lib/passport.ts, рисунки: src/scripts/passport-art.ts.
+import PassportCover from './PassportCover.astro';
+import { catalog } from '../lib/catalog';
+import { LEVELS } from '../lib/passport';
+import start from '../data/start.json';
+const { articles, sections } = await catalog();
+const route = start.map((x) => x.href.replace(/^\/|\/$/g, ''));
+---
+
+<div class="pp not-content" data-passport={JSON.stringify({ articles, sections, route })}>
+	<div class="pp-stage">
+		<div class="pp-book">
+			<div class="pp-leaf">
+				<section class="pp-page pp-data" aria-label="Данные паспорта">
+					<canvas class="pp-net" aria-hidden="true"></canvas><canvas class="pp-net lit" aria-hidden="true"></canvas>
+					<div class="pp-id">
+						<canvas class="pp-photo" aria-hidden="true"></canvas>
+						<div class="pp-fields">
+							<label class="pp-name"><span>Имя</span><input type="text" maxlength="24" placeholder="Впиши имя" autocomplete="off" spellcheck="false" data-p="name" /></label>
+							<div><span>Уровень <i data-p="n">1</i> из {LEVELS.length}</span><b data-p="level">{LEVELS[0].name}</b></div>
+							<div><span>Выдан</span><b data-p="since">сегодня</b></div>
+						</div>
+					</div>
+					<div class="pp-bar"><i data-p="bar"></i></div>
+					<p class="pp-left" data-p="left">До уровня «{LEVELS[1].name}» {LEVELS[1].from} очков</p>
+					<dl class="pp-nums">
+						<div><dt>Очки</dt><dd data-p="points">0</dd></div>
+						<div><dt>Статьи</dt><dd data-p="articles">0</dd></div>
+						<div><dt>Сделки без ошибок</dt><dd data-p="clean">0</dd></div>
+					</dl>
+					<p class="pp-mrz" aria-hidden="true" data-p="mrz"></p>
+				</section>
+				<PassportCover />
+			</div>
+			<section class="pp-page pp-visas" aria-label="Штампы">
+				<canvas class="pp-net" aria-hidden="true"></canvas><canvas class="pp-net lit" aria-hidden="true"></canvas>
+				<ul data-p="stamps"></ul>
+			</section>
+		</div>
+	</div>
+	<p class="pp-info" data-p="info" aria-live="polite"></p>
+	<div class="pp-acts">
+		<button type="button" class="main" data-p="share">Поделиться паспортом</button>
+		<button type="button" data-p="save">Скачать картинку</button>
+	</div>
+	<noscript>Паспорту нужен JavaScript.</noscript>
+	<div class="pp-next" data-p="next" hidden><h2>Что дальше</h2><ul></ul></div>
+</div>
+
+<script>
+	import { cleanName, keep, KEY, mrz, passport, saved, steps, type Article, type Section, type Stamp } from '../lib/passport';
+	import { card, fit, fonts, guilloche, portrait, stampAt } from '../scripts/passport-art';
+	const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+	const root = document.querySelector<HTMLElement>('[data-passport]')!;
+	const { articles, sections, route } = JSON.parse(root.dataset.passport!) as { articles: Article[]; sections: Section[]; route: string[] };
+	const $ = <T extends HTMLElement = HTMLElement>(k: string) => root.querySelector(`[data-p=${k}]`) as T;
+	const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+	const dmy = (d: string) => d.split('-').reverse().join('.');
+	const none: Pick<Storage, 'getItem'> = { getItem: () => null };
+	const store = (() => { try { return localStorage; } catch { return none; } })();
+	const write = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* без сохранения */ } };
+
+	const p = passport(store, articles, sections, today);
+	const me = keep(saved(store), p, today);
+	write();
+
+	const points = (n: number) => { const a = n % 10, b = n % 100; return `${n} ${a === 1 && b !== 11 ? 'очко' : a > 1 && a < 5 && (b < 12 || b > 14) ? 'очка' : 'очков'}`; };
+	$('n').textContent = String(p.level.n); $('level').textContent = p.level.name; $('since').textContent = dmy(me.since);
+	$('bar').style.width = `${Math.max(2, p.part * 100)}%`;
+	$('left').textContent = p.next ? `До уровня «${p.next.name}» ${points(p.next.from - p.points)}` : 'Последний уровень. Дальше только практика.';
+	$('points').textContent = String(p.points); $('articles').textContent = `${p.counts.articles}`; $('clean').textContent = String(p.counts.clean);
+	const name = $<HTMLInputElement>('name'); name.value = me.name;
+	const zone = () => $('mrz').replaceChildren(...mrz(me.name, p, me.since).map((l) => { const e = document.createElement('span'); e.append(...[...l].map((c) => { const i = document.createElement('i'); i.textContent = c; return i; })); return e; }));
+	zone();
+	name.addEventListener('input', () => { me.name = cleanName(name.value).trim(); picture = null; write(); zone(); });
+
+	// Штампы: место под каждый видно сразу, нажатие говорит, за что он
+	const info = $('info');
+	const about = (s: Stamp) => s.date ? `«${s.name}», ${dmy(s.date)}. ${s.how}${s.fresh ? ` С тех пор в разделе есть что дочитать: ${s.fresh}.` : ''}` : `«${s.name}»: ${s.need > 1 ? `${s.have} из ${s.need}. ` : ''}${s.how}`;
+	$('stamps').append(...p.stamps.map((s) => {
+		const li = document.createElement('li'), b = document.createElement('button'), cv = document.createElement('canvas'), t = document.createElement('span');
+		b.type = 'button'; b.dataset.id = s.id; b.setAttribute('aria-label', about(s)); if (s.date) b.dataset.got = '';
+		t.textContent = s.date ? '' : s.name; b.append(cv, t);
+		if (!s.date && s.need > 1) { const n = document.createElement('small'); n.textContent = `${s.have} из ${s.need}`; b.append(n); }
+		b.addEventListener('click', () => {
+			root.querySelectorAll('[aria-pressed]').forEach((x) => x.removeAttribute('aria-pressed')); b.setAttribute('aria-pressed', 'true');
+			info.textContent = `${about(s)} `;
+			const href = s.id === 'trainer' ? '/tools/trainer/' : s.id === 'survive' || s.id === 'neat' ? '/game/' : `/wiki/${s.id}/`;
+			if (!s.date || s.fresh) { const a = document.createElement('a'); a.href = base + href; a.textContent = 'Перейти'; info.append(a); }
+		});
+		li.append(b); return li;
+	}));
+
+	const net = [...root.querySelectorAll<HTMLCanvasElement>('.pp-net')];
+	function paint() {
+		net.forEach((cv, i) => { const w = cv.clientWidth, h = cv.clientHeight; if (w) guilloche(fit(cv, w, h), w, h, i > 1 ? 1 : 0); });
+		const ph = root.querySelector<HTMLCanvasElement>('.pp-photo')!; portrait(fit(ph, ph.clientWidth, ph.clientHeight), ph.clientWidth, ph.clientHeight, p.level.n);
+		root.querySelectorAll<HTMLCanvasElement>('.pp-visas li canvas').forEach((cv, i) => { const w = cv.clientWidth; if (w) stampAt(fit(cv, w, w), p.stamps[i], w / 2, w / 2, w / 2.4); });
+	}
+	let width = 0;
+	const watch = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== width) { width = w; paint(); } });
+	fonts().then(() => watch.observe(root.querySelector('.pp-book')!));
+
+	// Свет фонаря идёт за курсором и проявляет сетку
+	const book = root.querySelector<HTMLElement>('.pp-book')!;
+	book.addEventListener('pointermove', (e) => {
+		if (e.pointerType === 'touch') return;
+		book.querySelectorAll<HTMLElement>('.pp-page').forEach((pg) => { const r = pg.getBoundingClientRect(); pg.style.setProperty('--x', `${e.clientX - r.left}px`); pg.style.setProperty('--y', `${e.clientY - r.top}px`); });
+	});
+
+	const list = steps(store, p, articles, route), next = $('next');
+	next.hidden = !list.length;
+	next.querySelector('ul')!.append(...list.map((s) => { const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), n = document.createElement('span'); a.href = base + s.href; b.textContent = s.title; n.textContent = s.note; a.append(b, n); li.append(a); return li; }));
+
+	// Карточка собирается заранее: iPhone открывает «Поделиться» только сразу после нажатия
+	const url = document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href ?? location.href;
+	let picture: Promise<File> | null = null;
+	const file = () => (picture ??= card(p, me.name, mrz(me.name, p, me.since), url).then((b) => new File([b], 'pasport-treydera.png', { type: 'image/png' })));
+	const share = $<HTMLButtonElement>('share'), save = $<HTMLButtonElement>('save');
+	const warm = () => void file().catch(() => { picture = null; });
+	if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 1500);
+	name.addEventListener('change', warm);
+	const say = (b: HTMLButtonElement, s: string) => { const was = (b.dataset.was ??= b.textContent!); b.textContent = s; setTimeout(() => (b.textContent = was), 2500); };
+	share.addEventListener('click', async () => {
+		const text = `Мой паспорт трейдера: уровень ${p.level.n}, «${p.level.name}». А какой у тебя?`;
+		try {
+			const f = await file().catch(() => null);
+			if (f && navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f], text: `${text} ${url}` });
+			if (navigator.share) return await navigator.share({ text, url });
+			await navigator.clipboard.writeText(`${text} ${url}`); say(share, 'Ссылка скопирована');
+		} catch (e) { if ((e as Error).name !== 'AbortError') say(share, 'Не вышло. Скачай картинку'); }
+	});
+	save.addEventListener('click', async () => {
+		try { const a = document.createElement('a'), u = URL.createObjectURL(await file()); a.href = u; a.download = 'pasport-treydera.png'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); } catch { say(save, 'Картинка не собралась'); }
+	});
+</script>
+
+<style is:global>
+	:root:has([data-passport]) { --sl-content-width: 62rem; }
+	:root:has([data-passport]) .sl-markdown-content > :is(p, table) { max-width: 44rem; }
+	.pp { --pp-rule: #f2b86f40; margin-top: 0.5rem; }
+	.pp canvas { display: block; }
+	.pp-stage { perspective: 2200px; margin-inline: auto; max-width: 66rem; }
+	.pp-book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); color: #eceaf0; transform-style: preserve-3d; animation: pp-slide 1.5s .5s cubic-bezier(.6, 0, .2, 1) both; filter: drop-shadow(0 26px 34px #0006); }
+	.pp-leaf { display: grid; transform-style: preserve-3d; transform-origin: 100% 50%; animation: pp-open 1.5s .5s cubic-bezier(.6, 0, .2, 1) both; z-index: 1; }
+	.pp-leaf > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+	@keyframes pp-open { from { transform: rotateY(180deg); } to { transform: none; } }
+	@keyframes pp-slide { from { transform: translateX(-25%); } to { transform: none; } }
+	.pp-page { position: relative; overflow: hidden; min-width: 0; padding: clamp(1rem, 2.4vw, 1.9rem); background: linear-gradient(90deg, #14151f 82%, #0b0c12); border-radius: 14px 0 0 14px; --x: 70%; --y: 30%; }
+	.pp-visas { background: linear-gradient(270deg, #14151f 82%, #0b0c12); border-radius: 0 14px 14px 0; }
+	.pp-page > :not(.pp-net) { position: relative; }
+	.pp-net { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .16; pointer-events: none; }
+	.pp-net.lit { opacity: .3; -webkit-mask: radial-gradient(circle 190px at var(--x) var(--y), #000, transparent); mask: radial-gradient(circle 190px at var(--x) var(--y), #000, transparent); }
+	.pp-leaf .pp-cover { transform: rotateY(180deg); }
+
+	.pp-data { display: flex; flex-direction: column; }
+	.pp-id { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: clamp(.9rem, 2vw, 1.5rem); }
+	.pp-photo { width: 100%; aspect-ratio: 27 / 35; outline: 1px solid #f2b86f8c; }
+	.pp-fields { display: grid; align-content: space-between; gap: .7rem; }
+	.pp-fields span, .pp-nums dt { display: block; font-size: .8125rem; line-height: 1.3; color: #a5a4b3; }
+	.pp-fields span i { font-style: normal; }
+	.pp-fields b { display: block; font-size: clamp(1.05rem, 1.7vw, 1.3rem); font-weight: 300; line-height: 1.2; overflow-wrap: break-word; }
+	.pp-fields [data-p=level] { color: #f2b86f; font-size: clamp(1.25rem, 2.2vw, 1.7rem); }
+	.pp-name input { width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--pp-rule); border-radius: 0; background: none; color: #eceaf0; text-overflow: ellipsis; font: 300 clamp(1.05rem, 1.7vw, 1.3rem) / 1.2 var(--sl-font); }
+	.pp-name input::placeholder { color: #a5a4b3; opacity: 1; }
+	.pp-name input:focus { outline: none; border-color: #f2b86f; box-shadow: 0 1px 0 #f2b86f; }
+	.pp-bar { height: 4px; margin-top: 1.5rem; background: #2b2b3a; }
+	.pp-bar i { display: block; height: 100%; background: #f2b86f; }
+	.pp-left { margin: .5rem 0 0; font-size: .875rem; color: #cfced9; }
+	.pp-nums { display: grid; grid-template-columns: auto auto 1fr; gap: 0 clamp(1.2rem, 3vw, 2.2rem); margin: 1.4rem 0 1.6rem; }
+	.pp-nums dd { margin: .1rem 0 0; font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 200; line-height: 1.2; font-variant-numeric: tabular-nums; }
+	.pp-mrz { margin: auto calc(-1 * clamp(1rem, 2.4vw, 1.9rem)) calc(-1 * clamp(1rem, 2.4vw, 1.9rem)); padding: .8rem clamp(1rem, 2.4vw, 1.9rem) .9rem; background: #0c0d14a6; color: #cfced9; font-size: clamp(.7rem, 1.15vw, .95rem); line-height: 1.6; }
+	.pp-mrz span { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); }
+	.pp-mrz i { font-style: normal; text-align: center; }
+
+	.pp-visas ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; height: 100%; align-content: space-evenly; }
+	.pp-visas button { position: relative; display: grid; justify-items: center; width: 100%; padding: 0; border: 0; background: none; color: #a5a4b3; font: 300 .8125rem / 1.25 var(--sl-font); cursor: pointer; border-radius: 8px; }
+	.pp-visas button canvas { width: 100%; aspect-ratio: 1; transition: scale .4s; }
+	.pp-visas button:not([data-got]) canvas { width: 80%; }
+	.pp-visas button:hover canvas { scale: 1.05; }
+	.pp-visas button[aria-pressed] { background: #f2b86f1a; }
+	.pp-visas button:focus-visible, .pp-acts button:focus-visible { outline: 2px solid #f2b86f; outline-offset: 2px; }
+	.pp-visas small { font-size: inherit; color: #cfced9; }
+	.pp-visas [data-got] canvas { animation: pp-hit .35s 2s cubic-bezier(.3, 0, .4, 1) both; }
+	@keyframes pp-hit { from { opacity: 0; scale: 1.5; } }
+
+	.pp-info { min-height: 3.2em; margin: 1.1rem auto 0; max-width: 66rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+	.pp-info:empty::before { content: 'Нажми на штамп, чтобы узнать, за что его дают.'; }
+	.pp-info a { color: var(--sl-color-accent-high); }
+	.pp-acts { display: flex; flex-wrap: wrap; gap: .6rem; }
+	.pp-acts button { min-height: 48px; padding: 0 1.5rem; border: 1px solid var(--sl-color-gray-4); border-radius: 40px; background: none; color: var(--sl-color-white); font: 300 1rem var(--sl-font); cursor: pointer; }
+	.pp-acts button:hover { border-color: var(--sl-color-accent); }
+	.pp-acts .main { background: #f2b86f; border-color: #f2b86f; color: #1b1208; font-weight: 400; }
+	.pp-acts .main:hover { background: #ffd49c; border-color: #ffd49c; }
+	.pp-next { margin-top: 3rem; }
+	.pp-next[hidden] { display: none; }
+	.pp-next h2 { margin: 0 0 .75rem; font-weight: 300; font-size: var(--sl-text-h2); letter-spacing: -.025em; color: var(--sl-color-white); }
+	.pp-next ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--sl-color-gray-5); }
+	.pp-next a { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem 1.5rem; padding: .95rem 0; border-bottom: 1px solid var(--sl-color-gray-5); color: var(--sl-color-white); text-decoration: none; }
+	.pp-next a:hover { color: var(--sl-color-accent-high); }
+	.pp-next b { font-weight: 300; font-size: var(--sl-text-lg); }
+	.pp-next span { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+
+	/* Узко: раскрывается вверх, как настоящий паспорт */
+	@media (max-width: 62rem) {
+		.pp-book { grid-template-columns: minmax(0, 1fr); max-width: 34rem; margin-inline: auto; animation-name: pp-rise; }
+		.pp-leaf { transform-origin: 50% 100%; animation-name: pp-lift; }
+		@keyframes pp-lift { from { transform: rotateX(-180deg); } to { transform: none; } }
+		@keyframes pp-rise { from { transform: translateY(-45%); } to { transform: none; } }
+		.pp-page { border-radius: 14px 14px 0 0; background: linear-gradient(#14151f 86%, #0b0c12); }
+		.pp-visas { border-radius: 0 0 14px 14px; background: linear-gradient(#0b0c12, #14151f 10%); }
+		.pp-leaf .pp-cover { transform: rotateX(180deg); border-radius: 0 0 14px 14px; }
+		.pp-photo { width: 100%; }
+		.pp-fields b { font-size: 1.1rem; } .pp-fields [data-p=level] { font-size: 1.3rem; }
+		.pp-mrz { font-size: clamp(.66rem, 2.9vw, 1rem); }
+	}
+	@media (max-width: 30rem) { .pp-acts button { width: 100%; } }
+	@media (prefers-reduced-motion: reduce) { .pp *, .pp-book { animation: none !important; transition: none !important; } }
+</style>
