@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Pass, rt, u, noise3, seeded, HASH, Film } from './passes.js';
 import { Fluid } from './fluid';
 import { Walker } from './walker.js';
+import { breathe, upload, warm } from './warm.js';
 import rockUrl from '../data/rock.webp?url';
 
 // График пути: на сколько закрылась каждая свеча
@@ -75,10 +76,10 @@ function stones() {
 }
 
 /** Карта камня из tools/render/rock_texture.py: трещины, рельеф, оттенок. Одна на обе сцены */
-let rockTex = null;
+let rockTex = null, rockIn = null;
 function rockMap(gl) {
 	if (rockTex) return rockTex;
-	rockTex = new T.TextureLoader().load(rockUrl);
+	rockIn = new Promise((ok) => { rockTex = new T.TextureLoader().load(rockUrl, ok, undefined, ok); });
 	rockTex.wrapS = rockTex.wrapT = T.RepeatWrapping; rockTex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
 	return rockTex;
 }
@@ -175,6 +176,8 @@ export default class World {
 		this.film = new Film({ bloom: 0.75, cut: 0.8, grain: 0.05, vig: 0.75, expo: 1.3, lift: [0.010, 0.013, 0.020] });
 		this.look = new T.Vector2(); this.k = 0;
 	}
+	/** Собрать шейдеры в фоне. До этого рисовать нельзя: страница замрёт */
+	async warm() { await breathe(); await warm(this.gl, [[this.scene, this.cam], ...[this.vol, this.mix, this.rays, this.sum].map((p) => [p.scene, p.cam]), ...this.film.jobs, ...this.fluid.jobs]); await upload(this.gl, rockTex, rockIn); }
 	resize(w, h) {
 		this.a?.depthTexture?.dispose(); [this.a, this.b, this.c, this.d, this.e].forEach((x) => x?.dispose());
 		this.a = rt(w, h, { depthBuffer: true, samples: 4 }); this.a.depthTexture = new T.DepthTexture(this.a.width, this.a.height);

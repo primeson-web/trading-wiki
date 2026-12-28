@@ -43,8 +43,6 @@ const same = (set: Record<string, number>) => Object.entries(set).every(([k, x])
 		const labels = Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-l]')].map((e) => [e.dataset.l!, e]));
 		const values = () => Object.fromEntries(ranges.map((r) => [r.name, +r.value])) as Values;
 		let seed = 0, shown = false, redraw = () => {}, now = S.calc(values(), seed);
-		// С чего сцена начинает, пока до неё не долистали
-		const rest = kind === 'pit' ? { ...now.stage, d: 0.02 } : kind === 'margin' ? { ...now.stage, eq: 1 } : now.stage;
 		const show = () => {
 			const v = values(); now = S.calc(v, seed);
 			now.big.forEach(([name, value, tone], i) => { bigs[i].dataset.tone = tone; bigs[i].children[0].textContent = name; bigs[i].children[1].textContent = value; });
@@ -78,7 +76,7 @@ const same = (set: Record<string, number>) => Object.entries(set).every(([k, x])
 			if (!es.some((e) => e.isIntersecting)) return;
 			near.disconnect();
 			const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			import('../scripts/stage-run').then(({ runStage }) => { redraw = runStage(kind, stage, labels, () => (shown || calm ? now.stage : rest)); }).catch(() => root.classList.add('flat'));
+			import('../scripts/stage-run').then(({ runStage }) => { redraw = runStage(kind, stage, labels, () => (shown || calm ? now.stage : { ...now.stage, ...S.rest } as typeof now.stage)); }).catch(() => root.classList.add('flat'));
 		}, { rootMargin: '900px' });
 		near.observe(stage);
 	});

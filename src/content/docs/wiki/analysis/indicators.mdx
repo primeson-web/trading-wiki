@@ -31,6 +31,7 @@ import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
 import Sources from '../../../../components/Sources.astro';
+import Scene from '../../../../components/Scene.astro';
 
 **Индикатор** это формула. Она берёт цены, которые **уже были**, и рисует из них линию. Будущего она не знает.
 
@@ -47,6 +48,8 @@ import Sources from '../../../../components/Sources.astro';
 - Цена долго выше средней: похоже на рост.
 - Цена долго ниже: похоже на падение.
 - Цена скачет вокруг: направления нет.
+
+<Scene kind="lag" />
 
 <Example title="Почему средняя опаздывает">
 Пять закрытий: 1.0790, 1.0800, 1.0810, 1.0820, 1.0830. Среднее 1.0810. Следующая свеча резко закрылась на 1.0890. Цена прыгнула на 60 пипсов, а средняя поднялась только до 1.0830, на 20. Она узнаёт о движении последней.

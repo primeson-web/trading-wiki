@@ -13,17 +13,24 @@ export function initialTier(): Tier {
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Следит за временем кадра; если 90 кадров подряд в среднем медленнее ~40 FPS, вызывает onSlow один раз. */
-export function fpsGuard(onSlow: () => void) {
-	let acc = 0, n = 0, fired = false, skip = 30;
-	return (dt: number) => {
-		if (fired) return;
+/** Телефон или планшет: здесь важны заряд и нагрев */
+export const touchy = () => window.matchMedia('(pointer: coarse)').matches;
+
+/** Следит за временем кадра. Медленно: set(доля) просит рисовать мельче, не больше двух раз.
+ *  Если мельче не стало быстрее, возвращает чёткость и больше не трогает: в режиме энергосбережения
+ *  айфон сам держит 30 кадров, и размер картинки тут ни при чём. */
+export function tuner(set: (share: number) => void, cut = 0.7) {
+	let share = 1, tries = 2, before = 0, sum = 0, n = 0, skip = 15, off = false;
+	return (raw: number) => {
+		if (off || raw > 0.5) return;
 		if (skip > 0) { skip--; return; }
-		acc += dt; n++;
-		if (n >= 90) {
-			if (acc / n > 0.025) { fired = true; onSlow(); }
-			acc = 0; n = 0;
-		}
+		sum += raw;
+		if (++n < 45) return;
+		const avg = sum / n; sum = n = 0;
+		if (before && avg > before * 0.92) { off = true; share /= cut; set(share); return; }
+		if (avg <= 0.022) { before = 0; return; }
+		if (!tries) { off = true; return; }
+		before = avg; tries--; skip = 10; share *= cut; set(share);
 	};
 }
 

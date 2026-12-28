@@ -6,7 +6,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { simulate, type SimParams, pct, signedPct } from '../lib/sim';
 import { softboxes } from './softboxes';
-import { initialTier, maxDpr, fpsGuard, reducedMotion } from './quality';
+import { initialTier, maxDpr, tuner, reducedMotion } from './quality';
 
 const TRADES = 200;
 const TRADERS = 100;
@@ -208,7 +208,7 @@ export function initLab(section: HTMLElement) {
 
 	let visible = false;
 	new IntersectionObserver(([e]) => (visible = e.isIntersecting), { rootMargin: '100px' }).observe(section);
-	const guard = fpsGuard(() => renderer.setPixelRatio(1));
+	const guard = tuner((k) => { renderer.setPixelRatio(maxDpr(tier) * k); resize(); });
 	const clock = new THREE.Clock();
 	let t = 0, smooth = 0;
 

@@ -91,6 +91,23 @@ export function tune(winrate: number, rr: number): { pull: number; good: number 
 	}
 }
 
+/** Сделки по плану для первых тысячи зёрен. От привычек они не зависят, поэтому считаются один раз на систему. */
+const KEEP = 1000;
+class Plans {
+	private r = new Float64Array(KEEP * TRADES).fill(NaN);
+	get(sys: System, seed: number, t: number, s: number, up: number): Out {
+		const i = seed * TRADES + t;
+		let r = seed < KEEP ? this.r[i] : NaN;
+		if (r !== r) { r = trade(s, up, sys.rr, {}, !!sys.coin).r; if (seed < KEEP) this.r[i] = r; }
+		return { r, moved: false, early: false };
+	}
+}
+let kept: { key: string; plans: Plans } | null = null;
+const plansOf = (sys: System) => {
+	const key = `${sys.winrate} ${sys.rr} ${!!sys.coin}`;
+	return (kept?.key === key ? kept : (kept = { key, plans: new Plans() })).plans;
+};
+
 interface Out { r: number; moved: boolean; early: boolean }
 
 /** Одна сделка. Одинаковое зерно даёт одинаковое движение цены, что бы трейдер с ней ни делал. */
@@ -113,7 +130,7 @@ function trade(seed: number, up: number, target: number, h: Habits, coin: boolea
 }
 
 /** Сто сделок двух двойников. Счёт на старте равен 1. */
-export function series(sys: System, h: Habits, seed: number, way: Way = {}, limits = LIMITS, detail = true, tuned = tune(sys.winrate, sys.rr)): Series {
+export function series(sys: System, h: Habits, seed: number, way: Way = {}, limits = LIMITS, detail = true, tuned = tune(sys.winrate, sys.rr), plans = plansOf(sys)): Series {
 	const plan = new Float64Array(TRADES + 1), got = new Float64Array(TRADES + 1);
 	const steps: Step[] = [];
 	const coin = !!sys.coin, slip = way.slip ?? 1, perDay = way.perDay ?? PER_DAY;
@@ -135,7 +152,7 @@ export function series(sys: System, h: Habits, seed: number, way: Way = {}, limi
 		}
 		const up = hash(seed, t, 1) / 4294967296 < tuned.good ? 0.5 + tuned.pull : 0.5 - tuned.pull;
 		const s = hash(seed, t, 2);
-		const p = trade(s, up, sys.rr, {}, coin);
+		const p = plans.get(sys, seed, t, s, up);
 		a = Math.max(0, a * (1 + sys.risk * (p.r - sys.cost)));
 		jp.see(a, t);
 		plan[t + 1] = a;
@@ -147,7 +164,8 @@ export function series(sys: System, h: Habits, seed: number, way: Way = {}, limi
 		}
 		const now: Habits = { stop: h.stop && slips(t, 0) ? h.stop : undefined, early: h.early && slips(t, 2) ? h.early : undefined };
 		const size = () => (h.lot && slips(t, 1) ? h.lot ** Math.min(losses, LOT_STEPS) : 1);
-		const g = now.stop || now.early ? trade(s, up, sys.rr, now, coin) : p;
+		// Цель взята, а стоп не тронут: сдвинутый стоп ничего бы не изменил
+		const g = now.early || (now.stop && p.r <= 0) ? trade(s, up, sys.rr, now, coin) : p;
 		const load = size();
 		book(g.r, load, t);
 		const extra: Step['extra'] = [];
@@ -189,20 +207,20 @@ const at = (xs: Float64Array, p: number) => xs.slice().sort()[Math.round(p * (xs
 const sum = (ends: Float64Array, dips: Float64Array): Sum => ({ usual: at(ends, 0.5), bad: at(ends, 0.1), dip: at(dips, 0.5) });
 
 /** Много серий с одними правилами: обычный итог (медиана), неудачный (каждая десятая серия хуже) и просадка.
- *  Генератор отдаёт управление каждые сто серий, чтобы страница не замирала. */
+ *  Генератор отдаёт управление каждые двадцать серий, чтобы страница не замирала. */
 export function* batches(sys: System, h: Habits, way: Way = {}, limits = LIMITS, n = 1000): Generator<void, Many> {
 	const [plans, gots, d1, d2] = [0, 1, 2, 3].map(() => new Float64Array(n));
-	const tuned = tune(sys.winrate, sys.rr);
+	const tuned = tune(sys.winrate, sys.rr), known = plansOf(sys);
 	const none = () => ({ pass: 0, daily: 0, total: 0, open: 0 });
 	const planFates = none(), gotFates = none();
 	let luck = 0;
 	for (let i = 0; i < n; i++) {
-		const s = series(sys, h, i, way, limits, false, tuned);
+		const s = series(sys, h, i, way, limits, false, tuned, known);
 		plans[i] = s.plan[TRADES]; gots[i] = s.got[TRADES];
 		d1[i] = dip(s.plan); d2[i] = dip(s.got);
 		planFates[s.planEnd.fate]++; gotFates[s.gotEnd.fate]++;
 		if (gots[i] > plans[i] + 1e-12) luck++;
-		if (i % 100 === 99) yield;
+		if (i % 20 === 19) yield;
 	}
 	return { plan: sum(plans, d1), got: sum(gots, d2), luck: luck / n, plans, gots, planFates, gotFates };
 }
