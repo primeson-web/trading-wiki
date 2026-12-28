@@ -1,4 +1,5 @@
 // Аналитика, журнал и симуляторы. Считает src/lib/stats.ts, разбор ошибок src/lib/review.ts.
+import { MISTAKES } from '../data/links';
 import { review, TAGS } from '../lib/review';
 import type { Feed, News } from '../lib/replay';
 import { csv, moneyIn, monte, rrSim, stats, type Group } from '../lib/stats';
@@ -7,6 +8,7 @@ import type { App } from './term-app';
 import { fill, h, icon, menu, minus, money, nf, plural, save, sgn, span, spark, type Kid } from './term-dom';
 
 const HOW = { stop: 'стоп', target: 'цель', hand: 'рукой', rule: 'лимит', margin: 'маржа' };
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const GREEN = '#22a884', RED = '#e5484d';
 export const side = (t: { dir: number }) => (t.dir > 0 ? 'Покупка' : 'Продажа');
 
@@ -55,7 +57,7 @@ export function analytics(app: App, box: HTMLElement, news: News[], feedOf: (t: 
 			if (!T.length) return h('p', { class: 'mute' }, 'Разбор появится после первой закрытой сделки.');
 			const rv = review(T, feedOf, news, g.rules.start, g.t), n = rv.rows.length, hd = rv.hand, d = hd.wait - hd.got, pt = rv.parts, pd = pt.got - pt.whole, side2 = (x: { n: number; r: number }) => (x.n ? `${minus(x.r)}R за ${x.n}` : 'не было');
 			return [h('p', { class: 'rev-top' }, h('b', { data: { g: 'r-clean' } }, `${rv.clean} из ${n}`), ` ${rv.clean === n ? 'Ни одной ошибки из тех, что мы проверяем. Так и держи.' : 'сделок без ошибок. Вот что нашлось в остальных:'}`),
-				h('ul', { class: 'rev-list' }, rv.mistakes.map((m) => h('li', null, h('div', null, h('b', null, TAGS[m.tag].title), h('strong', { data: { sign: m.money < 0 ? 'neg' : 'pos' } }, sgn(m.money))), h('span', null, `${m.n} ${plural(m.n, 'раз', 'раза', 'раз')}. ${m.money >= 0 ? 'В этот раз повезло, но привычка опасная.' : TAGS[m.tag].why}`)))),
+				h('ul', { class: 'rev-list' }, rv.mistakes.map((m) => h('li', null, h('div', null, h('b', null, TAGS[m.tag].title), h('strong', { data: { sign: m.money < 0 ? 'neg' : 'pos' } }, sgn(m.money))), h('span', null, `${m.n} ${plural(m.n, 'раз', 'раза', 'раз')}. ${m.money >= 0 ? 'В этот раз повезло, но привычка опасная.' : TAGS[m.tag].why}`), h('a', { href: BASE + MISTAKES[m.tag].to, target: '_blank' }, MISTAKES[m.tag].t)))),
 				hd.n ? h('p', null, `Рукой ты закрыл ${hd.n} ${plural(hd.n, 'сделку', 'сделки', 'сделок')} и получил ${minus(hd.got)}R. Если бы ждал стоп или цель, вышло бы ${minus(hd.wait)}R. ${Math.abs(d) < 0.3 ? 'Разницы почти нет.' : d > 0 ? 'Ждать было выгоднее.' : 'Закрывать было выгоднее.'}`) : null,
 				pt.n ? h('p', null, `Частями ты закрывал ${pt.n} ${plural(pt.n, 'сделку', 'сделки', 'сделок')} и получил ${minus(pt.got)}R. Весь объём до того же выхода дал бы ${minus(pt.whole)}R. ${Math.abs(pd) < 0.3 ? 'Разницы почти нет.' : pd > 0 ? 'Частичное закрытие помогло.' : 'Частичное закрытие съело часть прибыли.'}`) : null,
 				h('div', { class: 'cards' }, card('Покупки', side2(rv.long)), card('Продажи', side2(rv.short)), card('Ушло на спред', money(rv.costs.spread)), card('Свопы', sgn(rv.costs.swap, 2)), rv.costs.comm ? card('Комиссия', sgn(rv.costs.comm, 2)) : null),
