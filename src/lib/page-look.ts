@@ -3,13 +3,13 @@ const LOOK: Record<string, string> = {
 	basics: 'book', markets: 'ingots', orders: 'key', risk: 'vault', analysis: 'lens', economy: 'armillary', why: 'compass', psychology: 'stones', prop: 'king',
 	start: 'compass', glossary: 'book', track: 'galton', about: 'coin', tools: 'weights',
 	// Свой предмет у статьи, остальные берут предмет раздела
-	'wiki/basics/currency-pair': 'scales', 'wiki/basics/pip': 'lens', 'wiki/basics/lot': 'weights', 'wiki/basics/sessions': 'armillary', 'wiki/basics/spread-commission-swap': 'coin', 'wiki/basics/leverage-margin': 'scales', 'wiki/basics/margin-call-stop-out': 'vault',
+	'wiki/basics/currency-pair': 'scales', 'wiki/basics/pip': 'lens', 'wiki/basics/lot': 'weights', 'wiki/basics/sessions': 'armillary', 'wiki/basics/spread-commission-swap': 'coin', 'wiki/basics/leverage-margin': 'scales', 'wiki/basics/margin-call-stop-out': 'vault', 'wiki/basics/choose-broker': 'lens', 'wiki/basics/scams': 'die',
 	'wiki/markets/major-currencies': 'coin', 'wiki/markets/stock-market': 'candles', 'wiki/markets/stock': 'coin', 'wiki/markets/buy-stock': 'key', 'wiki/markets/sp-500': 'weights', 'wiki/markets/nasdaq-100': 'candles', 'wiki/markets/options': 'die',
-	'wiki/orders/stop-loss': 'vault', 'wiki/orders/take-profit': 'coin',
-	'wiki/risk/position-size': 'weights', 'wiki/risk/r-multiple': 'coin', 'wiki/risk/risk-reward-winrate': 'scales', 'wiki/risk/drawdown': 'steps',
-	'wiki/analysis/trend-structure': 'candles', 'wiki/analysis/support-resistance': 'steps', 'wiki/analysis/economic-calendar': 'compass',
-	'wiki/economy/fed-ecb': 'king', 'wiki/economy/ppi': 'weights', 'wiki/economy/unemployment': 'pawn', 'wiki/why/currency-basket': 'coin',
-	'wiki/psychology/trading-journal': 'book', 'wiki/prop/challenge-rules': 'pawn',
+	'wiki/orders/stop-loss': 'vault', 'wiki/orders/take-profit': 'coin', 'wiki/orders/slippage-gap': 'steps', 'wiki/orders/breakeven-trailing': 'scales',
+	'wiki/risk/position-size': 'weights', 'wiki/risk/r-multiple': 'coin', 'wiki/risk/risk-reward-winrate': 'scales', 'wiki/risk/drawdown': 'steps', 'wiki/risk/losing-streak': 'die', 'wiki/risk/correlation': 'stones',
+	'wiki/analysis/trend-structure': 'candles', 'wiki/analysis/candlestick': 'candles', 'wiki/analysis/breakout': 'key', 'wiki/analysis/support-resistance': 'steps', 'wiki/analysis/economic-calendar': 'compass',
+	'wiki/economy/fed-ecb': 'king', 'wiki/economy/ppi': 'weights', 'wiki/economy/unemployment': 'pawn', 'wiki/why/currency-basket': 'coin', 'wiki/why/good-news-drop': 'steps', 'wiki/why/stop-hunt': 'pawn', 'wiki/why/most-traders-lose': 'galton',
+	'wiki/psychology/trading-journal': 'book', 'wiki/psychology/trading-plan': 'compass', 'wiki/psychology/demo-to-real': 'steps', 'wiki/prop/challenge-rules': 'pawn', 'wiki/prop/challenge-cost': 'coin',
 	'tools/challenge-check': 'king', 'tools/trainer': 'pawn', 'tools/prop-balance': 'scales', 'tools/position-size': 'weights', 'tools/monte-carlo': 'die', 'tools/drawdown': 'steps', 'tools/market-map': 'armillary', 'tools/mistake-cost': 'stones',
 };
 export const lookOf = (id: string, section?: string): string | undefined => LOOK[id] ?? LOOK[section ?? id.match(/^wiki\/([^/]+)/)?.[1] ?? ''];
