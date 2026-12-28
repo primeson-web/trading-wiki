@@ -1,0 +1,349 @@
+---
+// «Цена ошибки»: двойники на одном рынке, один по плану, другой с привычкой. Модель: src/lib/habits.ts
+const habits = [
+	{ id: 'stop', name: 'Двигаю стоп', what: 'Цена подошла к стопу, отодвигаю его дальше', label: 'Куда', min: 1.5, max: 3, step: 0.5, value: 2, on: true },
+	{ id: 'lot', name: 'Поднимаю лот', what: 'После убытка беру больше, чтобы вернуть', label: 'Во сколько раз', min: 1.5, max: 3, step: 0.5, value: 2 },
+	{ id: 'early', name: 'Рано забираю прибыль', what: 'Закрываю в плюс, не дожидаясь цели', label: 'На каком плюсе', min: 0.25, max: 1, step: 0.25, value: 0.5 },
+	{ id: 'revenge', name: 'Отыгрываюсь', what: 'После убытка сразу вхожу снова, без идеи', label: 'Попыток подряд, до', min: 1, max: 3, step: 1, value: 2 },
+];
+---
+
+<div class="pfx-tool not-content mc" data-mistake>
+	<div class="mc-stage">
+		<div class="mc-sum" aria-live="polite">
+			<div><span>Обычный итог</span><b data-o="usual">…</b><i data-o="usual2"></i></div>
+			<div><span>Неудачная серия</span><b data-o="bad">…</b><i data-o="bad2"></i></div>
+			<div><span>Просадка</span><b data-o="dip">…</b><i data-o="dip2"></i></div>
+		</div>
+		<div class="mc-chart"><canvas tabindex="0" role="slider" aria-label="Номер сделки" aria-valuemin="1" aria-valuemax="100" aria-valuenow="100"></canvas></div>
+		<div class="mc-keys"><span class="p">по плану</span><span class="g">с привычкой</span><span class="d">разница в каждой сделке</span></div>
+		<p class="mc-read" data-o="read"></p>
+	</div>
+
+	<div class="mc-habits" role="group" aria-label="Привычки">
+		{habits.map((h) => (
+			<div class="mc-habit" data-habit={h.id}>
+				<button type="button" aria-pressed="false"><b>{h.name}</b><span>{h.what}</span><em data-o={`solo-${h.id}`}></em></button>
+				<input type="hidden" name={`${h.id}On`} value={h.on ? '1' : '0'} />
+				<label hidden>{h.label} <output></output><input type="range" name={h.id} min={h.min} max={h.max} step={h.step} value={h.value} /></label>
+			</div>
+		))}
+	</div>
+
+	<div class="mc-verdict"><ul data-o="facts"></ul><p data-o="luck"></p></div>
+
+	<details class="mc-more">
+		<summary>Настройки системы</summary>
+		<div class="pfx-grid">
+			<label>Счёт, $<input name="acc" type="number" inputmode="decimal" min="100" max="10000000" step="any" value="10000" /></label>
+			<label>После стопа рынок<select name="after"><option value="on">чаще идёт дальше против</option><option value="coin">как монетка</option></select></label>
+			<label>Винрейт по плану<input name="w" type="range" min="30" max="60" step="1" value="43" /><output data-o="w"></output></label>
+			<label>Цель<input name="rr" type="range" min="1.25" max="3" step="0.25" value="1.5" /><output data-o="rr"></output></label>
+			<label>Риск на сделку<input name="risk" type="range" min="0.25" max="5" step="0.25" value="1" /><output data-o="risk"></output></label>
+			<label>Расходы на сделку<input name="cost" type="range" min="0" max="0.2" step="0.01" value="0.05" /><output data-o="cost"></output></label>
+		</div>
+	</details>
+	<div class="pfx-tool-foot pfx-row">
+		<button type="button" data-act="next">Другая серия ↻</button>
+		<button type="button" data-act="share">Скопировать ссылку</button>
+	</div>
+	<p class="pfx-tool-note">Модель на придуманном рынке, не статистика настоящих трейдеров и не прогноз. Линии показывают одну серию из 100 сделок, три числа сверху посчитаны по 1000 таких серий. Просадка это самое глубокое падение счёта от максимума, медиана.</p>
+</div>
+
+<style is:global>
+	.mc-stage { --plan: #f2b86f; --got: #ff7355; margin: -1.25rem -1.25rem 1rem; padding: clamp(1rem, 3vw, 1.6rem); color: #eceaf0; background: radial-gradient(120% 90% at 85% 100%, #4a2219 0, #1f1820 45%, #0e0f17 80%); border-radius: 5px 5px 0 0; }
+	.mc-sum { display: grid; grid-template: auto auto auto / repeat(3, auto); justify-content: space-between; gap: 0.15rem 1rem; }
+	.mc-sum > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
+	.mc-sum i { align-self: start; }
+	.mc-sum span { font-size: var(--sl-text-xs); color: #b9b7c6; }
+	.mc-sum b { font-weight: 300; font-size: clamp(1.15rem, 5vw, 2.3rem); line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.mc-sum b[data-tone=bad] { color: #ff8468; }
+	.mc-sum b[data-tone=good] { color: #5fcfae; }
+	.mc-sum i { font-style: normal; font-size: var(--sl-text-xs); color: #b9b7c6; font-variant-numeric: tabular-nums; }
+	.mc-chart { position: relative; height: clamp(250px, 44vw, 380px); margin-top: 1rem; }
+	.mc-chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
+	.mc-chart canvas:focus-visible { outline: 2px solid var(--plan); outline-offset: 2px; }
+	.mc-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; font-size: var(--sl-text-xs); color: #b9b7c6; }
+	.mc-keys span::before { content: ''; display: inline-block; vertical-align: middle; width: 16px; height: 3px; margin-right: 6px; border-radius: 2px; background: var(--plan); }
+	.mc-keys .g::before { background: var(--got); }
+	.mc-keys .d::before { width: 3px; height: 11px; background: var(--got); box-shadow: 5px -2px 0 #48b795; margin-right: 11px; }
+	.mc .mc-read { margin: 0.7rem 0 0; font-size: var(--sl-text-sm); line-height: 1.45; min-height: 2.9em; color: #dcdae4; }
+	.mc-habits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+	.mc-habit { border: 1px solid var(--sl-color-gray-5); border-radius: 6px; background: var(--sl-color-black); transition: border-color .25s, background .25s; }
+	.mc-habit.on { border-color: #e0583f; background: color-mix(in srgb, #e0583f 11%, var(--sl-color-black)); }
+	.mc .mc-habit button { display: grid; gap: 0.2rem; align-content: start; width: 100%; min-height: 100%; padding: 0.8rem 0.9rem; text-align: left; border: 0; background: none; color: var(--sl-color-white); }
+	.mc .mc-habit.on button { min-height: 0; }
+	.mc-habit button b { display: flex; justify-content: space-between; gap: 0.5rem; font-size: var(--sl-text-base); font-weight: 600; line-height: 1.25; }
+	.mc-habit button b::after { content: ''; flex: none; width: 34px; height: 20px; border-radius: 10px; background: radial-gradient(circle at 10px 50%, #fff 6.5px, transparent 7px) var(--sl-color-gray-4); }
+	.mc-habit.on button b::after { background: radial-gradient(circle at 24px 50%, #fff 6.5px, transparent 7px) #e0583f; }
+	.mc-habit button span { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); line-height: 1.4; }
+	.mc-habit button em { font-style: normal; font-size: var(--sl-text-xs); color: var(--sl-color-gray-2); margin-top: 0.25rem; }
+	.mc-habit label { display: block; padding: 0 0.9rem 0.7rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+	.mc-habit output { font-weight: 700; color: var(--sl-color-white); }
+	.mc-habit input[type=range] { display: block; width: 100%; min-height: 32px; margin: 0; accent-color: #e0583f; }
+	.mc-verdict { margin-top: 1rem; font-size: var(--sl-text-base); color: var(--sl-color-gray-1); }
+	.mc-verdict ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+	.mc-verdict p { margin: 0.6rem 0 0; }
+	.mc-more { margin-top: 1rem; border-top: 1px solid var(--sl-color-gray-5); }
+	.mc-more summary { padding: 0.8rem 0; min-height: 44px; cursor: pointer; font-size: var(--sl-text-sm); font-weight: 600; color: var(--sl-color-accent-high); }
+	@media (max-width: 34rem) {
+		.mc-sum { column-gap: 0.6rem; grid-template-columns: repeat(3, minmax(0, auto)); }
+		.mc-habits { grid-template-columns: minmax(0, 1fr); }
+		.mc-chart { height: 215px; }
+		.mc .mc-habit button { padding: 0.65rem 0.8rem; }
+		.mc-habit label { padding: 0 0.8rem 0.4rem; }
+		.mc-habit button > span { display: none; }
+	}
+</style>
+
+<script>
+	import { many, series, typical, TRADES, type Habit, type Habits, type Many, type Series, type System } from '../lib/habits';
+	import { remember } from '../lib/fields';
+	import { reducedMotion } from '../scripts/quality';
+
+	const IDS: Habit[] = ['stop', 'lot', 'early', 'revenge'];
+	const RUNS = 1000;
+	const num = (n: number, d = 2) => Math.abs(n).toLocaleString('ru-RU', { maximumFractionDigits: d });
+	const sign = (n: number) => (n < 0 ? '−' : '+');
+	const inR = (n: number) => `${sign(n)}${num(n)}R`;
+	const word = (n: number, one: string, few: string, lots: string) => {
+		const a = n % 10, b = n % 100;
+		return a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 12 || b > 14) ? few : lots;
+	};
+	const times = (n: number) => `${n} ${word(n, 'раз', 'раза', 'раз')}`;
+
+	document.querySelectorAll<HTMLElement>('[data-mistake]').forEach((root) => {
+		const field = (n: string) => root.querySelector(`[name=${n}]`) as HTMLInputElement;
+		const v = (n: string) => +field(n).value;
+		const o = (k: string) => root.querySelector(`[data-o=${k}]`) as HTMLElement;
+		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
+		remember(root, 'pfx-mistake');
+
+		let sys: System, habits: Habits = {}, acc = 10000;
+		let shown: Series, all: Many;
+		let index = 0, usual = true, pick: number | null = null;
+		let sysKey = '';
+		const cache = new Map<string, Many>();
+		const run = (h: Habits) => {
+			const k = JSON.stringify(h);
+			let m = cache.get(k);
+			if (!m) cache.set(k, (m = many(sys, h, RUNS)));
+			return m;
+		};
+		// Деньги округляем: точность до доллара здесь ложная
+		const unit = () => (acc >= 5000 ? 10 : 1);
+		const cash = (x: number) => `${(Math.round((x * acc) / unit()) * unit()).toLocaleString('ru-RU')}\u00a0$`;
+		const diff = (x: number) => (Math.abs(x * acc) < unit() / 2 ? '0\u00a0$' : `${sign(x)}${cash(Math.abs(x))}`);
+		// Разница уже округлённых сумм, чтобы вычитание на экране сходилось
+		const whole = (x: number) => (Math.round((x * acc) / unit()) * unit()) / acc;
+		const pc = (x: number) => `${Math.round(x * 100)}%`;
+
+		/* ---------- график ---------- */
+		let from: { plan: Float64Array; got: Float64Array } | null = null; // откуда плавно переходят линии
+		let phase = 1, raf = 0, plotW = 1;
+		function draw() {
+			const W = canvas.clientWidth, H = canvas.clientHeight;
+			if (!W || !shown) return;
+			const dpr = Math.min(devicePixelRatio || 1, 2);
+			if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+			const c = canvas.getContext('2d')!;
+			c.setTransform(dpr, 0, 0, dpr, 0, 0);
+			c.clearRect(0, 0, W, H);
+			const e = 1 - (1 - phase) ** 3;
+			const mix = (a: Float64Array | undefined, b: Float64Array) => (a && phase < 1 ? b.map((y, i) => a[i] + (y - a[i]) * e) : b);
+			const plan = mix(from?.plan, shown.plan), got = mix(from?.got, shown.got);
+			const on = Object.keys(habits).length > 0;
+			let lo = Math.min(1, ...plan, ...got), hi = Math.max(1, ...plan, ...got);
+			const pad = Math.max((hi - lo) * 0.1, 0.01); lo = Math.max(0, lo - pad); hi += pad;
+			c.font = `12px ${getComputedStyle(root).fontFamily}`;
+			const ends = [cash(plan[TRADES]), cash(got[TRADES])];
+			const strip = Math.max(44, H * 0.17), L = 2, R = Math.max(...ends.map((s) => c.measureText(s).width)) + 14, B = 20, T = 8;
+			const bottom = H - strip - B;
+			plotW = W - L - R;
+			const x = (t: number) => L + (t / TRADES) * (W - L - R);
+			const y = (m: number) => T + (1 - (m - lo) / (hi - lo)) * (bottom - T);
+
+			// Старт
+			c.strokeStyle = 'rgba(236,234,240,.3)'; c.setLineDash([3, 5]); c.lineWidth = 1;
+			c.beginPath(); c.moveTo(L, y(1)); c.lineTo(W - R, y(1)); c.stroke(); c.setLineDash([]);
+
+			const line = (a: Float64Array, back = false) => { for (let i = 0; i <= TRADES; i++) { const t = back ? TRADES - i : i; c.lineTo(x(t), y(a[t])); } };
+			if (on) {
+				// Разрыв между двойниками: красный там, где привычка в минусе, зелёный, где в плюсе
+				for (const bad of [true, false]) {
+					c.save();
+					c.beginPath();
+					line(plan); c.lineTo(x(TRADES), bad ? H : 0); c.lineTo(x(0), bad ? H : 0); c.closePath(); c.clip();
+					c.beginPath(); line(plan); line(got, true); c.closePath();
+					const g = c.createLinearGradient(0, 0, W, 0);
+					g.addColorStop(0, bad ? 'rgba(224,88,63,.12)' : 'rgba(72,183,149,.1)'); g.addColorStop(1, bad ? 'rgba(224,88,63,.5)' : 'rgba(72,183,149,.4)');
+					c.fillStyle = g; c.fill(); c.restore();
+				}
+			}
+			const stroke = (a: Float64Array, color: string, w: number, glow = 0) => {
+				c.strokeStyle = color; c.lineWidth = w; c.lineJoin = 'round'; c.shadowColor = color; c.shadowBlur = glow;
+				c.beginPath(); line(a); c.stroke(); c.shadowBlur = 0;
+			};
+			if (on) stroke(got, '#ff7355', 2.25, 14);
+			stroke(plan, '#f2b86f', 2.25, 8);
+
+			// Подписи на концах линий не наезжают друг на друга
+			let ya = y(plan[TRADES]) + 4, yb = y(got[TRADES]) + 4;
+			if (on && Math.abs(ya - yb) < 16) { const mid = (ya + yb) / 2, s = ya <= yb ? -8 : 8; ya = mid + s; yb = mid - s; }
+			c.textAlign = 'left';
+			c.fillStyle = '#f2b86f'; c.fillText(ends[0], W - R + 8, ya);
+			if (on) { c.fillStyle = '#ff8468'; c.fillText(ends[1], W - R + 8, yb); }
+
+			// Что привычка добавила или забрала в каждой сделке, в долях счёта
+			const mid = H - B - strip / 2;
+			c.strokeStyle = 'rgba(236,234,240,.18)'; c.beginPath(); c.moveTo(L, mid); c.lineTo(W - R, mid); c.stroke();
+			const gap = Array.from({ length: TRADES }, (_, t) => (got[t] ? got[t + 1] / got[t] - plan[t + 1] / plan[t] : 0));
+			const max = Math.max(...gap.map(Math.abs), 1e-9), bw = Math.max(1.5, ((W - L - R) / TRADES) * 0.55);
+			if (on) gap.forEach((d, t) => {
+				const h = Math.sqrt(Math.abs(d) / max) * (strip / 2 - 2);
+				if (h < 1.2) return;
+				c.fillStyle = d < 0 ? '#e0583f' : '#48b795';
+				c.globalAlpha = pick === null || pick === t ? 0.95 : 0.4;
+				c.fillRect(x(t + 0.5) - bw / 2, d < 0 ? mid : mid - h, bw, h);
+			});
+			c.globalAlpha = 1;
+			c.fillStyle = '#b9b7c6'; c.fillText('старт', L, H - 5); c.textAlign = 'right'; c.fillText(`${TRADES} сделок`, W - R, H - 5);
+
+			if (pick !== null) {
+				const px = x(pick + 1);
+				c.strokeStyle = 'rgba(236,234,240,.55)'; c.beginPath(); c.moveTo(px, T); c.lineTo(px, H - B); c.stroke();
+				for (const [a, col] of [[got, '#ff7355'], [plan, '#f2b86f']] as const) { c.fillStyle = col; c.beginPath(); c.arc(px, y(a[pick + 1]), 4.5, 0, 7); c.fill(); }
+			}
+		}
+		function animate() {
+			cancelAnimationFrame(raf);
+			if (reducedMotion() || !from) { phase = 1; draw(); return; }
+			const t0 = performance.now();
+			phase = 0;
+			const tick = (now: number) => { phase = Math.min(1, Math.max(0, (now - t0) / 650)); draw(); if (phase < 1) raf = requestAnimationFrame(tick); };
+			raf = requestAnimationFrame(tick);
+		}
+
+		/* ---------- тексты ---------- */
+		function read() {
+			const el = o('read');
+			canvas.setAttribute('aria-valuenow', String((pick ?? TRADES - 1) + 1));
+			if (pick === null) {
+				el.textContent = `${usual ? 'На графике серия, близкая к обычной.' : `На графике случайная серия №${index + 1}.`} Веди по нему пальцем или мышкой, чтобы разобрать каждую сделку.`;
+				canvas.setAttribute('aria-valuetext', 'Стрелки влево и вправо выбирают сделку');
+				return;
+			}
+			const s = shown.steps[pick];
+			const said = [`Сделка ${pick + 1}. По плану ${inR(s.plan)}.`];
+			if (s.moved) said.push(s.got > 0 ? `Стоп сдвинут, и цена вернулась: ${inR(s.got)}.` : `Стоп сдвинут, убыток вырос: ${inR(s.got)}.`);
+			else if (s.early) said.push(`Закрыта рано: ${inR(s.got)}.`);
+			if (s.size > 1) said.push(`Лот ×${num(s.size)} к плановому, на кону ${num(s.size * sys.risk * 100)}% счёта.`);
+			if (s.extra.length) said.push(`Потом отыгрыш: ${s.extra.map((e) => inR(e.r)).join(', ')}.`);
+			if (said.length === 1) said.push('Привычка здесь не сработала, итог тот же.');
+			said.push(`Счёт по плану ${cash(shown.plan[pick + 1])}, с привычкой ${cash(shown.got[pick + 1])}.`);
+			el.textContent = said.join(' ');
+			canvas.setAttribute('aria-valuetext', el.textContent);
+		}
+		function facts() {
+			const st = shown.steps, out: string[] = [];
+			if (habits.stop) {
+				const m = st.filter((s) => s.moved), ok = m.filter((s) => s.got > 0).length;
+				out.push(`Стоп сдвинут ${times(m.length)}. ${times(ok)} цена вернулась в плюс, ${times(m.length - ok)} убыток вырос до ${inR(-habits.stop)}.`);
+			}
+			if (habits.lot) {
+				const sizes = st.flatMap((s) => [s.size, ...s.extra.map((e) => e.size)]);
+				const big = sizes.filter((x) => x > 1).length, top = Math.max(...sizes);
+				out.push(`Больше обычного лот был в ${big} ${word(big, 'сделке', 'сделках', 'сделках')} из ${sizes.length}. Самая большая ставка: ${num(top * sys.risk * 100)}% счёта. Выше трёх подъёмов подряд двойник не идёт.`);
+			}
+			if (habits.early) {
+				const cut = st.filter((s) => s.early && s.plan > 0), saved = st.filter((s) => s.early && s.plan < 0).length;
+				const lost = cut.reduce((a, s) => a + s.plan - s.got, 0);
+				out.push(`${times(cut.length)} цена дошла бы до цели, а сделка уже закрыта: недобрано ${num(lost)}R. Зато ${times(saved)} ранний выход спас от стопа.`);
+			}
+			if (habits.revenge) {
+				const ex = st.flatMap((s) => s.extra), win = ex.filter((e) => e.r > 0).length;
+				out.push(`${ex.length} ${word(ex.length, 'лишняя сделка', 'лишние сделки', 'лишних сделок')} на отыгрыш, в плюс ${word(win, 'закрылась', 'закрылись', 'закрылось')} ${win}.`);
+			}
+			o('facts').replaceChildren(...out.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+			const l = Math.round(all.luck * 100);
+			o('luck').textContent = !out.length
+				? 'Сейчас двойники торгуют одинаково. Включи привычку, и их пути разойдутся.'
+				: l < 1 ? 'Из 100 таких серий с привычкой почти ни одна не закончилась лучше, чем по плану.'
+				: `Из 100 таких серий в ${l} с привычкой вышло даже лучше, чем по плану. ${l >= 50 ? 'Поэтому кажется, что она работает. Смотри на неудачную серию и просадку: там её настоящая цена.' : 'Из-за них от неё и трудно отказаться.'}`;
+		}
+		function totals() {
+			const a = all.plan, b = all.got, on = Object.keys(habits).length > 0;
+			const put = (k: string, d: number, text: string, sub: string, good: boolean) => {
+				o(k).textContent = text; o(`${k}2`).textContent = sub;
+				o(k).dataset.tone = !on || Math.abs(d) < 0.0005 ? '' : good ? 'good' : 'bad';
+			};
+			for (const k of ['usual', 'bad'] as const) put(k, b[k] - a[k], on ? diff(whole(b[k]) - whole(a[k])) : cash(a[k]), on ? `${cash(b[k])} вместо ${cash(a[k])}` : 'по плану', b[k] > a[k]);
+			put('dip', b.dip - a.dip, pc(b.dip), on ? `вместо ${pc(a.dip)}` : 'по плану', b.dip < a.dip);
+		}
+
+		/* ---------- расчёт ---------- */
+		function update(again = false) {
+			const typed = v('acc');
+			acc = typed >= 100 && typed <= 1e7 ? typed : 10000;
+			const next: System = { winrate: v('w') / 100, rr: v('rr'), risk: v('risk') / 100, cost: v('cost'), coin: field('after').value === 'coin' };
+			const solo: Record<Habit, Habits> = { stop: { stop: v('stop') }, lot: { lot: v('lot') }, early: { early: v('early') }, revenge: { revenge: v('revenge') } };
+			o('w').textContent = `${v('w')}%`; o('rr').textContent = inR(next.rr); o('risk').textContent = `${num(v('risk'))}%`; o('cost').textContent = `${num(next.cost)}R`;
+			const key = JSON.stringify(next);
+			const changed = key !== sysKey;
+			sys = next; sysKey = key;
+			if (changed) { cache.clear(); index = typical(IDS.map((id) => run(solo[id]))); usual = true; }
+			habits = {};
+			for (const id of IDS) {
+				const on = field(`${id}On`).value === '1', box = root.querySelector(`[data-habit=${id}]`)!;
+				if (on) habits[id] = v(id);
+				box.classList.toggle('on', on);
+				box.querySelector('button')!.setAttribute('aria-pressed', String(on));
+				box.querySelector('label')!.hidden = !on;
+				box.querySelector('output')!.textContent = id === 'stop' ? inR(-v(id)) : id === 'early' ? inR(v(id)) : id === 'lot' ? `×${num(v(id))}` : String(v(id));
+				const m = run(solo[id]);
+				o(`solo-${id}`).textContent = `Обычно ${diff(whole(m.got.usual) - whole(m.plan.usual))}, в неудачной серии ${diff(whole(m.got.bad) - whole(m.plan.bad))}`;
+			}
+			if (again) { index = (index + 1 + Math.floor(Math.random() * (RUNS - 1))) % RUNS; usual = false; }
+			all = run(habits);
+			const s = series(sys, habits, index);
+			// Первый показ: обе линии стартуют с плана и расходятся на глазах
+			from = shown ? { plan: shown.plan, got: shown.got } : { plan: s.plan, got: s.plan };
+			shown = s;
+			totals(); facts(); read(); animate();
+		}
+
+		let wait = 0;
+		root.addEventListener('input', () => { cancelAnimationFrame(wait); wait = requestAnimationFrame(() => update()); });
+		for (const id of IDS) root.querySelector(`[data-habit=${id}] button`)!.addEventListener('click', () => {
+			const f = field(`${id}On`);
+			f.value = f.value === '1' ? '0' : '1';
+			pick = null;
+			f.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+		root.querySelector('[data-act=next]')!.addEventListener('click', () => { pick = null; update(true); });
+
+		const choose = (n: number | null) => {
+			const p = n === null ? null : Math.max(0, Math.min(TRADES - 1, n));
+			if (p === pick) return;
+			pick = p; read(); if (phase === 1) draw();
+		};
+		const byX = (e: PointerEvent) => {
+			const r = canvas.getBoundingClientRect();
+			choose(Math.floor(((e.clientX - r.left - 2) / plotW) * TRADES));
+		};
+		canvas.addEventListener('pointermove', byX);
+		canvas.addEventListener('pointerdown', byX);
+		canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') choose(null); });
+		canvas.addEventListener('keydown', (e) => {
+			const p = pick ?? TRADES;
+			const to = { ArrowLeft: p - 1, ArrowRight: p + 1, ArrowDown: p - 1, ArrowUp: p + 1, PageDown: p - 10, PageUp: p + 10, Home: 0, End: TRADES - 1 }[e.key];
+			if (e.key === 'Escape') choose(null);
+			if (to === undefined) return;
+			e.preventDefault(); choose(to);
+		});
+		canvas.addEventListener('blur', () => choose(null));
+
+		new ResizeObserver(() => { if (phase === 1) draw(); }).observe(canvas);
+		update();
+	});
+</script>

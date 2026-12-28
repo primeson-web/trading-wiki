@@ -47,6 +47,7 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Проверка готовности (`ChallengeCheck`): модель в `src/lib/challenge.ts`, правила фирм в `src/data/prop-rules.ts`. Правила меняются: при обновлении сверяй с источником и меняй `checked`, через 60 дней сайт сам предупреждает, что проверка старая.
 - Честный проп-баланс (`PropBalance`): расчёты в `src/lib/prop-balance.ts`, записи только в localStorage посетителя.
 - Тренажёр (`Trainer`): ситуации в `src/data/trainer.ts`.
+- Цена ошибки (`MistakeCost`): модель двойников в `src/lib/habits.ts`. Допущение «после стопа две идеи из трёх неверные» задаёт `GOOD_AFTER_STOP`; цифры в тексте страницы `mistake-cost.mdx` посчитаны при нём.
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
