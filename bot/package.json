@@ -1,0 +1,20 @@
+{
+  "name": "stop-kran-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "check": "tsc -p .",
+    "demo": "node tools/demo.mjs",
+    "deploy": "wrangler deploy",
+    "db": "wrangler d1 execute stop-kran --remote --file schema.sql",
+    "secrets": "wrangler secret bulk .dev.vars",
+    "webhook": "node --env-file=.dev.vars tools/webhook.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

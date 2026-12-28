@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Демо бота «Стоп-кран»</title>
+<meta name="claude:search" content="Рабочее демо Telegram-бота для трейдеров: чат с кнопками и перемотка времени. Можно настроить лимит убытка, отметить минусы, увидеть стоп-кран и пройти 30 дней заданий до учебной оценки готовности. Тёмный экран чата с зелёными акцентами. Симулятор чат-бота, trading discipline bot.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#05070b;--side:#0c3a2c;--panel:#0f1621;--mine:#14614a;--ink:#f2f6f4;--soft:#a9b8b2;--green:#19d38f;--red:#ff4d5e;--line:#243040}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--side);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;display:grid;grid-template-columns:minmax(260px,5fr) minmax(0,8fr)}
+aside{padding:clamp(20px,4vw,56px);display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+h1{font:600 clamp(26px,3.4vw,44px)/1.1 Unbounded,Manrope,sans-serif;margin:0}
+h2{font-size:15px;margin:0 0 8px}
+p{margin:0;max-width:46ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1.25 Manrope,system-ui,sans-serif;color:var(--ink);min-height:44px;padding:8px 14px;border-radius:10px;border:0;cursor:pointer;background:#0008}
+button:hover{background:#000c}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+main{background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header svg{width:40px;height:40px;flex:none}
+header b{display:block;line-height:1.2}header small{color:var(--soft);font-size:14px}
+#clock{margin-left:auto;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#chat{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:min(92%,520px);padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--panel);white-space:pre-line;overflow-wrap:anywhere;align-self:flex-start}
+.me{align-self:flex-end;background:var(--mine);border-radius:16px 16px 4px 16px}
+.day{align-self:center;color:var(--soft);font-size:14px;padding-top:8px}
+.m a{color:var(--green)}
+.k{display:grid;gap:6px;width:min(92%,520px);align-self:flex-start}
+.k div{display:flex;gap:6px}.k button{flex:1;background:#1c2836;padding:8px 6px}.k button:hover{background:#28384b}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:8px;display:grid;gap:6px}
+#menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#menu button{background:#1c2836;padding:6px 4px}#menu button:hover{background:#28384b}
+form{display:flex;gap:6px}input{flex:1;font:16px Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+form button{background:var(--green);color:#04130d}form button:hover{background:#4be3ad}
+.note{font-size:14px;color:#c4ddd3}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}main{height:auto;min-height:0}aside{padding:12px 16px;gap:10px}h1{font-size:20px}.wide{display:none}h2{display:none}aside button{font-size:14px;padding:6px 10px}}
+</style></head><body>
+<aside>
+<h1>Стоп-кран</h1>
+<p class="wide">Это настоящая логика бота, только без Telegram. Настрой его, отметь пару минусов и перемотай время.</p>
+<section><h2>Перемотать время</h2><div class="row"><button id="t30">+30 минут</button><button id="tam">До утра</button><button id="tpm">До вечера</button></div></section>
+<section><h2>Сразу к итогу 30 дней</h2><div class="row"><button id="good">Держал правила</button><button id="bad">Срывался</button><button id="reset">Начать сначала</button></div></section>
+<p class="note wide">Время вымышленное, даты новостей взяты из официальных календарей на 2027 год. Всё хранится только в этой вкладке. Учебный инструмент, не инвестиционная рекомендация.</p>
+</aside>
+<main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#ff4d5e"/><rect x="11" y="10" width="18" height="6" rx="3" fill="#fff"/><rect x="18" y="14" width="4" height="10" fill="#fff"/><rect x="14" y="23" width="12" height="7" rx="3.5" fill="#fff"/></svg><div><b>Стоп-кран</b><small>бот</small></div><div id="clock"></div></header>
+<div id="chat" role="log" aria-live="polite"></div>
+<footer><div id="menu"></div><form id="f"><input id="msg" placeholder="Сообщение" aria-label="Сообщение" autocomplete="off"><button>Отправить</button></form></footer>
+</main>
+<script>/*APP*/</script>
+</body></html>
