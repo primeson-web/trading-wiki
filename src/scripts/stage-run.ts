@@ -1,14 +1,16 @@
-// Запуск сцены «Яма»: рисует, пока блок на экране, и ставит подписи к свечам.
+// Запуск сцены в статье: рисует, пока блок на экране, и ставит подписи к камням.
 import * as THREE from 'three';
-import Pit from './pit.js';
+import Stage from './stage.js';
 import { initialTier, reducedMotion } from './quality';
 
-export function runPit(box: HTMLElement, labels: Record<string, HTMLElement>, goal: () => number) {
+type Goal = Record<string, number | number[]>;
+
+export function runStage(kind: string, box: HTMLElement, labels: Record<string, HTMLElement>, goal: () => Goal) {
 	const low = initialTier() === 'low', still = reducedMotion(), canvas = document.createElement('canvas');
 	const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 	gl.autoClear = false;
 	gl.outputColorSpace = THREE.LinearSRGBColorSpace;
-	const world = new Pit(gl, low);
+	const world = new Stage(gl, low, kind);
 	box.prepend(canvas);
 	let dpr = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), t = 0, last = 0, fade = 0, W = 0, H = 0, run = 0, seen = false, slow = 0, n = 0, cuts = 0;
 	const ptr = { x: 0.6, y: 0.5, a: new THREE.Vector2(0.6, 0.5), b: new THREE.Vector2(0.6, 0.5), moved: false, auto: true }, user = { x: 0.5, y: 0.5, at: -99 };
@@ -23,12 +25,12 @@ export function runPit(box: HTMLElement, labels: Record<string, HTMLElement>, go
 		ptr.a.set(ptr.x, ptr.y); ptr.x += (x - ptr.x) * k; ptr.y += (y - ptr.y) * k; ptr.b.set(ptr.x, ptr.y);
 		ptr.auto = auto; ptr.moved = ptr.a.distanceTo(ptr.b) > 1e-5;
 		fade = Math.min(1, fade + dt * 0.9);
-		const spots = world.scene3(t, dt, ptr, fade * fade * (3 - 2 * fade), goal());
+		const spots = world.view(t, dt, ptr, fade * fade * (3 - 2 * fade), goal());
 		for (const [key, [px, py]] of Object.entries(spots) as [string, [number, number]][]) labels[key].style.transform = `translate(${(px * cw).toFixed(1)}px, ${(py * ch).toFixed(1)}px)`;
 	}
 	box.classList.add('live');
 	if (still) {
-		const draw = () => { fade = 1; world.depth = goal(); world.speed = 0; for (let i = 0; i < 6; i++) step(0.05); };
+		const draw = () => { fade = 1; world.ease(goal(), null); for (let i = 0; i < 6; i++) step(0.05); };
 		new ResizeObserver(draw).observe(box);
 		world.shared.rock.value.image ? draw() : THREE.DefaultLoadingManager.onLoad = draw;
 		return draw;

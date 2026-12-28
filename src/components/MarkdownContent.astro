@@ -1,6 +1,8 @@
 ---
 // Тело статьи: слева содержание в виде свечей (прочитанная горит, текущая наполняется, будущие пустые).
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import SectionList from './SectionList.astro';
+import { sectionOf } from '../lib/page-look';
 const { entry, headings } = Astro.locals.starlightRoute;
 const d = entry.data;
 const toc = !d.section ? [] : [
@@ -10,7 +12,7 @@ const toc = !d.section ? [] : [
 ];
 ---
 
-{!d.section ? <Default><slot /></Default> : (
+{sectionOf(entry.id) ? <SectionList /> : !d.section ? <Default><slot /></Default> : (
 	<div class="art">
 		<nav class="art-rail" aria-label="На этой странице">
 			<ol>

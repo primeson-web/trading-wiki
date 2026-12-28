@@ -84,7 +84,7 @@ function rockMap(gl) {
 }
 
 export default class World {
-	/** now: номер текущей фазы. Если задан, строится сцена «Где я сейчас», иначе путь по свечам. own: свои камни и свет (pit.js). */
+	/** now: номер текущей фазы. Если задан, строится сцена «Где я сейчас», иначе путь по свечам. own: свои камни и свет (stage.js). */
 	constructor(gl, low, now = -1, own = null) {
 		this.gl = gl; this.low = low; this.now = now; this.gap = phaseGap();
 		const SUN = this.end = own ? own.sun : now < 0 ? PATH_SUN : new T.Vector3(this.gap * 4 + 16, 13, -46);
@@ -106,7 +106,7 @@ export default class World {
 					// Пустая свеча: тёмное стекло и тонкий контур
 					vec3 a = D * .5 - abs(P); float e1 = max(min(a.x, a.y), min(max(a.x, a.y), a.z)), px = fwidth(e1) + .004; float ed = (1. - smoothstep(.015, .015 + px * 1.6, e1)) + exp(-e1 * 7.) * .12;
 					vec3 V = normalize(eye - W), n = normalize(N); float fr = pow(1. - max(dot(n, V), 0.), 3.), far = exp(-distance(W, sunP) * .02);
-					vec3 L = lamp - W; vec3 c = vec3(.007, .009, .015) + vec3(.03, .035, .055) * fr + vec3(.17, .17, .24) * ed * (.55 + 1.4 * m0) + vec3(1., .55, .25) * (far * .10 * (.3 + ed * 2.) + ed * .9 / (dot(L, L) + 3.));
+					vec3 L = lamp - W; vec3 c = max(-I.z, 0.) * (vec3(.42, .43, .56) * ed + vec3(.10, .11, .16) * fr) + vec3(.007, .009, .015) + vec3(.03, .035, .055) * fr + vec3(.17, .17, .24) * ed * (.55 + 1.4 * m0) + vec3(1., .55, .25) * (far * .10 * (.3 + ed * 2.) + ed * .9 / (dot(L, L) + 3.));
 					gl_FragColor = vec4(c, 1.); return; }
 				if (I.x > 1.5) { gl_FragColor = vec4(vec3(.004, .006, .010), 1.); return; }
 				vec3 n = normalize(N), b = pow(abs(n), vec3(5.)); b /= b.x + b.y + b.z; vec3 q = P + I.y * 37.; float big = D.x > .3 ? 1. : 0.;

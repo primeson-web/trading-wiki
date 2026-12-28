@@ -5,6 +5,7 @@ import Search from 'virtual:starlight/components/Search';
 import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
 import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 import { BRAND } from '../consts';
+import { ownLook } from '../lib/page-look';
 
 const { entry, sidebar } = Astro.locals.starlightRoute;
 type Item = StarlightRouteData['sidebar'][number];
@@ -16,7 +17,7 @@ const groups = sidebar.flatMap((i) => (i.type === 'link' ? [] : i.entries.some((
 const single = sidebar.filter((i): i is Link => i.type === 'link');
 ---
 
-{!entry.data.section ? <Default /> : (
+{!ownLook(entry) ? <Default /> : (
 	<div class="art-head">
 		<a class="art-logo" href="/">{BRAND}</a>
 		<nav aria-label="Разделы сайта">

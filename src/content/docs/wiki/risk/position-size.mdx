@@ -28,6 +28,7 @@ import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
 import PositionCalc from '../../../../components/PositionCalc.astro';
+import Scene from '../../../../components/Scene.astro';
 
 Размер позиции считают **от риска и стопа**, а не на глаз. Четыре шага:
 
@@ -39,6 +40,8 @@ import PositionCalc from '../../../../components/PositionCalc.astro';
 ## Зачем это знать
 
 Это единственный способ держать риск одинаковым при разных стопах. Подробнее о выборе процента в статье [Риск на сделку](/wiki/risk/risk-per-trade/).
+
+<Scene kind="size" />
 
 <Example title="Пример с EUR/USD">
 Баланс $5 000, риск 1% = $50. Стоп 20 пипсов. Пипс на 1 лот = $10.

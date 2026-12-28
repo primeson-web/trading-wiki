@@ -23,7 +23,7 @@ EMBED = {
 }
 
 # Живые сцены для статей: ставятся в текст руками
-SCENES = ['Pit']
+SCENES = ['Scene']
 
 DOCS = os.path.join(ROOT, 'src', 'content', 'docs')
 ARTS = A + B + C
@@ -58,7 +58,7 @@ def blocks(body):
     ```text            -> <Formula>: формула дробью
     - **Термин**: ...  -> <Terms>: термины колонками (если так начинается каждый пункт списка)
     <Example>          -> если внутри один короткий **результат**, он встаёт крупной цифрой
-    Вручную: <Example result="10%" label="просадка">, <Pit /> (яма и подъём, 3D).
+    Вручную: <Example result="10%" label="просадка">, <Scene kind="pit" /> (3D, виды в src/lib/scenes.ts).
     """
     used = [c for c in SCENES if f'<{c}' in body]
 

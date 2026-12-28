@@ -73,7 +73,8 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 ## Вид статей
 - Страницы с полем `section` получают свою шапку, меню «Все темы» и содержание свечами: `src/components/Header.astro`, `MarkdownContent.astro`, стили `src/styles/article.css`. Боковое меню Starlight для них выключено в `src/route-data.ts`.
 - Блоки собирает `tools/gen_articles.py` из обычной разметки: ```` ```text ```` становится формулой с дробью (`src/lib/formula.ts`), список, где каждый пункт начинается с `**Термин**:`, становится колонками терминов, единственный короткий `**результат**` внутри `<Example>` выносится крупно.
-- Вручную: `<Example result="10%" label="просадка от пика">`, `<Pit />` (3D-сцена просадки, `src/scripts/pit.js`).
+- Вручную: `<Example result="10%" label="просадка от пика">`, `<Scene kind="pit" />` (3D-сцена: `pit`, `size`, `series`, `margin`; расчёты и тексты в `src/lib/scenes.ts`, рисование в `src/scripts/stage.js`).
+- Страницы разделов (`/wiki/risk/`) рисует `src/components/SectionList.astro`: порядок, уровень, время и пройденные викторины.
 - Предмет в шапке статьи задаёт `src/lib/page-look.ts`. Фон плит: `python tools/slab.py`.
 
 ## Деплой: GitHub Pages

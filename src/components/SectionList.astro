@@ -1,0 +1,39 @@
+---
+// Страница раздела: статьи по порядку. Пройденная викторина зажигает свечу зелёным, следующая статья горит янтарём.
+import { getCollection } from 'astro:content';
+import { LEVEL, lookOf, minutesOf, sectionOf } from '../lib/page-look';
+import { SECTION_NAMES } from '../route-data';
+
+const { entry } = Astro.locals.starlightRoute, sec = sectionOf(entry.id)!;
+const list = (await getCollection('docs', (e) => e.data.section === sec)).sort((a, b) => (a.data.sidebar.order ?? 0) - (b.data.sidebar.order ?? 0));
+const others = Object.entries(SECTION_NAMES).filter(([k]) => k !== sec);
+---
+
+<div class="art art-section">
+	<p class="art-lead">{entry.data.description}</p>
+	<p class="art-count" data-total={list.length} hidden></p>
+	<ol class="art-list">
+		{list.map((e) => (
+			<li><a href={`/${e.id}/`} data-id={e.id}>
+				<i aria-hidden="true"></i>
+				<img src={`/obj/${lookOf(e.id, sec)}.webp`} width="720" height="720" alt="" loading="lazy" decoding="async" />
+				<div>
+					<b>{e.data.title}</b>
+					<p>{e.data.description}</p>
+					<small>{[e.data.level && LEVEL[e.data.level], `${minutesOf(e.body)} мин чтения`].filter(Boolean).join(', ')}<span class="art-state"></span></small>
+				</div>
+			</a></li>
+		))}
+	</ol>
+	<h2 id="other">Другие разделы</h2>
+	<ul class="art-other">{others.map(([k, name]) => <li><a href={`/wiki/${k}/`}>{name}</a></li>)}</ul>
+</div>
+
+<script>
+	import { quizDone } from '../lib/progress';
+	const done = quizDone(), links = [...document.querySelectorAll<HTMLAnchorElement>('.art-list a')], count = document.querySelector<HTMLElement>('.art-count');
+	const passed = links.filter((a) => a.dataset.id! in done);
+	passed.forEach((a) => { const [r, n] = done[a.dataset.id!]; a.dataset.done = ''; a.querySelector('.art-state')!.textContent = `, викторина ${r} из ${n}`; });
+	links.find((a) => !(a.dataset.id! in done))?.setAttribute('data-next', '');
+	if (count && passed.length) { count.hidden = false; count.textContent = passed.length === links.length ? 'Все викторины раздела пройдены.' : `Пройдено викторин: ${passed.length} из ${links.length}.`; }
+</script>

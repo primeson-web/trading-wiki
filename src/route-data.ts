@@ -1,4 +1,5 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
+import { ownLook } from './lib/page-look';
 
 export const SECTION_NAMES: Record<string, string> = {
 	basics: 'Основы рынка',
@@ -31,7 +32,7 @@ export const onRequest = defineRouteMiddleware((context) => {
 	head.push({ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } });
 	head.push({ tag: 'meta', attrs: { name: 'twitter:image', content: og } });
 
-	if (entry.data.section) {
+	if (ownLook(entry)) {
 		// У статей свой вид: меню открывается из шапки, содержание рисует MarkdownContent.astro
 		route.hasSidebar = false;
 		route.toc = undefined;
