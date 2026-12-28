@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { softboxes } from './softboxes.js';
 import { stoneMaps } from './atelier';
+import { warm } from './warm.js';
 
 const UP = new T.Color('#48b795'), DOWN = new T.Color('#ff5a3a'), CALM = new T.Color('#8d8aa6'), AMBER = '#ffab57';
 const TALL = 5.1, FOV = 24, NEWS_Y = 1.78, ZERO = 0, REACH = 1.02, DIST = TALL / 2 / Math.tan(FOV / 2 * Math.PI / 180);
@@ -78,15 +79,16 @@ export function marketScene(host, { lite = false, dpr = 1.5 } = {}) {
 			threads[i].geometry.dispose(); threads[i].geometry = new T.TubeGeometry(curve, 60, 0.014, 6);
 		});
 	}
+	let ready = false;
 	stoneMaps().then((tex) => {
 		Object.assign(rock, tex, { bumpScale: 2.4 }); rock.needsUpdate = true;
 		mats.forEach((m) => { for (const k in tex) { m[k] = tex[k].clone(); m[k].needsUpdate = true; } m.bumpScale = 2.4; m.needsUpdate = true; });
-	});
+	}).catch(() => {}).then(() => warm(R, [[scene, cam]])).then(() => { ready = true; });
 
 	const goalOf = (c) => c.goal;
 	/** Кадр через dt секунд */
 	function step(dt) {
-		size(); if (!W) return;
+		size(); if (!W || !ready) return;
 		t += dt; beat += dt;
 		const f = 1 - Math.exp(-dt * 4); mx += (px - mx) * f; my += (py - my) * f;
 		cam.position.set(mx * 0.55, 0.35 - my * 0.25, DIST); cam.lookAt(0, 0.06, 0);

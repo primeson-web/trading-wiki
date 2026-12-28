@@ -2,10 +2,10 @@
 // Холст переезжает в тот раздел, который сейчас на экране: видеокарта держит один контекст.
 import * as THREE from 'three';
 import World, { phaseGap } from './world.js';
-import { initialTier, reducedMotion } from './quality';
+import { initialTier, reducedMotion, touchy, tuner } from './quality';
 
 type Cols = [number, number, number];
-type Stage = { el: HTMLElement; box: HTMLElement; world?: InstanceType<typeof World>; now: number; seen: boolean };
+type Stage = { el: HTMLElement; box: HTMLElement; world?: InstanceType<typeof World>; now: number; seen: boolean; ready?: boolean };
 
 export function initJourney(section: HTMLElement, canvas: HTMLCanvasElement, path?: HTMLElement | null) {
 	const low = initialTier() === 'low', still = reducedMotion();
@@ -17,6 +17,7 @@ export function initJourney(section: HTMLElement, canvas: HTMLCanvasElement, pat
 	let cur = stages[0];
 	cur.world = new World(gl, low);
 	let dpr = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), t = 0, last = 0, fade = 0, W = 0, H = 0, run = 0;
+	const sharp = dpr, phone = touchy();
 
 	const ptr = { x: 0.6, y: 0.45, a: new THREE.Vector2(0.6, 0.45), b: new THREE.Vector2(0.6, 0.45), moved: false, auto: true }, user = { x: 0.5, y: 0.5, at: -99 };
 	const read = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); user.x = (e.clientX - r.left) / r.width; user.y = 1 - (e.clientY - r.top) / r.height; user.at = t; };
@@ -42,8 +43,12 @@ export function initJourney(section: HTMLElement, canvas: HTMLCanvasElement, pat
 	};
 	const take = (s: Stage) => {
 		if (s === cur) return;
-		cur.world?.rest(); cur = s; s.box.append(canvas); s.world ??= new World(gl, low, s.now); W = H = 0; fade = 0;
+		cur.world?.rest(); cur = s; s.box.append(canvas); W = H = 0; fade = 0; if (!s.world) { s.world = new World(gl, low, s.now); prepare(s); }
 	};
+
+	/** Шейдеры собираются в фоне, сцена проявляется, когда они готовы */
+	function prepare(s: Stage) { if (still) s.ready = true; else s.world!.warm().catch(() => {}).then(() => { s.ready = true; }); }
+	prepare(cur);
 
 	function step(dt: number) {
 		t += dt;
@@ -65,19 +70,22 @@ export function initJourney(section: HTMLElement, canvas: HTMLCanvasElement, pat
 		draw(); const see = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { take(stages.find((s) => s.el === e.target)!); later(); } }); stages.forEach((s) => see.observe(s.el)); addEventListener('scroll', later, { passive: true }); addEventListener('resize', later);
 		return;
 	}
-	let pace = 1 / 60, tries = 0, before = 0, slow = 0, n = 0;
+	let pace = 1 / 60, prev = 0, moved = performance.now();
+	const tune = tuner((k) => { dpr = sharp * k; }), stir = () => { moved = performance.now(); };
+	for (const e of ['scroll', 'pointerdown', 'pointermove']) addEventListener(e, stir, { passive: true });
 	function loop(ms: number) {
 		run = requestAnimationFrame(loop);
+		if (!cur.ready) { last = prev = moved = ms; return; }
 		const raw = (ms - last) / 1000; last = ms;
-		if (raw < 0.5) pace += (Math.min(0.05, raw) - pace) * 0.2; // одиночный медленный кадр не даёт рывка
-		// Медленно: рисуем мельче, но не больше трёх раз и только пока это помогает
-		if (raw < 0.5 && t > 2 && tries < 3) {
-			slow += raw;
-			if (++n === 60) { const avg = slow / n; if (avg > 0.022) { if (before && avg > before * 0.92) tries = 3; else { before = avg; tries++; dpr *= 0.8; } } slow = n = 0; }
-		}
+		// Страницу не трогают: телефону хватает 30 кадров, туман и пепел движутся медленно
+		const calm = phone && ms - moved > 2500;
+		if (calm && ms - prev < 28) return;
+		if (!calm) tune(raw);
+		const dt = (ms - prev) / 1000; prev = ms;
+		if (dt < 0.5) pace += (Math.min(0.05, dt) - pace) * 0.2; // одиночный медленный кадр не даёт рывка
 		step(Math.max(0.001, pace));
 	}
-	const sync = () => { cancelAnimationFrame(run); if (stages.some((s) => s.seen) && !document.hidden) { last = performance.now(); run = requestAnimationFrame(loop); } };
+	const sync = () => { cancelAnimationFrame(run); if (stages.some((s) => s.seen) && !document.hidden) { last = prev = performance.now(); run = requestAnimationFrame(loop); } };
 	const io = new IntersectionObserver((es) => { for (const e of es) { const s = stages.find((x) => x.el === e.target)!; s.seen = e.isIntersecting; if (s.seen) take(s); } sync(); }, { rootMargin: '120px' });
 	stages.forEach((s) => io.observe(s.el));
 	document.addEventListener('visibilitychange', sync);

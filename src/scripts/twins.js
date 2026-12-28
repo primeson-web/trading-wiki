@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { rt, u, seeded, HASH, Film } from './passes.js';
 import { Walker } from './walker.js';
+import { upload, warm } from './warm.js';
 import rockUrl from '../data/rock.webp?url';
 
 const STEP = 1.3, WIDE = 0.86, BACK = -4.4, MIN = 0.45, FOV = 34;
@@ -72,6 +73,8 @@ export default class Twins {
 		const pts = new T.Points(pg, this.ash); pts.frustumCulled = false; this.scene.add(pts);
 		this.film = new Film({ bloom: 0.7, cut: 0.75, grain: 0.045, vig: 0.7, expo: 1.35, lift: [0.010, 0.012, 0.019] });
 	}
+	/** Собрать шейдеры в фоне до первого кадра */
+	async warm() { await warm(this.gl, [[this.scene, this.cam], ...this.film.jobs]); await upload(this.gl, this.rock, this.ready); }
 	resize(w, h) {
 		w = Math.round(w * this.dpr); h = Math.round(h * this.dpr); if (w === this.w && h === this.h) return;
 		this.w = w; this.h = h; this.gl.setSize(w, h, false); this.a?.dispose(); this.a = rt(w, h, { depthBuffer: true, samples: 4 });

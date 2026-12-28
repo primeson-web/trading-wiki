@@ -1,7 +1,7 @@
 // Запуск сцены в статье: рисует, пока блок на экране, и ставит подписи к камням.
 import * as THREE from 'three';
 import Stage from './stage.js';
-import { initialTier, reducedMotion } from './quality';
+import { initialTier, reducedMotion, touchy, tuner } from './quality';
 
 type Goal = Record<string, number | number[]>;
 
@@ -11,8 +11,8 @@ export function runStage(kind: string, box: HTMLElement, labels: Record<string, 
 	gl.autoClear = false;
 	gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 	const world = new Stage(gl, low, kind);
-	box.prepend(canvas);
-	let dpr = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), t = 0, last = 0, fade = 0, W = 0, H = 0, run = 0, seen = false, slow = 0, n = 0, cuts = 0;
+	let dpr = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5), t = 0, last = 0, fade = 0, W = 0, H = 0, run = 0, seen = false, ready = false, prev = 0, moved = 0;
+	const sharp = dpr, phone = touchy(), tune = tuner((k) => { dpr = sharp * k; }), stir = () => { moved = performance.now(); };
 	const ptr = { x: 0.6, y: 0.5, a: new THREE.Vector2(0.6, 0.5), b: new THREE.Vector2(0.6, 0.5), moved: false, auto: true }, user = { x: 0.5, y: 0.5, at: -99 };
 	box.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); user.x = (e.clientX - r.left) / r.width; user.y = 1 - (e.clientY - r.top) / r.height; user.at = t; }, { passive: true });
 
@@ -28,8 +28,8 @@ export function runStage(kind: string, box: HTMLElement, labels: Record<string, 
 		const spots = world.view(t, dt, ptr, fade * fade * (3 - 2 * fade), goal());
 		for (const [key, [px, py]] of Object.entries(spots) as [string, [number, number]][]) labels[key].style.transform = `translate(${(px * cw).toFixed(1)}px, ${(py * ch).toFixed(1)}px)`;
 	}
-	box.classList.add('live');
 	if (still) {
+		box.prepend(canvas); box.classList.add('live');
 		const draw = () => { fade = 1; world.ease(goal(), null); for (let i = 0; i < 6; i++) step(0.05); };
 		new ResizeObserver(draw).observe(box);
 		world.shared.rock.value.image ? draw() : THREE.DefaultLoadingManager.onLoad = draw;
@@ -38,12 +38,18 @@ export function runStage(kind: string, box: HTMLElement, labels: Record<string, 
 	function loop(ms: number) {
 		run = requestAnimationFrame(loop);
 		const raw = (ms - last) / 1000; last = ms;
-		// Медленно: рисуем мельче, но не больше трёх раз
-		if (raw < 0.5 && t > 1.5 && cuts < 3) { slow += raw; if (++n === 60) { if (slow / n > 0.022) { dpr *= 0.8; cuts++; } slow = n = 0; } }
-		step(Math.min(0.05, Math.max(0.001, raw)));
+		// Страницу не трогают и камни встали на место: телефону хватает 30 кадров
+		const calm = phone && ms - moved > 2500;
+		if (calm && ms - prev < 28) return;
+		if (!calm) tune(raw);
+		const dt = (ms - prev) / 1000; prev = ms;
+		step(Math.min(0.05, Math.max(0.001, dt)));
 	}
-	const sync = () => { cancelAnimationFrame(run); if (seen && !document.hidden) { last = performance.now(); run = requestAnimationFrame(loop); } };
+	const sync = () => { cancelAnimationFrame(run); if (ready && seen && !document.hidden) { last = prev = moved = performance.now(); run = requestAnimationFrame(loop); } };
 	new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; sync(); }, { rootMargin: '60px' }).observe(box);
 	document.addEventListener('visibilitychange', sync);
-	return () => {};
+	for (const e of ['scroll', 'pointerdown', 'pointermove', 'input']) addEventListener(e, stir, { passive: true });
+	// Пока шейдеры собираются в фоне, на месте сцены остаются цифры и подписи
+	world.warm().then(() => { box.prepend(canvas); box.classList.add('live'); ready = true; sync(); }).catch(() => box.parentElement?.classList.add('flat'));
+	return stir;
 }

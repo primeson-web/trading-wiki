@@ -28,6 +28,12 @@ export class Fluid {
 		this.quad.frustumCulled = false;
 		this.scene.add(this.quad);
 	}
+	/** Что собрать до первого кадра (warm.js) */
+	get jobs(): [THREE.Scene, THREE.Camera][] {
+		const all = new THREE.Scene();
+		for (const m of [this.advect, this.splat, this.diverge, this.jacobi, this.project]) all.add(new THREE.Mesh(this.quad.geometry, m));
+		return [[all, this.cam]];
+	}
 	get mask() { return this.dye[0].texture; }
 	resize(asp: number) {
 		[...this.vel, ...this.dye, ...this.prs, ...(this.div ? [this.div] : [])].forEach((t) => t.dispose());

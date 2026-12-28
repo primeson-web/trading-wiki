@@ -68,8 +68,9 @@ const topics = Object.fromEntries(TASKS.map((t) => [t.id, { name: TOPICS[t.topic
 
 <script>
 	import { candles, cleanName, daysBetween, FORGET, keep, KEY, LEVELS, mrz, passport, progress, reviews, saved, steps, type Article, type Plan, type Section, type Stamp } from '../lib/passport';
-	import { card, climb, fit, fonts, guilloche, portrait, stampAt } from '../scripts/passport-art';
+	import { card, climb, fit, fonts, guilloche, livePortrait, stampAt } from '../scripts/passport-art';
 	import { reducedMotion } from '../scripts/quality';
+	import { breathe } from '../scripts/warm.js';
 	const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 	const root = document.querySelector<HTMLElement>('[data-passport]')!;
 	const { articles, sections, tools, plan } = JSON.parse(root.dataset.passport!) as { articles: Article[]; sections: Section[]; tools: string[]; plan: Plan };
@@ -135,13 +136,15 @@ const topics = Object.fromEntries(TASKS.map((t) => [t.id, { name: TOPICS[t.topic
 
 	const net = [...root.querySelectorAll<HTMLCanvasElement>('.pp-net')], photo = root.querySelector<HTMLCanvasElement>('.pp-photo')!, chart = root.querySelector<HTMLCanvasElement>('.pp-climb')!;
 	const days = candles(me.days), open0 = p.stamps.filter((s) => !s.date), first = open0.filter((s) => s.have && articles.some((a) => a.section === s.id)).sort((a, b) => a.need - a.have - (b.need - b.have))[0] ?? open0[0] ?? p.stamps[0];
-	let pc: CanvasRenderingContext2D | null = null;
-	const pose = (t: number) => { if (pc) portrait(pc, photo.clientWidth, photo.clientHeight, p.level.n, t); };
-	function paint() {
-		net.forEach((cv, i) => { const w = cv.clientWidth, h = cv.clientHeight; if (w) guilloche(fit(cv, w, h), w, h, i > 1 ? 1 : 0); });
-		pc = fit(photo, photo.clientWidth, photo.clientHeight); pose(0);
+	let pose = (_: number) => {};
+	/** По одному рисунку за шаг, чтобы страница успевала ответить на палец */
+	async function paint() {
+		const at = width, late = async () => { await breathe(); return at !== width; };
+		const pw = photo.clientWidth, ph = photo.clientHeight; pose = livePortrait(fit(photo, pw, ph), pw, ph, p.level.n); pose(0);
+		if (await late()) return;
 		climb(fit(chart, chart.clientWidth, chart.clientHeight), chart.clientWidth, chart.clientHeight, days, p.next?.from ?? p.points);
-		root.querySelectorAll<HTMLCanvasElement>('.pp-visas li canvas').forEach((cv, i) => { const w = cv.clientWidth; if (w) stampAt(fit(cv, w, w), p.stamps[i], w / 2, w / 2, w / 2.4); });
+		for (const [i, cv] of net.entries()) { if (await late()) return; const w = cv.clientWidth, h = cv.clientHeight; if (w) guilloche(fit(cv, w, h), w, h, i > 1 ? 1 : 0); }
+		for (const [i, cv] of [...root.querySelectorAll<HTMLCanvasElement>('.pp-visas li canvas')].entries()) { if (i % 3 === 0 && await late()) return; const w = cv.clientWidth; if (w) stampAt(fit(cv, w, w), p.stamps[i], w / 2, w / 2, w / 2.4); }
 	}
 	const book = root.querySelector<HTMLElement>('.pp-book')!, stage = root.querySelector<HTMLElement>('.pp-stage')!, tilt = root.querySelector<HTMLElement>('.pp-tilt')!;
 	let width = 0;

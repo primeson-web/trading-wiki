@@ -172,9 +172,9 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 </style>
 
 <script>
-	import { batches, hundred, many, series, typical, TRADES, type End, type Fate, type Habit, type Habits, type Limits, type Many, type Series, type System, type Way } from '../lib/habits';
+	import { batches, hundred, series, typical, TRADES, type End, type Fate, type Habit, type Habits, type Limits, type Many, type Series, type System, type Way } from '../lib/habits';
 	import { remember } from '../lib/fields';
-	import { fpsGuard, initialTier, maxDpr, reducedMotion } from '../scripts/quality';
+	import { tuner, initialTier, maxDpr, reducedMotion } from '../scripts/quality';
 
 	const IDS: Habit[] = ['stop', 'lot', 'early', 'revenge'];
 	const FATES: Fate[] = ['pass', 'open', 'total', 'daily'];
@@ -213,19 +213,24 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 
 		/* ---------- тяжёлый счёт по кусочкам, чтобы страница не замирала ---------- */
 		const cache = new Map<string, Many>();
-		const keyOf = (h: Habits, w: Way) => JSON.stringify([sys, limits, h, w]);
+		const keyOf = (h: Habits, w: Way, n = 1000) => JSON.stringify([sys, limits, h, w, n]);
 		let ticket = 0;
-		async function later(jobs: { h: Habits; w: Way; done: (m: Many) => void }[], end: () => void) {
+		interface Job { h: Habits; w: Way; n?: number; done: (m: Many) => void }
+		let counted = () => {};
+		const firstCount = new Promise<void>((ok) => { counted = ok; });
+		async function later(jobs: Job[], end: () => void) {
 			const mine = ++ticket;
 			for (const j of jobs) {
-				const k = keyOf(j.h, j.w);
+				const k = keyOf(j.h, j.w, j.n);
 				let m = cache.get(k);
 				if (!m) {
-					const g = batches(sys, j.h, j.w, limits);
+					const g = batches(sys, j.h, j.w, limits, j.n);
 					for (;;) {
 						await new Promise((ok) => setTimeout(ok));
 						if (mine !== ticket) return;
-						const x = g.next();
+						// Считаем не дольше восьми миллисекунд подряд, потом страница рисует кадр
+						const from = performance.now(); let x = g.next();
+						while (!x.done && performance.now() - from < 8) x = g.next();
 						if (x.done) { m = x.value; break; }
 					}
 					if (cache.size > 200) cache.clear();
@@ -238,9 +243,11 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 
 		/* ---------- график ---------- */
 		let from: { plan: Float64Array; got: Float64Array } | null = null; // откуда плавно переходят линии
-		let phase = 1, raf = 0, plotW = 1;
+		let phase = 1, raf = 0, plotW = 1, W = 0, H = 0, face = '';
+		/** Размер читаем только при смене ширины: иначе каждый кадр заново считает вёрстку */
+		const measure = () => { W = canvas.clientWidth; H = canvas.clientHeight; face ||= getComputedStyle(root).fontFamily; };
 		function draw() {
-			const W = canvas.clientWidth, H = canvas.clientHeight;
+			if (!W) measure();
 			if (!W || !shown) return;
 			const dpr = Math.min(devicePixelRatio || 1, 2);
 			if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -253,7 +260,7 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 			const on = active().length > 0 || !!way.guard, floor = 1 - limits.total;
 			let lo = Math.min(1, ...plan, ...got), hi = Math.max(1, ...plan, ...got);
 			const pad = Math.max((hi - lo) * 0.1, 0.01); lo = Math.max(0, lo - pad); hi += pad;
-			c.font = `12px ${getComputedStyle(root).fontFamily}`;
+			c.font = `12px ${face}`;
 			const ends = [cash(plan[TRADES]), cash(got[TRADES])];
 			const strip = Math.max(34, H * 0.2), L = 2, R = Math.max(...ends.map((s) => c.measureText(s).width)) + 14, B = 18, T = 8;
 			const bottom = H - strip - B;
@@ -355,8 +362,9 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 				const tier = initialTier(), cv = stage.querySelector('canvas')!;
 				const s = new Twins(cv, tier === 'low', maxDpr(tier));
 				if (!(await s.ready)) throw new Error('no texture');
+				await Promise.all([s.warm(), firstCount]);
 				scene = s;
-				guard = fpsGuard(() => { s.dpr = Math.max(0.7, s.dpr * 0.65); });
+				const sharp = s.dpr; guard = tuner((k) => { s.dpr = sharp * k; });
 				cv.addEventListener('webglcontextlost', () => { scene = null; stage.classList.remove('live'); });
 				feed(true);
 				stage.classList.add('live');
@@ -384,7 +392,7 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 			if (n >= TRADES) return stop(null);
 			if (n !== pick) { pick = n; read(); if (phase === 1) draw(); }
 		}
-		playBtn.addEventListener('click', () => (playing ? stop() : play()));
+		playBtn.addEventListener('click', () => { if (shown) playing ? stop() : play(); });
 
 		/* ---------- тексты ---------- */
 		function read() {
@@ -491,7 +499,6 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 			o('w').textContent = `${v('w')}%`; o('rr').textContent = inR(sys.rr); o('risk').textContent = `${num(v('risk'))}%`; o('cost').textContent = `${num(sys.cost)}R`; o('day').textContent = `${v('day')}`;
 			for (const k of ['goal', 'daily', 'total']) o(k).textContent = `${v(k)}%`;
 			const key = JSON.stringify(sys);
-			if (key !== sysKey) { sysKey = key; index = typical(IDS.map((id) => many(sys, solo[id], {}, limits, 300))); usual = true; }
 			habits = {};
 			for (const id of IDS) {
 				const on = field(`${id}On`).value === '1', row = root.querySelector(`[data-strength=${id}]`) as HTMLElement;
@@ -506,24 +513,28 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 			root.querySelector('[data-toggle=guard]')!.setAttribute('aria-pressed', String(!!way.guard));
 			if (again) { index = (index + 1 + Math.floor(Math.random() * 998)) % 1000; usual = false; }
 
-			const k = keyOf(habits, way);
-			all = cache.get(k) ?? many(sys, habits, way, limits); cache.set(k, all);
-			const s = series(sys, habits, index, way, limits);
-			// Первый показ: обе линии стартуют с плана и расходятся на глазах
-			from = shown ? { plan: shown.plan, got: shown.got } : { plan: s.plan, got: s.plan };
-			shown = s;
-			totals(); facts(); read(); crowds(); animate(); feed();
+			// Сначала то, что видно сразу, потом всё остальное. Новое движение ползунка отменяет старый счёт
+			const runs: Many[] = [], first: Job[] = key === sysKey ? [] : IDS.map((id) => ({ h: solo[id], w: {}, n: 300, done: (m: Many) => { runs.push(m); } }));
+			first.push({ h: habits, w: way, done: (m) => { all = m; } });
+			later(first, () => {
+				if (runs.length) { sysKey = key; index = typical(runs); usual = true; }
+				const s = series(sys, habits, index, way, limits);
+				// Первый показ: обе линии стартуют с плана и расходятся на глазах
+				from = shown ? { plan: shown.plan, got: shown.got } : { plan: s.plan, got: s.plan };
+				shown = s;
+				totals(); facts(); read(); crowds(); animate(); feed(); counted();
 
-			// Цена каждой привычки отдельно и советы досчитываются следом
-			const fixes: Fix[] = [];
-			const jobs: { h: Habits; w: Way; done: (m: Many) => void }[] = IDS.map((id) => ({ h: solo[id], w: { ...way, guard: false }, done: (m: Many) => { o(`solo-${id}`).textContent = `обычно ${diff(less(m.got.usual, m.plan.usual))}`; } }));
-			if (on.length) {
-				if (on.length > 1) for (const id of on) { const h = { ...habits }; delete h[id]; jobs.push({ h, w: way, done: (m) => fixes.push({ name: NAMES[id], m, apply: () => fire(field(`${id}On`), '0') }) }); }
-				const half = Math.max(10, Math.round(v('slip') / 20) * 10);
-				if (half < v('slip')) jobs.push({ h: habits, w: { ...way, slip: half / 100 }, done: (m) => fixes.push({ name: 'Срываться вдвое реже', m, apply: () => fire(field('slip'), String(half)) }) });
-				if (!way.guard) jobs.push({ h: habits, w: { ...way, guard: true }, done: (m) => fixes.push({ name: 'Закрывать терминал после двух убытков за день', m, apply: () => fire(field('guardOn'), '1') }) });
-			}
-			later(jobs, () => advice(fixes));
+				// Цена каждой привычки отдельно и советы досчитываются следом
+				const fixes: Fix[] = [];
+				const jobs: Job[] = IDS.map((id) => ({ h: solo[id], w: { ...way, guard: false }, done: (m: Many) => { o(`solo-${id}`).textContent = `обычно ${diff(less(m.got.usual, m.plan.usual))}`; } }));
+				if (on.length) {
+					if (on.length > 1) for (const id of on) { const h = { ...habits }; delete h[id]; jobs.push({ h, w: way, done: (m) => fixes.push({ name: NAMES[id], m, apply: () => fire(field(`${id}On`), '0') }) }); }
+					const half = Math.max(10, Math.round(v('slip') / 20) * 10);
+					if (half < v('slip')) jobs.push({ h: habits, w: { ...way, slip: half / 100 }, done: (m) => fixes.push({ name: 'Срываться вдвое реже', m, apply: () => fire(field('slip'), String(half)) }) });
+					if (!way.guard) jobs.push({ h: habits, w: { ...way, guard: true }, done: (m) => fixes.push({ name: 'Закрывать терминал после двух убытков за день', m, apply: () => fire(field('guardOn'), '1') }) });
+				}
+				later(jobs, () => advice(fixes));
+			});
 		}
 
 		let wait = 0;
@@ -537,6 +548,7 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 		root.querySelector('[data-act=next]')!.addEventListener('click', () => { stop(null); pick = null; update(true); });
 
 		const choose = (n: number | null) => {
+			if (!shown) return;
 			ran = true;
 			const p = n === null ? null : Math.max(0, Math.min(TRADES - 1, n));
 			if (playing) { if (p === null) return; stop(p); }
@@ -556,7 +568,7 @@ const fates = [['pass', 'взяли цель'], ['open', 'не успели'], [
 		});
 		canvas.addEventListener('blur', () => choose(null));
 
-		new ResizeObserver(() => { if (phase === 1) draw(); if (calm) still(); }).observe(canvas);
+		new ResizeObserver(() => { measure(); if (phase === 1) draw(); if (calm) still(); }).observe(canvas);
 		update();
 	});
 </script>

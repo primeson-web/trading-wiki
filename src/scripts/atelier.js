@@ -3,19 +3,24 @@
 import * as T from 'three';
 import { BUILD } from './objects.js';
 import { softboxes } from './softboxes.js';
-import rockUrl from '../data/rock.webp?url';
+import { breathe, warm } from './warm.js';
+import { tuner } from './quality';
+import rockUrl from '../data/rock-512.webp?url';
 
 const Q = Math.PI / 2, FOV = Math.tan(12 * Math.PI / 180), FIT = 1.74, BLEED = 0.14, K = 1 + 2 * BLEED;
 export const FLOOR = -1.12;
 
-function studio() {
+/** Мастерская собирается по шагам: между yield страница успевает ответить на палец */
+function* studio() {
 	const R = new T.WebGLRenderer({ antialias: true, alpha: true }), lite = matchMedia('(max-width:760px)').matches || matchMedia('(pointer:coarse)').matches;
 	R.setPixelRatio(1);
 	R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.12;
 	R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
 	const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 0.1, 60);
 
+	yield;
 	scene.environment = softboxes(R);
+	yield;
 	const key = new T.DirectionalLight('#fff4e6', 1.7), la = new T.PointLight('#8fa6e0', 12, 9, 2), lb = new T.PointLight('#ffa458', 14, 9, 2);
 	key.position.set(-2.5, 5, 5); la.position.set(-3, 0.4, 1.6); lb.position.set(3, -0.8, 1.8);
 	key.castShadow = true; key.shadow.mapSize.setScalar(lite ? 768 : 1024);
@@ -74,6 +79,7 @@ function studio() {
 	/** Свеча графика: тело высотой h и тени */
 	S.candle = (p, color, h, w = 0.24, up = 0.14, down = 0.14, x = 0, y = 0, z = 0) => { const g = S.group(p, x, y, z); S.mesh(g, S.slab(w, h, Math.min(0.05, w / 3), w, 0.02), color); S.mesh(g, S.rod(w * 0.09, h + up + down), metal, 0, (up - down) / 2); return g; };
 
+	yield;
 	// Общая подставка: барабан из того же камня с трещинами, что и свечи первого экрана
 	const ped = S.group(scene, 0, FLOOR), r = 1.3, h = 0.4, n = lite ? 90 : 160;
 	const side = S.lathe([[1.06, -h], [r - 0.12, -h + 0.02], [r - 0.05, -h + 0.09], ...Array.from({ length: 7 }, (_, i) => [r, -h + 0.13 + i * (h - 0.22) / 6]), [r - 0.03, -0.04], [r - 0.09, 0]], n), P = side.attributes.position;
@@ -91,13 +97,27 @@ function studio() {
 }
 
 /** Из карты камня (R трещины, G рельеф, B оттенок) получаем цвет, рельеф и свечение */
-export async function stoneMaps() {
+let maps = null;
+export const stoneMaps = () => (maps ??= readStone());
+async function readStone() {
 	const img = new Image(); img.src = rockUrl; await img.decode();
 	const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
 	const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N);
 	const src = x.getImageData(0, 0, N, N).data;
-	const tex = (f, srgb) => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N); for (let i = 0; i < src.length; i += 4) { const [a, b, e] = f(src[i] / 255, src[i + 1] / 255, src[i + 2] / 255); d.data[i] = a * 255; d.data[i + 1] = b * 255; d.data[i + 2] = e * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
-	return { map: tex((r, g, b) => { const v = (0.1 + 0.2 * g + 0.12 * b) * (1 - r * 0.6); return [v, v * 0.96, v * 1.08]; }, true), bumpMap: tex((r, g) => [g, g, g]), emissiveMap: tex((r) => { const v = r ** 1.6; return [v, v, v]; }) };
+	const tex = async (fill, srgb) => {
+		await breathe();
+		const c = document.createElement('canvas'); c.width = c.height = N;
+		const g = c.getContext('2d'), d = g.createImageData(N, N), o = d.data;
+		for (let i = 0; i < o.length; i += 4) { fill(o, i, src[i], src[i + 1], src[i + 2]); o[i + 3] = 255; }
+		g.putImageData(d, 0, 0);
+		const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t;
+	};
+	const heat = Uint8Array.from({ length: 256 }, (_, r) => Math.round((r / 255) ** 1.6 * 255));
+	return {
+		map: await tex((o, i, r, g, b) => { const v = (25.5 + 0.2 * g + 0.12 * b) * (1 - r * 0.6 / 255); o[i] = v; o[i + 1] = v * 0.96; o[i + 2] = v * 1.08; }, true),
+		bumpMap: await tex((o, i, r, g) => { o[i] = o[i + 1] = o[i + 2] = g; }),
+		emissiveMap: await tex((o, i, r) => { o[i] = o[i + 1] = o[i + 2] = heat[r]; }),
+	};
 }
 
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -105,7 +125,7 @@ let S = null;
 const made = new Map(), dir = new T.Vector3();
 /** Предмет строится один раз и доводится до выразительного момента rest */
 function make(name) {
-	S ??= studio();
+	if (!S) { const g = studio(); let x; do x = g.next(); while (!x.done); S = x.value; }
 	if (made.has(name)) return made.get(name);
 	const g = S.group(S.rig), b = { g, dir: [0.3, 0.32, 1], at: -0.22, rest: 0, ...BUILD[name](S, g) };
 	for (let t = 0; t < b.rest; t += 1 / 30) b.tick(t, 1 / 30);
@@ -170,21 +190,31 @@ export function initObjects(els) {
 		return it;
 	});
 	const of = (el) => items.find((x) => x.el === el);
-	let dpr = Math.min(devicePixelRatio || 1, 2), raf = 0, last = 0, n = 0, slow = 0;
+	const sharp = Math.min(devicePixelRatio || 1, 2), tune = tuner((k) => { dpr = Math.max(1, sharp * k); items.forEach((x) => x.b && fit(x)); });
+	let dpr = sharp, raf = 0, last = 0, n = 0, busy = false;
 	const fit = (it) => { const px = Math.round(it.el.clientWidth * K * dpr); if (px && it.cv.width !== px) it.cv.width = it.cv.height = px; };
-	function start(it) {
-		it.b = make(it.el.dataset.obj); it.t = it.b.rest; fit(it); paint(it);
-		it.el.append(it.cv); it.el.classList.add('live');
+	/** Предмет готовится по шагам, до первого кадра на его месте картинка */
+	async function start(it) {
+		busy = true;
+		try {
+			if (!S) { const g = studio(); let x; do { await breathe(); x = g.next(); } while (!x.done); S = x.value; }
+			await S.ready.catch(() => {});
+			await breathe(); const b = make(it.el.dataset.obj);
+			await breathe(); await warm(S.R, [[S.scene, S.cam]]);
+			it.b = b; it.t = b.rest; it.acc = 0; fit(it); paint(it);
+			it.el.append(it.cv); it.el.classList.add('live');
+		} catch { it.b = null; it.off = true; } // остаётся картинка
+		busy = false; wake();
 	}
 	function frame(now) {
 		raf = 0;
-		const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0.016)), vis = items.filter((x) => x.seen);
+		const raw = (now - last) / 1000 || 0.016, dt = Math.max(0, Math.min(0.05, raw)), vis = items.filter((x) => x.seen);
 		last = now; n++;
 		for (const it of vis) {
 			it.acc += dt;
 			// Рядом много предметов: рисуем через кадр
 			if (vis.length > 2 && (it.i + n) % 2) continue;
-			if (!it.b) { start(it); break; }
+			if (!it.b) { if (!busy && !it.off) start(it); continue; }
 			const d = it.acc, f = 1 - Math.exp(-d * 5), r = it.el.getBoundingClientRect(); it.acc = 0; 
 			it.boost *= Math.exp(-d * 1.3); it.dt = d * (1 + it.boost * 2.5); it.t += it.dt; it.come = Math.min(1, it.come + d / 1.3); it.hop = Math.max(0, Math.sin(Math.min(1, (1 - it.boost) * 3.2) * Math.PI)) * (it.boost > 0.6 ? 1 : 0);
 			if (!it.held) { it.yaw += it.yv * d; it.yv *= Math.exp(-d * 2); it.yaw = Math.abs(it.yaw) > Math.PI ? it.yaw - Math.sign(it.yaw) * 2 * Math.PI : it.yaw; it.yaw *= Math.exp(-d * 0.6); }
@@ -193,11 +223,10 @@ export function initObjects(els) {
 			it.mx += (turn - it.mx) * f; it.my += (it.py - it.my) * f;
 			paint(it);
 		}
-		slow = slow * 0.95 + dt * 0.05;
-		if (n > 80 && slow > 0.026 && dpr > 1) { dpr = Math.max(1, dpr * 0.8); items.forEach((x) => x.b && fit(x)); n = slow = 0; }
+		if (!busy) tune(raw);
 		wake();
 	}
-	function wake() { if (!raf && !document.hidden && items.some((x) => x.seen)) { if (performance.now() - last > 200) last = performance.now(); raf = requestAnimationFrame(frame); } }
+	function wake() { if (!raf && !document.hidden && items.some((x) => x.seen && (x.b || !busy && !x.off))) { if (performance.now() - last > 200) last = performance.now(); raf = requestAnimationFrame(frame); } }
 	if (calm) return;
 	const near = new IntersectionObserver((es) => { for (const e of es) of(e.target).seen = e.isIntersecting; wake(); }, { rootMargin: '60px' });
 	items.forEach((x) => near.observe(x.el));
