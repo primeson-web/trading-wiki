@@ -1,0 +1,20 @@
+---
+// Формула крупным набором. Делением занимается src/lib/formula.ts.
+import { parseFormula } from '../lib/formula';
+interface Props { text: string }
+const lines = Astro.props.text.split('\n').filter((l) => l.trim()).map(parseFormula);
+---
+
+<div class="art-formula not-content">
+	{lines.map(({ name, parts }) => (
+		<p>
+			{name && <span class="art-f-name">{name}</span>}
+			<span class="art-f-body">
+				{name && <span>=</span>}
+				{parts.map((p) => typeof p === 'string'
+					? <span>{p}</span>
+					: <span class="art-frac"><span>{p.top}</span><span class="art-sr"> / </span><span>{p.bottom}</span></span>)}
+			</span>
+		</p>
+	))}
+</div>

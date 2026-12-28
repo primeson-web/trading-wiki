@@ -70,6 +70,12 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - График дня: рынок задаёт дата (`dailyOf` в `survive.ts`). Смена порядка `main` в `instruments.ts` меняет график дня.
 - `npm run check:game` проверяет, что график не подглядывает в будущее, случайный вход не даёт преимущества, а новости стоят в свою минуту. Идёт пару минут, можно по частям: `npm run check:game -- EURUSD XAUUSD`.
 
+## Вид статей
+- Страницы с полем `section` получают свою шапку, меню «Все темы» и содержание свечами: `src/components/Header.astro`, `MarkdownContent.astro`, стили `src/styles/article.css`. Боковое меню Starlight для них выключено в `src/route-data.ts`.
+- Блоки собирает `tools/gen_articles.py` из обычной разметки: ```` ```text ```` становится формулой с дробью (`src/lib/formula.ts`), список, где каждый пункт начинается с `**Термин**:`, становится колонками терминов, единственный короткий `**результат**` внутри `<Example>` выносится крупно.
+- Вручную: `<Example result="10%" label="просадка от пика">`, `<Pit />` (3D-сцена просадки, `src/scripts/pit.js`).
+- Предмет в шапке статьи задаёт `src/lib/page-look.ts`. Фон плит: `python tools/slab.py`.
+
 ## Деплой: GitHub Pages
 - Каждый пуш в `main` собирает и публикует сайт (`.github/workflows/deploy.yml`) на https://primeson-web.github.io/trading-wiki/
 - Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).

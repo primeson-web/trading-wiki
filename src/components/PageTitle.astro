@@ -3,11 +3,11 @@
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 import Obj from './Obj.astro';
 import { lookOf } from '../lib/page-look';
+import { SECTION_NAMES } from '../route-data';
 
 const { entry } = Astro.locals.starlightRoute;
 const d = entry.data;
 const LEVEL: Record<string, string> = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый' };
-const SECTION: Record<string, string> = { basics: 'Основы рынка', markets: 'Рынки', orders: 'Ордера', risk: 'Риск-менеджмент', analysis: 'Анализ', economy: 'Новости и экономика', why: 'Почему так', psychology: 'Психология', prop: 'Проп-трейдинг' };
 const look = lookOf(entry.id, d.section);
 // Время чтения: тело без разметки, ~170 слов в минуту
 const words = (entry.body ?? '').replace(/^import .*$/gm, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
@@ -15,7 +15,7 @@ const minutes = Math.max(2, Math.round(words / 170));
 ---
 
 <div class="pfx-progress" aria-hidden="true"></div>
-<div class:list={[look && "pfx-title"]}>
+<div class:list={[look && "pfx-title", d.section && "art-hero"]}>
 <div class="pfx-title-text">
 <Default />
 {entry.id === 'start' && (
@@ -39,7 +39,7 @@ const minutes = Math.max(2, Math.round(words / 170));
 )}
 {d.section && (
 	<div class="pfx-meta">
-		<a href={`/wiki/${d.section}/`}>{SECTION[d.section]}</a>
+		<a href={`/wiki/${d.section}/`}>{SECTION_NAMES[d.section]}</a>
 		{d.level && <span class:list={['pfx-level', d.level]}>{LEVEL[d.level]}</span>}
 		<span>{minutes} мин чтения</span>
 		{d.quiz.length > 0 && <a href="#quiz">Проверь себя: {d.quiz.length} вопроса</a>}

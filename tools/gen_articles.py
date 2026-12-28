@@ -4,7 +4,7 @@
 Статьи можно дальше править прямо в src/content/docs/wiki/, но тогда не запускай генератор повторно
 (или переноси правки сюда).
 """
-import json, os, sys
+import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -21,6 +21,9 @@ EMBED = {
     'risk-reward-winrate': ('SimTool', '## Проверь свою связку RR и винрейта'),
     'drawdown': ('DrawdownCalc', '## Посчитай свою просадку'),
 }
+
+# Живые сцены для статей: ставятся в текст руками
+SCENES = ['Pit']
 
 DOCS = os.path.join(ROOT, 'src', 'content', 'docs')
 ARTS = A + B + C
@@ -47,6 +50,42 @@ LEVEL = {'beginner': 'новичок', 'intermediate': 'средний', 'advanc
 
 def q(s):
     return json.dumps(s, ensure_ascii=False)
+
+
+def blocks(body):
+    """Из обычной разметки собирает блоки сайта. Возвращает текст и список нужных компонентов.
+
+    ```text            -> <Formula>: формула дробью
+    - **Термин**: ...  -> <Terms>: термины колонками (если так начинается каждый пункт списка)
+    <Example>          -> если внутри один короткий **результат**, он встаёт крупной цифрой
+    Вручную: <Example result="10%" label="просадка">, <Pit /> (яма и подъём, 3D).
+    """
+    used = [c for c in SCENES if f'<{c}' in body]
+
+    def formula(m):
+        if 'Formula' not in used:
+            used.append('Formula')
+        return '<Formula text={' + q(m[1].strip()) + '} />'
+
+    def terms(m):
+        rows = [re.match(r'- \*\*(.+?)\*\*: (.+)', x) for x in m[0].strip().split('\n')]
+        if len(rows) < 2 or not all(rows):
+            return m[0]
+        if 'Terms' not in used:
+            used.append('Terms')
+        items = '\n\n'.join(f'- **{x[1]}**\n\n  {x[2][0].upper()}{x[2][1:]}' for x in rows)
+        return f'<Terms>\n\n{items}\n\n</Terms>\n'
+
+    def example(m):
+        bold = re.findall(r'\*\*(.+?)\*\*', m[1])
+        if len(bold) != 1 or len(bold[0]) > 18:
+            return m[0]
+        return f'<Example result={q(bold[0])}>{m[1]}</Example>'
+
+    body = re.sub(r'```text\n(.*?)```', formula, body, flags=re.S)
+    body = re.sub(r'(?:^- .+\n?)+', terms, body, flags=re.M)
+    body = re.sub(r'<Example>(.*?)</Example>', example, body, flags=re.S)
+    return body, used
 
 
 def aid(a):
@@ -102,8 +141,11 @@ for a in ARTS:
         comp, head = EMBED[a['slug']]
         imports += f"import {comp} from '../../../../components/{comp}.astro';\n"
         emb = f'\n\n{head}\n\n<{comp} />'
-    body = a['body'].strip()
+    body, used = blocks(a['body'].strip())
+    imports += ''.join(f"import {c} from '../../../../components/{c}.astro';\n" for c in used)
     text = '\n'.join(fm) + imports + '\n' + body + emb + '\n\n<Quiz />\n\n<Faq />\n\n<Related />' + src + '\n\n<Disclaimer />\n'
+    # Числа вида 11 000 не разрываются на две строки
+    text = re.sub(r'(?<=\d) (?=\d{3}(?!\d))', '\u00a0', text)
     with open(os.path.join(d, a['slug'] + '.mdx'), 'w', encoding='utf-8') as f:
         f.write(text)
 

@@ -1,9 +1,13 @@
 ---
-interface Props { title?: string }
-const { title = 'Пример' } = Astro.props;
+// Пример в цифрах: каменная плита с трещинами. result: главный итог крупно, label: что это за цифра.
+interface Props { title?: string; result?: string; label?: string }
+const { title = 'Пример', result, label } = Astro.props;
 ---
 
-<div class="pfx-box pfx-example">
-	<div class="pfx-box-title">{title}</div>
-	<slot />
+<div class:list={['art-slab', result && 'has-result']}>
+	{result && <p class="art-result not-content"><b>{result}</b>{label && <span>{label}</span>}</p>}
+	<div class="art-slab-text">
+		<div class="art-slab-title">{title}</div>
+		<slot />
+	</div>
 </div>

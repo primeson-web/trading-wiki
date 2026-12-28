@@ -1,0 +1,49 @@
+---
+// Тело статьи: слева содержание в виде свечей (прочитанная горит, текущая наполняется, будущие пустые).
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+const { entry, headings } = Astro.locals.starlightRoute;
+const d = entry.data;
+const toc = !d.section ? [] : [
+	...headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: h.text })),
+	...(d.quiz.length ? [{ id: 'quiz', text: 'Проверь себя' }] : []),
+	...(d.faq.length ? [{ id: 'faq', text: 'Частые вопросы' }] : []),
+];
+---
+
+{!d.section ? <Default><slot /></Default> : (
+	<div class="art">
+		<nav class="art-rail" aria-label="На этой странице">
+			<ol>
+				<li><a href="#_top"><i></i><span>Начало</span></a></li>
+				{toc.map((h) => <li><a href={`#${h.id}`}><i></i><span>{h.text}</span></a></li>)}
+			</ol>
+		</nav>
+		<Default><slot /></Default>
+	</div>
+)}
+
+<script>
+	const rail = document.querySelector<HTMLElement>('.art-rail');
+	if (rail) {
+		const links = [...rail.querySelectorAll('a')];
+		const marks = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+		let queued = false;
+		const read = () => {
+			queued = false;
+			const line = innerHeight * 0.45, end = document.documentElement.scrollHeight - innerHeight - scrollY < 4;
+			const tops = marks.map((m) => m?.getBoundingClientRect().top ?? 0);
+			const last = rail.parentElement!.getBoundingClientRect().bottom;
+			links.forEach((a, i) => {
+				const from = tops[i], to = tops[i + 1] ?? last;
+				const k = end ? 1 : Math.min(1, Math.max(0, (line - from) / Math.max(1, to - from)));
+				a.style.setProperty('--k', k.toFixed(3));
+				a.dataset.s = k >= 1 ? 'done' : k > 0 ? 'now' : '';
+				if (a.dataset.s === 'now') a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+			});
+		};
+		const ask = () => { if (!queued) { queued = true; requestAnimationFrame(read); } };
+		addEventListener('scroll', ask, { passive: true });
+		new ResizeObserver(ask).observe(document.body);
+		read();
+	}
+</script>

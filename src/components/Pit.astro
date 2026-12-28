@@ -1,0 +1,60 @@
+---
+// «Яма»: просадка и сколько нужно, чтобы вернуться. Живая сцена в src/scripts/pit.js, до загрузки и без WebGL те же три столба на CSS.
+const START = 10000, first = 30;
+const need = (d: number) => (d / (100 - d)) * 100;
+const pct = (x: number) => String(Math.round(x * 10) / 10);
+const money = (x: number) => '$' + Math.round(x).toLocaleString('ru-RU').replace(/\s/g, ' ');
+---
+
+<section class="art-pit not-content" data-pit style={`--d:${first / 100}`} aria-label="Просадка и восстановление">
+	<div class="art-pit-scene">
+		<div class="art-pit-bars" aria-hidden="true"><i></i><i></i><i></i></div>
+		<div class="art-pit-labels" aria-hidden="true">
+			<p data-l="loss"><b data-o="loss">−{money(START * first / 100)}</b><span>потерял</span></p>
+			<p data-l="left"><b data-o="left">{money(START * (1 - first / 100))}</b><span>осталось</span></p>
+			<p data-l="need"><b data-o="back">+{money(START * first / 100)}</b><span>надо вернуть</span></p>
+		</div>
+	</div>
+	<div class="art-pit-panel">
+		<p class="art-pit-line"><span>Упал на</span><b data-o="d">{first}%</b></p>
+		<p class="art-pit-line up"><span>Чтобы вернуться, нужно</span><b data-o="need">+{pct(need(first))}%</b></p>
+		<input type="range" min="5" max="80" step="1" value={first} aria-label="Просадка, %" />
+		<div class="art-pit-set" role="group" aria-label="Готовые примеры">
+			{[10, 20, 30, 50].map((d) => <button type="button" data-d={d} aria-pressed={d === first ? 'true' : 'false'}><span>−{d}%</span><b>+{pct(need(d))}%</b></button>)}
+		</div>
+		<p class="art-pit-why">Высота ямы и подъёма одна и та же. Но процент подъёма считают от того, что осталось под ногами, а осталось меньше.</p>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-pit]').forEach((root) => {
+		const START = 10000, range = root.querySelector('input')!, scene = root.querySelector<HTMLElement>('.art-pit-scene')!;
+		const out = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
+		const money = (x: number) => '$' + Math.round(x).toLocaleString('ru-RU').replace(/\s/g, ' ');
+		const labels = Object.fromEntries([...root.querySelectorAll<HTMLElement>('[data-l]')].map((e) => [e.dataset.l!, e]));
+		let shown = false, redraw = () => {};
+		const show = () => {
+			const d = +range.value, need = Math.round((d / (100 - d)) * 1000) / 10;
+			root.style.setProperty('--d', String(d / 100));
+			out('d').textContent = `${d}%`; out('need').textContent = `+${need}%`;
+			out('loss').textContent = '−' + money((START * d) / 100); out('back').textContent = '+' + money((START * d) / 100); out('left').textContent = money(START * (1 - d / 100));
+			range.setAttribute('aria-valuetext', `Просадка ${d}%, нужно +${need}%`);
+			root.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d! === d)));
+			redraw();
+		};
+		range.addEventListener('input', show);
+		root.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => b.addEventListener('click', () => { range.value = b.dataset.d!; show(); }));
+		show();
+		// Яма проваливается, когда блок доехал до середины экрана
+		new IntersectionObserver((es, io) => { if (es.some((e) => e.isIntersecting)) { shown = true; io.disconnect(); } }, { rootMargin: '-35% 0px' }).observe(scene);
+		const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+		if (save) return;
+		const near = new IntersectionObserver((es) => {
+			if (!es.some((e) => e.isIntersecting)) return;
+			near.disconnect();
+			const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			import('../scripts/pit-run').then(({ runPit }) => { redraw = runPit(scene, labels, () => (shown || calm ? +range.value / 100 : 0.02)); }).catch(() => {});
+		}, { rootMargin: '900px' });
+		near.observe(scene);
+	});
+</script>

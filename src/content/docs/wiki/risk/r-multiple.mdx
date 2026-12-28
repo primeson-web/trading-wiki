@@ -28,12 +28,11 @@ import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
 import SimTool from '../../../../components/SimTool.astro';
+import Formula from '../../../../components/Formula.astro';
 
 **R** это сумма, которой ты рискуешь в сделке, то есть убыток при срабатывании стопа. Результат любой сделки можно выразить в R:
 
-```text
-Результат в R = Прибыль или убыток / Сумма риска
-```
+<Formula text={"Результат в R = Прибыль или убыток / Сумма риска"} />
 
 ## Зачем это знать
 
@@ -43,11 +42,9 @@ import SimTool from '../../../../components/SimTool.astro';
 
 По серии сделок считают **ожидание** (expectancy), средний результат одной сделки в R:
 
-```text
-Ожидание = Сумма результатов в R / Количество сделок
-```
+<Formula text={"Ожидание = Сумма результатов в R / Количество сделок"} />
 
-<Example>
+<Example result="+0.3R на сделку">
 10 сделок: шесть по −1R, три по +2R, одна +3R.
 Сумма: −6 + 6 + 3 = +3R. Ожидание: 3 / 10 = **+0.3R на сделку**.
 При риске $100 на сделку это в среднем +$30 за сделку на этой выборке.

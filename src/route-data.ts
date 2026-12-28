@@ -1,6 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 
-const SECTION_NAMES: Record<string, string> = {
+export const SECTION_NAMES: Record<string, string> = {
 	basics: 'Основы рынка',
 	markets: 'Рынки',
 	orders: 'Ордера',
@@ -30,6 +30,17 @@ export const onRequest = defineRouteMiddleware((context) => {
 	head.push({ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } });
 	head.push({ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } });
 	head.push({ tag: 'meta', attrs: { name: 'twitter:image', content: og } });
+
+	if (entry.data.section) {
+		// У статей свой вид: меню открывается из шапки, содержание рисует MarkdownContent.astro
+		route.hasSidebar = false;
+		route.toc = undefined;
+	}
+	// «Обзор раздела» в ссылках «дальше» и «назад» ничего не говорит, пишем название раздела
+	for (const link of [route.pagination.prev, route.pagination.next]) {
+		const sec = link?.href.match(/\/wiki\/([^/]+)\/$/)?.[1];
+		if (link && sec) link.label = SECTION_NAMES[sec] ?? link.label;
+	}
 
 	const pageUrl = new URL(context.url.pathname, site).href;
 	const graph: object[] = [];

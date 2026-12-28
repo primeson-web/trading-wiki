@@ -1,9 +1,13 @@
 ---
+// Ошибка: сломанная красная свеча. Несколько ошибок подряд идут вниз ступеньками, как падающий график.
 interface Props { title?: string }
 const { title = 'Типичная ошибка' } = Astro.props;
 ---
 
-<div class="pfx-box pfx-mistake">
-	<div class="pfx-box-title">{title}</div>
-	<slot />
+<div class="art-mistake">
+	<span class="art-broken" aria-hidden="true"><i></i><i></i></span>
+	<div>
+		<div class="art-mistake-title">{title}</div>
+		<slot />
+	</div>
 </div>
