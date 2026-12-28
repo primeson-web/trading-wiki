@@ -1,0 +1,17 @@
+---
+// Обложка паспорта: на развороте и на главной.
+import { BRAND } from '../consts';
+---
+
+<div class="pp-cover" aria-hidden="true">
+	<svg viewBox="0 0 100 100"><defs><linearGradient id="pp-foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe2b8" /><stop offset=".35" stop-color="#f2b86f" /><stop offset=".6" stop-color="#a86f3c" /><stop offset=".8" stop-color="#ffd49c" /><stop offset="1" stop-color="#c98645" /></linearGradient></defs><circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="41" /><path d="M26 58v10M26 40v4M21 44h10v14H21ZM42 66v6M42 46v4M37 50h10v16H37ZM58 56v8M58 30v6M53 36h10v20H53ZM74 44v8M74 22v5M69 27h10v17H69Z" /></svg>
+	<p>Паспорт трейдера</p><small>{BRAND}</small>
+</div>
+
+<style is:global>
+	.pp-cover { display: grid; align-content: center; justify-items: center; gap: 1.6rem; border-radius: 0 14px 14px 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.6' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='50' elevation='58'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E"), radial-gradient(circle at 74% 16%, #7a573f, #3a3040 46%, #1f1f2b 80%); background-blend-mode: multiply; box-shadow: inset 0 0 0 1px #ffffff14; color: #f2b86f; }
+	.pp-cover svg { width: 42%; fill: none; stroke: url(#pp-foil); stroke-width: 1.3; }
+	.pp-cover :is(p, small) { color: transparent; background: linear-gradient(105deg, #ffe2b8, #f2b86f 35%, #b87c46 60%, #ffd49c 80%); -webkit-background-clip: text; background-clip: text; }
+	.pp-cover p { margin: 0; font-size: clamp(1.3rem, 2.8vw, 2rem); font-weight: 300; line-height: 1.2; letter-spacing: -.02em; text-align: center; }
+	.pp-cover small { font-size: 1rem; }
+</style>

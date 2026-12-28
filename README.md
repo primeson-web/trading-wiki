@@ -47,6 +47,8 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Проверка готовности (`ChallengeCheck`): модель в `src/lib/challenge.ts`, правила фирм в `src/data/prop-rules.ts`. Правила меняются: при обновлении сверяй с источником и меняй `checked`, через 60 дней сайт сам предупреждает, что проверка старая.
 - Честный проп-баланс (`PropBalance`): расчёты в `src/lib/prop-balance.ts`, записи только в localStorage посетителя.
 - Тренажёр (`Trainer`): ситуации в `src/data/trainer.ts`.
+- Карта рынка (`MarketMap`): тексты, стрелки и источники в `src/data/market-map.ts`, реальные случаи вырезает `node tools/market-cases.mjs` в `src/data/market-cases.json`. Стрелку ставим только там, где её показывают исследования. Поведение страницы в `src/scripts/market-map.ts`, 3D-сцена в `src/scripts/market-scene.js`; без WebGL и при выключенной анимации остаётся простая схема.
+- Цена ошибки (`MistakeCost`): модель двойников в `src/lib/habits.ts`. Допущение «после стопа две идеи из трёх неверные» задаёт `GOOD_AFTER_STOP`; цифры в тексте страницы `mistake-cost.mdx` посчитаны при нём. Челлендж, частота срывов и правило двух убытков там же (`Way`, `Limits`). 3D-сцена `src/scripts/twins.js`: без WebGL остаётся график, при reduced-motion рисуются отдельные кадры. Привычка, которую посетитель включил сам, шлёт событие `pfx-use`.
 - Тесты расчётов: `npm test`.
 - «Проверь себя»: вопросы в `tools/quizzes.py` → frontmatter `quiz` → `Quiz.astro`.
 - Время чтения, уровень, прогресс чтения: `src/components/PageTitle.astro`.
@@ -70,6 +72,13 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - График дня: рынок задаёт дата (`dailyOf` в `survive.ts`). Смена порядка `main` в `instruments.ts` меняет график дня.
 - `npm run check:game` проверяет, что график не подглядывает в будущее, случайный вход не даёт преимущества, а новости стоят в свою минуту. Идёт пару минут, можно по частям: `npm run check:game -- EURUSD XAUUSD`.
 
+## Вид статей
+- Страницы с полем `section` получают свою шапку, меню «Все темы» и содержание свечами: `src/components/Header.astro`, `MarkdownContent.astro`, стили `src/styles/article.css`. Боковое меню Starlight для них выключено в `src/route-data.ts`.
+- Блоки собирает `tools/gen_articles.py` из обычной разметки: ```` ```text ```` становится формулой с дробью (`src/lib/formula.ts`), список, где каждый пункт начинается с `**Термин**:`, становится колонками терминов, единственный короткий `**результат**` внутри `<Example>` выносится крупно.
+- Вручную: `<Example result="10%" label="просадка от пика">`, `<Scene kind="pit" />` (3D-сцена: `pit`, `size`, `series`, `margin`; расчёты и тексты в `src/lib/scenes.ts`, рисование в `src/scripts/stage.js`).
+- Страницы разделов (`/wiki/risk/`) рисует `src/components/SectionList.astro`: порядок, уровень, время и пройденные викторины.
+- Предмет в шапке статьи задаёт `src/lib/page-look.ts`. Фон плит: `python tools/slab.py`.
+
 ## Деплой: GitHub Pages
 - Каждый пуш в `main` собирает и публикует сайт (`.github/workflows/deploy.yml`) на https://primeson-web.github.io/trading-wiki/
 - Ссылки от корня (`/wiki/...`) после сборки получают префикс base автоматически (`tools/fix-base.mjs`).
@@ -81,3 +90,12 @@ npm run og    # OG-картинки 1200×630 в public/og/ (нужен Chromium
 - Результаты викторин (`src/lib/progress.ts`) отмечаются на «Начни здесь» и на главной.
 - Проверка готовности берёт сделки из игры (`src/lib/game-trades.ts`, читает `pfx-survive` версии 2 и журнал партий `pfx-survive-log`). Прямая ссылка: `/tools/challenge-check/?from=game`.
 - Инструменты калькулятора позиции: `src/lib/position.ts`.
+
+## Паспорт трейдера
+- Страница `/passport/`: `src/components/Passport.astro`. Очки, уровни и штампы: `src/lib/passport.ts` (тесты `tests/passport.test.ts`), рисунки и карточка 1080×1920: `src/scripts/passport-art.ts`.
+- Список статей и разделов собирается при сборке (`src/lib/catalog.ts`): новая статья или раздел попадает сама. Значок и цвет штампа нового раздела: `GLYPH` и `LOOK` в `passport-art.ts`, без них будет звезда.
+- Уровень: очки плюс штампы (`LEVELS`). Полученный штамп остаётся навсегда, поэтому новые статьи ничего не отбирают. Прибыль в игре очков не даёт.
+- Новый инструмент со штампом: добавить в `TOOLS` (`passport.ts`) и на странице инструмента отправлять `dispatchEvent(new CustomEvent('pfx-use', { detail: { tool: 'id страницы', step: 'что сделал' } }))`. Штамп виден, только если страница `/tools/<id>/` есть на сайте.
+- В браузере: `pfx-passport` (имя, дата, штампы, очки по дням), `pfx-read` (дочитанные статьи), `pfx-review` (повторы викторин), `pfx-tools` (шаги в инструментах). Остальное читается из `pfx-quiz`, `pfx-trainer`, `pfx-survive-log`: при смене их формата правь и `passport.ts`.
+- Копия прогресса в файл и обратно: `src/components/PassportCopy.astro`, соединение двух копий `restore()`.
+- Строка под статьёй и инструментом, сообщение о штампе: `src/components/PassportStrip.astro`, слушает событие `pfx-progress` из `src/lib/progress.ts`.

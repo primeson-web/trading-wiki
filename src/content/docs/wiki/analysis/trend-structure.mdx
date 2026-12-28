@@ -19,7 +19,7 @@ quiz:
     answer: 1
     why: "Слом структуры это пробой последнего HL."
 sidebar:
-  order: 1
+  order: 2
 ---
 import Example from '../../../../components/Example.astro';
 import Mistake from '../../../../components/Mistake.astro';
@@ -27,12 +27,25 @@ import Faq from '../../../../components/Faq.astro';
 import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import Terms from '../../../../components/Terms.astro';
 
 **Тренд** это направленное движение цены. Его проще всего определить по **структуре**, то есть по последовательности максимумов (High) и минимумов (Low).
 
-- **Восходящий тренд**: каждый следующий максимум и минимум выше предыдущего (HH и HL).
-- **Нисходящий тренд**: каждый следующий максимум и минимум ниже (LH и LL).
-- **Флэт**: чёткой последовательности нет, цена ходит в диапазоне.
+<Terms>
+
+- **Восходящий тренд**
+
+  Каждый следующий максимум и минимум выше предыдущего (HH и HL).
+
+- **Нисходящий тренд**
+
+  Каждый следующий максимум и минимум ниже (LH и LL).
+
+- **Флэт**
+
+  Чёткой последовательности нет, цена ходит в диапазоне.
+
+</Terms>
 
 ## Зачем это знать
 
