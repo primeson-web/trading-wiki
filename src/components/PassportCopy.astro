@@ -1,0 +1,38 @@
+---
+// Копия прогресса в файл и обратно: так паспорт переезжает на другое устройство.
+---
+
+<div class="pp pp-copy not-content" data-copy>
+	<button type="button" data-c="out">Сохранить копию</button>
+	<button type="button" data-c="in">Загрузить копию</button>
+	<input type="file" accept=".json,application/json" hidden />
+	<p role="status"></p>
+</div>
+
+<script>
+	import { backup, restore } from '../lib/passport';
+	const box = document.querySelector<HTMLElement>('[data-copy]')!, say = box.querySelector('p')!, input = box.querySelector('input')!;
+	box.querySelector('[data-c=out]')!.addEventListener('click', () => {
+		try {
+			const a = document.createElement('a'), u = URL.createObjectURL(new Blob([backup(localStorage)], { type: 'application/json' }));
+			a.href = u; a.download = 'pasport-treydera.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+			say.textContent = 'Копия сохранена в загрузки. Открой эту страницу на другом устройстве и загрузи файл там.';
+		} catch { say.textContent = 'Не вышло сохранить копию.'; }
+	});
+	box.querySelector('[data-c=in]')!.addEventListener('click', () => input.click());
+	input.addEventListener('change', async () => {
+		const file = input.files?.[0]; input.value = '';
+		if (!file) return;
+		try {
+			const data = file.size < 2e6 ? restore(localStorage, await file.text()) : null;
+			if (!data) { say.textContent = 'Это не файл паспорта.'; return; }
+			for (const k in data) localStorage.setItem(k, JSON.stringify(data[k]));
+			location.reload();
+		} catch { say.textContent = 'Не вышло загрузить копию: браузер не даёт её сохранить.'; }
+	});
+</script>
+
+<style is:global>
+	.pp-copy { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+	.pp-copy p { flex-basis: 100%; margin: 0; color: var(--sl-color-gray-2); }
+</style>

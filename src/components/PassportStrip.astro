@@ -1,0 +1,74 @@
+---
+// Под статьёй и инструментом: строка паспорта, отметка «дочитано», шаги в инструментах и сообщение о новом штампе или уровне.
+import { catalog } from '../lib/catalog';
+import { LEVELS, pack } from '../lib/passport';
+const { entry } = Astro.locals.starlightRoute;
+const section = entry.data.section, tool = entry.id.match(/^tools\/([^/]+)$/)?.[1];
+const all = section || tool ? await catalog() : null;
+const data = all && { id: section ? entry.id : '', stamp: section ?? tool, articles: pack(all.articles), sections: all.sections, tools: all.tools };
+---
+
+{data && (
+	<a class="pp-strip not-content" href="/passport/" data-strip={JSON.stringify(data)}>
+		<span><b>Паспорт трейдера</b><span data-s="level">Уровень 1, {LEVELS[0].name}</span></span>
+		<span class="pp-strip-bar" aria-hidden="true"><i></i></span>
+		<span data-s="stamp"></span>
+	</a>
+	<div class="pp-toast" role="status" data-toast></div>
+)}
+
+<script>
+	import { keep, KEY, passport, saved, unpack, type Passport, type Section } from '../lib/passport';
+	import { CHANGED, saveRead, saveUse } from '../lib/progress';
+	const strip = document.querySelector<HTMLElement>('[data-strip]');
+	if (strip) {
+		const { id, stamp, articles, sections, tools } = JSON.parse(strip.dataset.strip!) as { id: string; stamp: string; articles: [string, number][]; sections: Section[]; tools: string[] };
+		const list = unpack(articles), now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+		const get = () => { try { return passport(localStorage, list, sections, today, tools); } catch { return null; } };
+		const toast = document.querySelector<HTMLElement>('[data-toast]')!;
+		let was = get(), timer = 0;
+		const show = (p: Passport | null) => {
+			if (!p) { strip.hidden = true; return; }
+			const s = p.stamps.find((x) => x.id === stamp);
+			strip.querySelector('[data-s=level]')!.textContent = `Уровень ${p.level.n}, ${p.level.name}`;
+			strip.querySelector('i')!.style.width = `${Math.max(2, p.part * 100)}%`;
+			strip.querySelector('[data-s=stamp]')!.textContent = !s ? '' : s.date ? `Штамп «${s.name}» получен` : `Штамп «${s.name}»: ${s.have} из ${s.need}`;
+		};
+		show(was);
+		addEventListener('pfx-use', (e) => saveUse((e as CustomEvent).detail));
+		addEventListener(CHANGED, () => {
+			const before = was; was = get(); show(was);
+			if (!before || !was) return;
+			// Штампы здесь не запоминаются: их «ставит» страница паспорта. Очки дня нужны для графика
+			try { const s = saved(localStorage); localStorage.setItem(KEY, JSON.stringify({ ...keep(s, was, today), stamps: s.stamps, level: s.level })); } catch { /* без сохранения */ }
+			const news = [...was.stamps.filter((s) => s.date && !before.stamps.find((x) => x.id === s.id)?.date).map((s) => `Новый штамп: «${s.name}».`), was.level.n > before.level.n ? `Уровень ${was.level.n}: ${was.level.name}.` : ''].filter(Boolean).join(' ');
+			if (!news) return;
+			const a = document.createElement('a'); a.href = strip.getAttribute('href')!; a.textContent = 'Открыть паспорт';
+			toast.replaceChildren(`${news} `, a); toast.classList.add('on');
+			clearTimeout(timer); timer = window.setTimeout(() => toast.classList.remove('on'), 9000);
+		});
+		// Дочитано: конец статьи на экране, и страница была открыта хотя бы 30 секунд
+		if (id) {
+			let seconds = 0, end = false;
+			const io = new IntersectionObserver(([e]) => { end = e.isIntersecting || e.boundingClientRect.top < 0; });
+			io.observe(strip);
+			const tick = setInterval(() => {
+				if (!document.hidden) seconds++;
+				if (seconds >= 30 && end) { clearInterval(tick); io.disconnect(); saveRead(id, today); }
+			}, 1000);
+		}
+	}
+</script>
+
+<style is:global>
+	.pp-strip { display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto; align-items: center; gap: .5rem 1.25rem; margin-block: 2rem 1.5rem; padding: 1rem 1.15rem; border-radius: 6px; background: linear-gradient(100deg, #11121a 55%, #3a2c27); color: #cfced9; font-size: var(--sl-text-sm); text-decoration: none; }
+	.pp-strip[hidden] { display: none; }
+	.pp-strip b { display: block; font-weight: 400; font-size: var(--sl-text-base); color: #f2b86f; }
+	.pp-strip:hover b { color: #ffd49c; }
+	.pp-strip-bar { height: 4px; background: #2b2b3a; }
+	.pp-strip-bar i { display: block; height: 100%; width: 2%; background: #f2b86f; transition: width .8s; }
+	.pp-toast { position: fixed; z-index: 90; inset: auto 1rem 1rem; width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto; padding: .9rem 1.2rem; border: 1px solid #f2b86f8c; border-radius: 10px; background: #14151f; color: #eceaf0; font-size: var(--sl-text-sm); opacity: 0; visibility: hidden; translate: 0 1rem; transition: opacity .4s, translate .4s, visibility 0s .4s; }
+	.pp-toast.on { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
+	.pp-toast a { color: #ffd49c; white-space: nowrap; }
+	@media (max-width: 40rem) { .pp-strip { grid-template-columns: minmax(0, 1fr); } }
+</style>
