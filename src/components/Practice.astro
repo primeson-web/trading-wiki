@@ -1,0 +1,13 @@
+---
+// «Попробуй сам» в статье: инструмент или игра по теме. Ставит Quiz.astro, список в src/data/links.ts.
+import Step from './Step.astro';
+import { PRACTICE } from '../data/links';
+const steps = PRACTICE[Astro.locals.starlightRoute.entry.id] ?? [];
+---
+
+{steps.length > 0 && (
+	<section class="not-content" aria-labelledby="practice">
+		<h2 id="practice">Попробуй сам</h2>
+		<div class="steps">{steps.map((s, i) => <Step {...s} main={i === 0} />)}</div>
+	</section>
+)}

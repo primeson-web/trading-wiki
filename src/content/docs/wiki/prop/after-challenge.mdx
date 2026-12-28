@@ -31,6 +31,7 @@ import Related from '../../../../components/Related.astro';
 import Disclaimer from '../../../../components/Disclaimer.astro';
 import Quiz from '../../../../components/Quiz.astro';
 import Sources from '../../../../components/Sources.astro';
+import Scene from '../../../../components/Scene.astro';
 
 Ты прошёл [челлендж](/wiki/prop/prop-firm-challenge/) и получил **финансируемый счёт** (funded). Цели по прибыли обычно больше нет. Зато лимиты просадки остались: нарушил их, и счёт закрывают.
 
@@ -41,6 +42,8 @@ import Sources from '../../../../components/Sources.astro';
 ## Твой настоящий капитал
 
 На счёте написано $50 000. Но если общий лимит просадки 10%, потерять ты можешь только **$5 000**. Дальше счёт закроют. Эти $5 000 и есть твой настоящий капитал.
+
+<Scene kind="limit" />
 
 <Example title="Один процент это много (условные цифры)">
 Счёт $50 000, лимит 10%, риск 1% на сделку, это $500. От настоящего капитала $5 000 это уже 10%. Десять убытков подряд, и счёта почти нет. С риском 0.5% запас вырастает примерно до двадцати убытков.

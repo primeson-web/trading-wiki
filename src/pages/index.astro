@@ -23,16 +23,19 @@ const phases = [
 	{ n: '4', name: 'Масштаб', when: 'годы 2–10', text: 'Проп-аллокации, команда трейдеров, фонд, школа.' },
 ];
 
+import rockUrl from '../data/rock.webp?url';
 import startData from '../data/start.json';
 const start = startData.slice(0, 8);
 
 const tools = [
+	{ href: '/tools/daily-question/', obj: 'candles', t: 'Вопрос дня', d: 'Каждый день одна ситуация с настоящего графика: стоп, объём, план или лимит. Полминуты и разбор.' },
 	{ href: '/tools/challenge-check/', obj: 'king', t: 'Готов ли ты к челленджу', d: 'Твоя статистика и правила фирмы → примерный шанс пройти и сколько уйдёт на попытки.' },
 	{ href: '/tools/trainer/', obj: 'pawn', t: 'Тренажёр для новичка', d: 'Где стоп, какой объём, входить ли перед новостью. Десять ситуаций с разбором.' },
 	{ href: '/tools/prop-balance/', obj: 'scales', t: 'Честный проп-баланс', d: 'Все купленные челленджи минус выплаты. Одна цифра: в плюсе ты на пропах или нет.' },
 	{ href: '/tools/position-size/', obj: 'weights', t: 'Размер позиции', d: 'Валюты, золото и индексы. Баланс, риск и стоп → объём в лотах, залог и прибыль по цели.' },
 	{ href: '/tools/monte-carlo/', obj: 'die', t: 'Серии сделок', d: 'Что твоя система сделает за 100–500 сделок: разброс итогов, просадки, серии убытков.' },
 	{ href: '/tools/mistake-cost/', obj: 'stones', t: 'Цена ошибки', d: 'Включи свою привычку, сдвинуть стоп или поднять лот, и посмотри, что она делает со счётом за 100 сделок.' },
+	{ href: '/tools/market-map/', obj: 'armillary', t: 'Карта рынка', d: 'Выбери новость и посмотри, куда после неё чаще шли доллар, золото и индексы и когда выходило наоборот.' },
 	{ href: '/tools/drawdown/', obj: 'steps', t: 'Просадка и восстановление', d: 'Сколько нужно заработать после минуса и сколько убытков подряд выдержит твой лимит.' },
 ];
 
@@ -50,6 +53,7 @@ const tools = [
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
+		<link rel="preload" as="image" href={rockUrl} crossorigin="anonymous" fetchpriority="low" />
 		<meta property="og:image" content={new URL(import.meta.env.BASE_URL.replace(/\/$/, '') + '/og/index.png', Astro.site)} />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
@@ -280,15 +284,8 @@ const tools = [
 		<script>
 			const beats = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('on', e.isIntersecting)), { rootMargin: '-49% 0px -50% 0px' });
 			document.querySelectorAll('.beat').forEach((b) => beats.observe(b));
-			function hasWebGL() {
-				try {
-					const c = document.createElement('canvas');
-					return !!c.getContext('webgl2');
-				} catch {
-					return false;
-				}
-			}
-			if (hasWebGL()) {
+			// Пробный холст не создаём: на телефоне каждый лишний WebGL это память. Нет видеокарты: сработает catch ниже
+			if ('WebGL2RenderingContext' in window) {
 				const canvas = document.getElementById('scene') as HTMLCanvasElement;
 				import('../scripts/journey').then(({ initJourney }) => initJourney(document.querySelector<HTMLElement>('.journey')!, canvas, document.getElementById('path'))).catch(() => document.documentElement.classList.add('no-webgl'));
 				const lazy = (el: Element, load: () => void) => {

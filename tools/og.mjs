@@ -53,7 +53,9 @@ h1{font-weight:200;font-size:${pg.title.length > 40 ? 52 : 66}px;line-height:1.1
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-for (const pg of pages) {
+// npm run og -- tools/daily-question: только эта страница
+const only = process.argv.slice(2);
+for (const pg of pages.filter((p) => !only.length || only.includes(p.id))) {
 	await page.setContent(html(pg));
 	await page.evaluate(async () => { await document.fonts.ready; await document.images[0].decode(); });
 	await page.screenshot({ path: join(OUT, `${pg.id.replaceAll('/', '--')}.png`) });

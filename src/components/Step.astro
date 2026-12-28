@@ -1,0 +1,35 @@
+---
+// Карточка «что сделать дальше»: ведёт к инструменту или в игру. Тексты: src/data/links.ts.
+import { lookOf } from '../lib/page-look';
+import { pageOf, type Step } from '../data/links';
+interface Props extends Step { main?: boolean }
+const { to, t, d, main } = Astro.props;
+---
+
+<a class:list={['step not-content', main && 'step-main']} href={to}>
+	<img src={`/obj/${lookOf(pageOf(to)) ?? 'candles'}.webp`} width="720" height="720" alt="" loading="lazy" decoding="async" />
+	<span><b>{t}</b><span>{d}</span></span>
+	<i aria-hidden="true"></i>
+</a>
+
+<style is:global>
+	.steps { display: grid; gap: 14px; margin-top: 32px; }
+	.step { position: relative; display: grid; grid-template-columns: 104px minmax(0, 1fr) 12px; align-items: center; gap: clamp(14px, 2.4vw, 30px); padding: 12px clamp(18px, 3vw, 36px) 12px 12px; border: 1px solid #ffffff14; border-radius: 18px; background: radial-gradient(60% 130% at 8% 50%, #4a352b, #1b1a24 60%, #13141d); color: #eceaf0; text-decoration: none; transition: border-color .6s; }
+	.step:hover { border-color: #f2b86f8c; color: #eceaf0; }
+	.step img { display: block; width: 100%; height: auto; margin: 0; }
+	.step b { display: block; font-size: clamp(19px, 1.9vw, 24px); font-weight: 300; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+	.step span > span { display: block; margin-top: 6px; font-size: 16px; line-height: 1.5; color: #cfced9; }
+	/* Свеча зажигается, когда готов перейти */
+	.step i { width: 12px; height: 40px; border: 1px solid #f2b86f; border-radius: 2px; transition: background .4s, box-shadow .6s; }
+	.step:is(:hover, :focus-visible) i, .step-main i { background: #f2b86f; box-shadow: 0 0 28px #f2b86f80; }
+	.step-main { grid-template-columns: clamp(150px, 20vw, 220px) minmax(0, 1fr) 12px; }
+	.step-main b { font-size: clamp(23px, 2.6vw, 34px); font-weight: 200; }
+	.step-main span > span { margin-top: 10px; font-size: 17px; }
+	@media (max-width: 45rem) {
+		.step, .step-main { grid-template-columns: 76px minmax(0, 1fr) 10px; padding-left: 8px; }
+		.step-main { grid-template-columns: 92px minmax(0, 1fr) 10px; }
+		.step i { width: 10px; height: 34px; }
+		.step span > span { font-size: 15px; }
+	}
+	@media (prefers-reduced-motion: reduce) { .step, .step i { transition: none; } }
+</style>

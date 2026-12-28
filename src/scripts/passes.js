@@ -23,7 +23,9 @@ export const rt = (w, h, o = {}) => new T.WebGLRenderTarget(Math.max(2, Math.rou
 export function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
 /** Повторяющийся трёхмерный шум 32³ (туман, дым) в одном канале. */
+let fogNoise = null;
 export function noise3() {
+	if (fogNoise) return fogNoise;
 	const n = 32, d = new Uint8Array(n * n * n), r = seeded(7);
 	const grid = (g) => { const a = Array.from({ length: g * g * g }, r); return (x, y, z) => {
 		const f = (t) => t * t * (3 - 2 * t), X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = f(x - X), fy = f(y - Y), fz = f(z - Z);
@@ -36,7 +38,7 @@ export function noise3() {
 		d[i] = 255 * (0.55 * a(x / 8, y / 8, z / 8) + 0.3 * b(x / 4, y / 4, z / 4) + 0.15 * c(x / 2, y / 2, z / 2));
 	const t = new T.Data3DTexture(d, n, n, n);
 	t.format = T.RedFormat; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
-	return t;
+	return fogNoise = t;
 }
 
 export const HASH = `
@@ -60,6 +62,8 @@ export class Film {
 			c += n * grain * (1. - .6 * dot(c, vec3(.33))); gl_FragColor = vec4(c, 1.); }`,
 			{ q: u(), g1: u(), g2: u(), bloom: u(o.bloom ?? 0.6), t: u(0), fade: u(1), grain: u(o.grain ?? 0.055), vig: u(o.vig ?? 0.8), expo: u(o.expo ?? 1), lift: u(new T.Color(...(o.lift ?? [0, 0, 0]))), res: u(new T.Vector2()) });
 	}
+	/** Что собрать до первого кадра (warm.js) */
+	get jobs() { return [this.down, this.blur, this.out].map((p) => [p.scene, p.cam]); }
 	resize(w, h) {
 		this.r?.forEach((x) => x.dispose()); this.half?.dispose();
 		this.s = [w / 4, h / 4, w / 16, h / 16]; this.half = rt(w / 8, h / 8);

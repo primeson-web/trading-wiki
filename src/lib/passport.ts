@@ -1,5 +1,6 @@
 // Паспорт трейдера: статьи, викторины, тренажёр и игра складываются в очки, уровень и штампы.
 // Чистые функции, без DOM. Проверка: tests/passport.test.ts. Всё хранится только в браузере читателя.
+import { answers, KEY as DAILY, score } from './question.ts';
 import { TOTAL } from './survive.ts';
 
 type Store = Pick<Storage, 'getItem'>;
@@ -11,7 +12,7 @@ export interface Level { n: number; name: string; from: number; /** Кроме �
 export interface Need { text: string; ok: boolean; stamp?: string }
 /** need и have: сколько нужно и сколько есть. fresh: сколько статей раздела вышло уже после штампа. */
 export interface Stamp { id: string; name: string; have: number; need: number; date: string | null; how: string; fresh: number }
-export interface Points { read: number; quiz: number; again: number; trainer: number; game: number; tools: number }
+export interface Points { read: number; quiz: number; again: number; trainer: number; game: number; tools: number; daily: number }
 export interface Counts { articles: number; perfect: number; best: number; clean: number; games: number; again: number }
 /** days: очки на конец дня, из них рисуется график. */
 export interface Saved { name: string; since: string; stamps: Record<string, string>; days: Record<string, number>; level: number }
@@ -28,9 +29,13 @@ export const TOOLS: Record<string, { name: string; need: number; how: string }> 
 	'market-map': { name: 'Карта рынка', need: 5, how: 'Разбери пять разных событий на карте.' },
 	'mistake-cost': { name: 'Цена ошибки', need: 3, how: 'Включи в симуляторе три разные привычки и посмотри, во что они обходятся.' },
 };
+/** Вопрос дня: id страницы и сколько верных ответов в свой день нужно для штампа. */
+export const QUESTION = 'daily-question', RIGHT = 7;
 /** Через сколько дней викторину пора повторить и сколько повторов нужно для штампа. */
 export const FORGET = 14, REPEATS = 5;
-const FIXED = new Set(['trainer', 'survive', 'neat', 'memory', ...Object.keys(TOOLS)]);
+const FIXED = new Set(['trainer', 'survive', 'neat', 'memory', QUESTION, ...Object.keys(TOOLS)]);
+/** Вопрос дня: очко за ответ в свой день и ещё одно за верный. */
+export const DAILY_CAP = 120;
 /** Очки: статья до конца, вся викторина без ошибок, каждый верный ответ лучшего раунда тренажёра, сделка в игре без ошибок. */
 export const PRICE = { read: 5, quiz: 10, again: 3, trainer: 5, game: 1, tool: 5 };
 export const GAME_CAP = 300, AGAIN_CAP = 90;
@@ -81,7 +86,7 @@ export function progress(store: Store) {
 /** Штампы разделов считаются для переданных статей: на странице статьи хватает её раздела. */
 export function passport(store: Store, articles: Article[], sections: Section[], today: string, tools: string[] = []): Passport {
 	const { quiz, seen, done } = progress(store), me = saved(store), had = me.stamps, steps = used(store), log = games(store), t = obj(readKey(store, 'pfx-trainer'));
-	const best = Math.max(0, Math.min(10, Math.floor(+(t.best as number)) || 0)), clean = log.reduce((a, g) => a + g.clean, 0), again = Object.values(reviews(store)).reduce((a, x) => a + x.n, 0);
+	const best = Math.max(0, Math.min(10, Math.floor(+(t.best as number)) || 0)), clean = log.reduce((a, g) => a + g.clean, 0), ask = score(answers(store)), again = Object.values(reviews(store)).reduce((a, x) => a + x.n, 0);
 	const live = Object.keys(TOOLS).filter((k) => tools.includes(k)), count = (k: string) => Math.min(TOOLS[k].need, steps[k]?.length ?? 0);
 	const by: Points = {
 		read: seen.size * PRICE.read,
@@ -90,6 +95,7 @@ export function passport(store: Store, articles: Article[], sections: Section[],
 		trainer: best * PRICE.trainer,
 		game: Math.min(GAME_CAP, clean * PRICE.game),
 		tools: live.reduce((a, k) => a + count(k) * PRICE.tool, 0),
+		daily: Math.min(DAILY_CAP, ask.days + ask.right),
 	};
 	const points = Object.values(by).reduce((a, b) => a + b, 0);
 	const stamp = (id: string, name: string, have: number, need: number, how: string, when = today): Stamp => {
@@ -105,6 +111,7 @@ export function passport(store: Store, articles: Article[], sections: Section[],
 		stamp('survive', 'Выживание', alive ? TOTAL : Math.min(top, TOTAL - 1), TOTAL, `Партия «Выживания» из ${TOTAL} сделок, счёт цел.`, alive?.d),
 		stamp('neat', 'Чистая партия', neat ? 1 : 0, 1, 'Партия от 10 сделок, где 9 из 10 без ошибок. Прибыль не важна.', neat?.d),
 		...live.map((k) => stamp(k, TOOLS[k].name, count(k), TOOLS[k].need, TOOLS[k].how)),
+		...(tools.includes(QUESTION) ? [stamp(QUESTION, 'Вопрос дня', Math.min(RIGHT, ask.right), RIGHT, `Ответь верно на ${RIGHT} вопросов дня. Считаются ответы в свой день, подряд необязательно.`)] : []),
 		stamp('memory', 'Память', Math.min(REPEATS, again), REPEATS, `Повтори ${REPEATS} викторин без ошибок, когда после прошлого раза прошло две недели.`),
 	];
 	// Штампы разделов: и сегодняшние, и полученные раньше
@@ -155,6 +162,7 @@ export function steps(store: Store, p: Passport, articles: Article[], { route, t
 	else if (block?.stamp) special(block.stamp, `Очков на уровень «${p.next!.name}» хватает, нужен этот штамп`);
 	const first = order.find((a) => !done(a));
 	if (first) read(first, seen.has(first.id) ? 'Осталась викторина без ошибок' : seen.size ? 'Дальше по маршруту' : 'Начни с этой статьи');
+	if (st(QUESTION) && !answers(store)[today]) add({ href: `/tools/${QUESTION}/`, title: 'Вопрос дня', note: 'Одна ситуация с настоящего графика, завтра будет другая', gain: p.by.daily < DAILY_CAP ? 2 : 0 });
 	// 2. Слабые места: тема, где чаще ошибался в тренажёре, и спешка в игре
 	const miss = new Map<string, { name: string; id: string; n: number }>(), list = obj(readKey(store, 'pfx-trainer')).miss;
 	for (const id of Array.isArray(list) ? list : []) { const t = topics[String(id)]; if (t) miss.set(t.id, { ...t, n: (miss.get(t.id)?.n ?? 0) + 1 }); }
@@ -172,7 +180,7 @@ export function steps(store: Store, p: Passport, articles: Article[], { route, t
 }
 
 /** Ключи, из которых складывается паспорт: их кладёт в файл «Сохранить копию». */
-const COPY = ['pfx-quiz', READ, REVIEW, USED, 'pfx-trainer', 'pfx-survive-log', KEY];
+const COPY = ['pfx-quiz', READ, REVIEW, USED, 'pfx-trainer', 'pfx-survive-log', DAILY, KEY];
 export const backup = (store: Store) => JSON.stringify({ passport: 1, data: Object.fromEntries(COPY.map((k) => [k, readKey(store, k)]).filter(([, v]) => v)) });
 /** Соединяет копию с тем, что уже есть в браузере: берётся лучшее из двух. null, если файл не от паспорта. */
 export function restore(store: Store, text: string): Record<string, unknown> | null {
@@ -189,6 +197,8 @@ export function restore(store: Store, text: string): Record<string, unknown> | n
 	out['pfx-trainer'] = { miss: [...new Set(t.flatMap((x) => (Array.isArray(x.miss) ? x.miss : [])).filter((x) => typeof x === 'string'))].slice(0, 100), best: Math.min(10, Math.max(int(t[0].best), int(t[1].best))), rounds: Math.max(int(t[0].rounds), int(t[1].rounds)) };
 	const logs = [store, there].flatMap((s) => { const l = readKey(s, 'pfx-survive-log'); return Array.isArray(l) ? l.filter((x) => x && Array.isArray(x.r) && x.r.every((r: unknown) => typeof r === 'number') && typeof x.d === 'string' && DAY.test(x.d) && typeof x.pair === 'string') : []; });
 	out['pfx-survive-log'] = [...new Map(logs.map((x) => [JSON.stringify([x.d, x.pair, x.mode, x.final, x.r]), x])).values()].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)).slice(-100);
+	// Ответ в свой день важнее позднего, а первый ответ важнее второго
+	out[DAILY] = both(answers, (a, b) => (b[2] > a[2] ? b : a));
 	const a = saved(store), b = saved(there);
 	out[KEY] = { name: a.name || b.name, since: early(a.since, b.since), stamps: both((s) => saved(s).stamps, early), days: both((s) => saved(s).days, Math.max), level: Math.max(a.level, b.level) } satisfies Saved;
 	return out;

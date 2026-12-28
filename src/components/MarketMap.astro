@@ -95,6 +95,7 @@ const rows = EVENTS.flatMap((e) => e.outcomes.filter((o) => o.assets).map((o) =>
 	<div class="mm-foot" data-only="map">
 		<div class="mm-read">
 			{EVENTS.map((e, i) => <p data-read={e.id} hidden={i > 0}>Подробнее: {e.read.map((r, k) => <>{k > 0 && ', '}<a href={r.href}>{r.t}</a></>)}</p>)}
+			<p><a href="/tools/news-calendar/">Когда выйдет следующая новость</a></p>
 		</div>
 		<button type="button" data-act="share">Скопировать ссылку</button>
 	</div>

@@ -1,7 +1,7 @@
 // Поведение «Карты рынка»: выбор новости, цепочка, фаза экономики, повтор реального дня и режим «Угадай день».
 import { ASSETS, CASES, CHAINS, EVENTS, FLAT, FROM, PHASES, PULLS, SOURCES, TO, reactionOf, type Asset, type Dir, type Phase, type Reaction } from '../data/market-map';
 import DATA from '../data/market-cases.json';
-import { fpsGuard, initialTier, maxDpr, reducedMotion } from './quality';
+import { tuner, initialTier, maxDpr, reducedMotion } from './quality';
 
 const root = document.querySelector<HTMLElement>('[data-market-map]')!;
 const o = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
@@ -44,7 +44,7 @@ function loop(now: number) {
 }
 function wake() { if (scene && seen && !raf && !document.hidden) { if (performance.now() - last > 200) last = performance.now(); raf = requestAnimationFrame(loop); } }
 const tier = initialTier();
-const guard = fpsGuard(() => scene?.quality(1));
+const guard = tuner((k) => scene?.quality(maxDpr(tier) * k));
 if (!reducedMotion() && !save) {
 	const io = new IntersectionObserver((es) => {
 		seen = es[es.length - 1].isIntersecting;

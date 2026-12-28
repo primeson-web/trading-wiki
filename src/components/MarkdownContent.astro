@@ -2,17 +2,20 @@
 // Тело статьи: слева содержание в виде свечей (прочитанная горит, текущая наполняется, будущие пустые).
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 import SectionList from './SectionList.astro';
+import ToolLinks from './ToolLinks.astro';
 import { sectionOf } from '../lib/page-look';
+import { PRACTICE } from '../data/links';
 const { entry, headings } = Astro.locals.starlightRoute;
 const d = entry.data;
 const toc = !d.section ? [] : [
 	...headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: h.text })),
+	...(PRACTICE[entry.id] ? [{ id: 'practice', text: 'Попробуй сам' }] : []),
 	...(d.quiz.length ? [{ id: 'quiz', text: 'Проверь себя' }] : []),
 	...(d.faq.length ? [{ id: 'faq', text: 'Частые вопросы' }] : []),
 ];
 ---
 
-{sectionOf(entry.id) ? <SectionList /> : !d.section ? <Default><slot /></Default> : (
+{sectionOf(entry.id) ? <SectionList /> : !d.section ? <><Default><slot /></Default><ToolLinks /></> : (
 	<div class="art">
 		<nav class="art-rail" aria-label="На этой странице">
 			<ol>

@@ -1,4 +1,5 @@
 // Рисунки паспорта на canvas: защитная сетка, портрет, штампы и карточка 1080×1920. Одни и те же функции рисуют страницу и карточку.
+import { breathe } from './warm.js';
 import { LEVELS, type Passport, type Stamp } from '../lib/passport';
 
 const F = "'Geologica Variable', 'Helvetica Neue', system-ui, sans-serif";
@@ -44,8 +45,21 @@ export function guilloche(c: Ctx, w: number, h: number, seed = 0) {
 /** Портрет без лица: человек с фонарём на свече своего уровня. Впереди пустые свечи, их ещё не построили. */
 export function portrait(c: Ctx, w: number, h: number, level: number, t = 0, total = LEVELS.length) {
 	c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
+	still(c, w, h, level, total); lantern(c, w, h, level, t, total);
+	c.restore();
+}
+/** Портрет с живым фонарём: неподвижное рисуется один раз, каждый кадр только свет и искры */
+export function livePortrait(c: Ctx, w: number, h: number, level: number, total = LEVELS.length) {
+	const back = document.createElement('canvas'); back.width = c.canvas.width; back.height = c.canvas.height;
+	const b = back.getContext('2d')!; b.setTransform(c.getTransform()); still(b, w, h, level, total);
+	return (t: number) => { c.drawImage(back, 0, 0, w, h); lantern(c, w, h, level, t, total); };
+}
+const spot = (w: number, h: number, level: number, total: number) => {
 	const cw = w / (total + 1.5), step = (h * 0.42) / total, base = h * 0.86, top = (i: number) => base - i * step - h * 0.05;
-	const px = cw * (level - 0.1), py = top(level - 1);
+	return { cw, top, px: cw * (level - 0.1), py: top(level - 1) };
+};
+function still(c: Ctx, w: number, h: number, level: number, total: number) {
+	const { cw, top, px, py } = spot(w, h, level, total);
 	c.fillStyle = '#11121a'; c.fillRect(0, 0, w, h);
 	const g = c.createRadialGradient(px + w * 0.09, py - h * 0.12, 0, px, py - h * 0.1, h * 0.75);
 	g.addColorStop(0, '#d9945a'); g.addColorStop(0.16, '#8a5c43'); g.addColorStop(0.5, '#2b2632'); g.addColorStop(1, '#11121a');
@@ -71,6 +85,10 @@ export function portrait(c: Ctx, w: number, h: number, level: number, t = 0, tot
 	c.beginPath(); c.arc(x + u * 0.01, y - u * 0.88, u * 0.105, 0, P2); c.fill();
 	const lx = x + u * 0.42, ly = y - u * 0.4;
 	c.lineWidth = u * 0.075; c.beginPath(); c.moveTo(x + u * 0.08, y - u * 0.66); c.lineTo(lx, ly - u * 0.12); c.stroke();
+}
+/** Свет фонаря и искры в момент t */
+function lantern(c: Ctx, w: number, h: number, level: number, t: number, total: number) {
+	const { cw, px, py } = spot(w, h, level, total), u = h * 0.2, x = px - cw * 0.06, lx = x + u * 0.42, ly = py - u * 0.4;
 	const beat = 0.92 + 0.05 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 7.3 + 1), l = c.createRadialGradient(lx, ly, 0, lx, ly, u * beat);
 	l.addColorStop(0, '#fff0d2'); l.addColorStop(0.1, '#ffd49c'); l.addColorStop(0.3, '#f2b86f66'); l.addColorStop(1, '#f2b86f00');
 	c.fillStyle = l; c.fillRect(lx - u, ly - u, u * 2, u * 2);
@@ -78,7 +96,6 @@ export function portrait(c: Ctx, w: number, h: number, level: number, t = 0, tot
 	const sp = rand(31); c.fillStyle = '#ffd49c';
 	for (let i = 0; i < 16; i++) { const v = 0.05 + sp() * 0.06, k = (sp() + t * v) % 1, x0 = (sp() - 0.5) * w * 0.7; c.globalAlpha = 0.75 * Math.sin(k * Math.PI) ** 2; c.beginPath(); c.arc(lx + x0 + Math.sin(k * 7 + i) * w * 0.025, ly + h * 0.16 - k * h * 0.6, w * (0.002 + sp() * 0.004), 0, P2); c.fill(); }
 	c.globalAlpha = 1;
-	c.restore();
 }
 
 /** График прогресса: свеча на день. Пустые места пунктиром. */
@@ -115,12 +132,13 @@ const GLYPH: Record<string, string> = {
 	memory: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4h-4M12 8v4.500l3 2',
 	'market-map': 'M4 12h5M9 12 15 5h5M9 12h11M9 12l6 7h5M17.500 2.500 20 5l-2.500 2.500M17.500 16.500 20 19l-2.500 2.500',
 	'mistake-cost': 'M3 5l5 5 3-3 4 4M3 5v16h18M15 11l5 7M20 13.500V18h-4.500',
+	'daily-question': 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4M10 13.500c0-1.200.9-2 2-2s2 .8 2 1.800c0 1.300-2 1.400-2 2.700M12 18v.1',
 	other: 'M12 3l2.600 6 6.400.6-4.900 4.300 1.500 6.300L12 16.900 6.400 20.200l1.500-6.300L3 9.600 9.400 9Z',
 };
 const LOOK: Record<string, [shape: number, color: string, turn: number]> = {
 	basics: [0, '#f2b86f', -0.12], markets: [2, '#5cc9a6', 0.09], orders: [1, '#b3a9e0', -0.06], risk: [3, '#ee7258', 0.1], analysis: [0, '#8fc4e8', 0.13], economy: [2, '#f2b86f', -0.1],
 	why: [1, '#5cc9a6', 0.07], psychology: [0, '#b3a9e0', -0.14], prop: [3, '#f2b86f', -0.07], trainer: [1, '#8fc4e8', 0.08], survive: [0, '#ee7258', 0.1], neat: [2, '#5cc9a6', -0.09],
-	memory: [3, '#b3a9e0', 0.11], 'market-map': [1, '#f2b86f', -0.05], 'mistake-cost': [1, '#ee7258', 0.06],
+	memory: [3, '#b3a9e0', 0.11], 'market-map': [1, '#f2b86f', -0.05], 'mistake-cost': [1, '#ee7258', 0.06], 'daily-question': [0, '#5cc9a6', 0.08],
 };
 const dmy = (d: string) => d.split('-').reverse().join('.');
 
@@ -200,6 +218,7 @@ export async function card(p: Passport, name: string, lines: [string, string], u
 	c.translate(X, Y); c.globalAlpha = 0.17; c.lineWidth = 1; guilloche(c, W, H); c.restore();
 	c.strokeStyle = '#f2b86f66'; c.lineWidth = 2; c.beginPath(); c.roundRect(X, Y, W, H, 28); c.stroke();
 
+	await breathe();
 	c.save(); c.translate(88, 344); portrait(c, 270, 350, p.level.n); c.strokeStyle = '#f2b86f8c'; c.lineWidth = 2; c.strokeRect(0, 0, 270, 350); c.restore();
 	if (name) text(name, 400, 396, 52, 300, INK, 'left', 590);
 	const y = name ? 0 : -52;
@@ -209,7 +228,7 @@ export async function card(p: Passport, name: string, lines: [string, string], u
 
 	// Полученные впереди. Рядов столько, сколько нужно, штампы подстраиваются под высоту
 	const list = [...p.stamps.filter((s) => s.date), ...p.stamps.filter((s) => !s.date)].slice(0, 20), rows = Math.ceil(list.length / 4), rh = 736 / rows, sr = Math.min(106, rh * 0.45);
-	list.forEach((s, i) => { const row = Math.floor(i / 4), n = Math.min(4, list.length - row * 4); stampAt(c, s, 540 + (i % 4 - (n - 1) / 2) * (sr * 2 + (W - 24 - sr * 8) / 4), 726 + rh * (row + 0.5), sr); });
+	for (const [i, s] of list.entries()) { if (i % 2 === 0) await breathe(); const row = Math.floor(i / 4), n = Math.min(4, list.length - row * 4); stampAt(c, s, 540 + (i % 4 - (n - 1) / 2) * (sr * 2 + (W - 24 - sr * 8) / 4), 726 + rh * (row + 0.5), sr); }
 	c.fillStyle = '#0c0d14b3'; c.fillRect(X + 1, 1468, W - 2, 112);
 	c.font = `300 34px ${F}`; c.fillStyle = '#cfced9'; c.textAlign = 'center';
 	lines.forEach((l, k) => [...l].forEach((ch, i) => c.fillText(ch, 88 + (904 * (i + 0.5)) / l.length, 1515 + k * 44)));

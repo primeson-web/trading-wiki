@@ -1,0 +1,37 @@
+---
+// Под инструментом: куда дальше и какие статьи объясняют тему. Собирается из src/data/links.ts.
+import { getEntry } from 'astro:content';
+import Step from './Step.astro';
+import { NEXT, readFor } from '../data/links';
+import { SECTION_NAMES } from '../route-data';
+
+const id = Astro.locals.starlightRoute.entry.id, tool = id.match(/^tools\/([^/]+)$/)?.[1];
+const next = (tool && NEXT[tool]) || [];
+const read = tool ? (await Promise.all(readFor(id).slice(0, 4).map((a) => getEntry('docs', a)))).filter((e) => e !== undefined) : [];
+---
+
+{next.length > 0 && (
+	<section class="tool-links not-content" aria-labelledby="next">
+		<h2 id="next">Что дальше</h2>
+		<div class="steps">{next.map((s) => <Step {...s} />)}</div>
+	</section>
+)}
+{read.length > 0 && (
+	<section class="tool-links not-content" aria-labelledby="articles">
+		<h2 id="articles">Почитать по теме</h2>
+		<ul>
+			{read.map((e) => <li><a href={`/${e.id}/`}><b>{e.data.title}</b><span>{SECTION_NAMES[e.data.section ?? '']}</span></a></li>)}
+		</ul>
+	</section>
+)}
+
+<style is:global>
+	.tool-links { margin-top: 3rem; }
+	.tool-links h2 { margin: 0; font-size: var(--sl-text-h2); font-weight: 300; line-height: 1.2; letter-spacing: -.025em; color: var(--sl-color-white); }
+	.tool-links .steps { margin-top: 1.1rem; }
+	.tool-links ul { list-style: none; margin: 1.1rem 0 0; padding: 0; border-top: 1px solid var(--sl-color-gray-5); }
+	.tool-links li a { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem 1.5rem; padding: .95rem 0; border-bottom: 1px solid var(--sl-color-gray-5); color: var(--sl-color-white); text-decoration: none; }
+	.tool-links li a:hover { color: var(--sl-color-accent-high); }
+	.tool-links li b { font-weight: 300; font-size: var(--sl-text-lg); }
+	.tool-links li span { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+</style>
