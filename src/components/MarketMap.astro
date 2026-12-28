@@ -1,0 +1,364 @@
+---
+// Карта рынка: новость → чего ждут от ставки → доллар, золото, индексы. Данные и источники: src/data/market-map.ts.
+import { ASSETS, EVENTS, SOURCES, type Asset, type Dir } from '../data/market-map';
+const assets = Object.entries(ASSETS) as [Asset, { t: string; href: string }][];
+const mark = (d: Dir) => (d > 0 ? '↑' : d < 0 ? '↓' : '↕');
+const word = (d: Dir) => (d > 0 ? 'чаще вверх' : d < 0 ? 'чаще вниз' : 'по-разному');
+const rows = EVENTS.flatMap((e) => e.outcomes.filter((o) => o.assets).map((o) => ({ e, o })));
+---
+
+<div class="mm not-content" data-market-map>
+	<p class="mm-step" id="mm-s1">Что вышло</p>
+	<div class="mm-events" role="group" aria-labelledby="mm-s1">
+		{EVENTS.map((e, i) => <button type="button" data-event={e.id} aria-pressed={i === 0 ? 'true' : 'false'}><b>{e.label}</b><span>{e.hint}</span></button>)}
+	</div>
+	<div class="mm-outs" role="group" aria-label="Чем закончилось" data-o="outs"></div>
+
+	<div class="mm-stage">
+		<div class="mm-news" aria-live="polite"><h2 data-o="title"></h2><p data-o="text"></p></div>
+		<div class="mm-link"><span data-o="link"></span></div>
+		<svg class="mm-threads" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+			{[50, 150, 250].map((x) => <path d={`M150 0C150 34 ${x} 22 ${x} 60`} />)}
+		</svg>
+		<div class="mm-assets" role="group" aria-label="Рынки">
+			{assets.map(([id, a]) => (
+				<button type="button" data-asset={id} aria-pressed="false">
+					<span class="mm-candle" aria-hidden="true"><i class="wick"></i><i class="body"></i></span>
+					<b>{a.t}</b>
+					<span class="mm-dir" data-o="dir"></span>
+				</button>
+			))}
+		</div>
+		<p class="mm-scale">Свеча показывает только сторону. Насколько сильно сдвинется цена, карта не знает.</p>
+	</div>
+
+	<div class="mm-why" data-o="why">
+		<h3 data-o="asset"></h3>
+		<dl>
+			<div><dt>Почему</dt><dd data-o="reason"></dd></div>
+			<div><dt>Когда иначе</dt><dd data-o="but"></dd></div>
+		</dl>
+		<p class="mm-src" data-o="src"></p>
+	</div>
+
+	<div class="mm-real" data-o="real">
+		<h3>Как было на самом деле</h3>
+		<div class="mm-cases" role="group" aria-label="Случаи" data-o="cases"></div>
+		<p class="mm-fact"><b data-o="fact"></b> <span data-o="story"></span></p>
+		<div class="mm-legend" data-o="legend"></div>
+		<div class="mm-chart" data-o="chart" tabindex="0" role="img"><svg></svg><div class="mm-tip" hidden></div></div>
+		<div class="mm-scroll"><table>
+			<thead><tr><th scope="col">Изменение цены</th><th scope="col">5 мин</th><th scope="col">30 мин</th><th scope="col">2 часа</th></tr></thead>
+			<tbody data-o="table"></tbody>
+		</table></div>
+		<p class="mm-small" data-o="key"></p>
+		<p class="mm-small" data-o="from"></p>
+	</div>
+
+	<div class="mm-foot">
+		<div class="mm-read">
+			{EVENTS.map((e, i) => <p data-read={e.id} hidden={i > 0}>Подробнее: {e.read.map((r, k) => <>{k > 0 && ', '}<a href={r.href}>{r.t}</a></>)}</p>)}
+		</div>
+		<button type="button" data-act="share">Скопировать ссылку</button>
+	</div>
+	<noscript><p class="mm-small">Без JavaScript работает только таблица ниже.</p></noscript>
+</div>
+
+<h2 id="all">Вся карта сразу</h2>
+<div class="mm-all not-content">
+	<table>
+		<thead><tr><th scope="col">Новость</th>{assets.map(([, a]) => <th scope="col">{a.t}</th>)}</tr></thead>
+		<tbody>
+			{rows.map(({ e, o }) => (
+				<tr>
+					<th scope="row"><a href={`?e=${e.id}-${o.id}`} data-go={`${e.id}-${o.id}`}>{o.title}</a></th>
+					{assets.map(([id]) => { const r = o.assets![id]; return <td data-dir={r.dir}><b aria-hidden="true">{mark(r.dir)}</b><span>{word(r.dir)}{r.weak && ', слабее'}</span></td>; })}
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>
+
+<h2 id="read">Как читать карту</h2>
+<ul>
+	<li><b>Это не прогноз.</b> Стрелка говорит, куда рынок чаще шёл раньше. Следующий раз может стать исключением, и для сделки этого мало.</li>
+	<li><b>Важен сюрприз.</b> Рынок сравнивает новость с <a href="/wiki/analysis/economic-calendar/">прогнозом из календаря</a>, а не с прошлым месяцем.</li>
+	<li><b>В минуту новости торговать дороже.</b> <a href="/wiki/basics/spread-commission-swap/">Спред</a> расширяется, а стоп может сработать хуже, чем ты поставил.</li>
+	<li><b>Случаи внизу карты это примеры, а не статистика.</b> Мы нарочно взяли и такие, где вышло наоборот.</li>
+</ul>
+
+<h2 id="sources">Источники</h2>
+<ul>
+	{Object.values(SOURCES).map((s) => <li><a href={s.url} rel="noopener">{s.t}</a></li>)}
+</ul>
+<p class="mm-credit">Минутные цены за 2019 год: <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Spring Techno, Zenodo</a>, CC BY 4.0. Это котировки CFD, у твоего брокера они могли немного отличаться.</p>
+<div class="pfx-box pfx-disclaimer">Карта сделана для обучения. Это не сигнал и не инвестиционная рекомендация. Торговля Forex и CFD связана с высоким риском потери капитала.</div>
+
+<style is:global>
+	/* Карта тёмная в обеих темах, как шапка страницы */
+	.mm { --ink: #eceaf0; --dim: #b4b2c1; --line: #2b2b3a; --amber: #f2b86f; --up: #48b795; --down: #e0583f; --usd: #3987e5; --gold: #c98500; --index: #d55181;
+		color: var(--ink); background: radial-gradient(ellipse 80% 420px at 50% 330px, #4a362d, #211d28 55%, #11121a 100%) #11121a; border-radius: 6px; padding: clamp(1rem, 3vw, 2rem); margin-block: 1.75rem; }
+	.mm :is(p, h2, h3, dl, dd, table) { margin: 0; }
+	.mm :is(h2, h3) { font-weight: 300; letter-spacing: -0.02em; color: var(--ink); line-height: 1.2; }
+	.mm [hidden] { display: none !important; }
+	.mm button { font: inherit; color: var(--ink); cursor: pointer; background: #0c0d1499; border: 1px solid #3a3949; border-radius: 6px; min-height: 44px; }
+	.mm button:hover { border-color: var(--amber); }
+	.mm :is(button, a, .mm-chart):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+	.mm button[aria-pressed='true'] { border-color: var(--amber); background: #33251a; }
+	.mm a { color: #ffd49c; text-underline-offset: 3px; }
+	.mm-step { font-size: var(--sl-text-sm); color: var(--dim); }
+	.mm-events { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+	.mm-events button { display: grid; align-content: center; gap: 0.1rem; padding: 0.55rem 0.7rem; text-align: left; line-height: 1.25; }
+	.mm-events b { font-weight: 500; font-size: var(--sl-text-sm); }
+	.mm-events span { font-size: var(--sl-text-xs); color: var(--dim); }
+	.mm-outs { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+	.mm-outs button { flex: 1; padding: 0.4rem 0.5rem; font-size: var(--sl-text-sm); line-height: 1.2; }
+
+	.mm-stage { padding-top: clamp(1.5rem, 4vw, 2.5rem); }
+	.mm-news { text-align: center; max-width: 34rem; margin-inline: auto; }
+	.mm-news h2 { font-size: clamp(1.4rem, 4vw, 2.1rem); text-wrap: balance; }
+	.mm-news p { margin-top: 0.6rem; color: #d6d4df; font-size: var(--sl-text-sm); line-height: 1.55; }
+	.mm-link { text-align: center; margin-top: 1.1rem; }
+	.mm-link span { display: inline-block; padding: 0.45rem 0.9rem; border-radius: 6px; background: var(--amber); color: #1d1208; font-weight: 500; font-size: var(--sl-text-sm); line-height: 1.3; }
+	.mm-threads { display: block; width: 100%; height: 56px; overflow: visible; }
+	.mm-threads path { fill: none; stroke: var(--amber); stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0.75; }
+	.mm-assets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+	.mm-assets button { display: grid; justify-items: center; gap: 0.15rem; padding: 0.75rem 0.25rem 0.85rem; text-align: center; background: #0c0d1480; }
+	.mm-assets b { font-weight: 500; }
+	.mm-dir { font-size: var(--sl-text-sm); color: var(--dim); line-height: 1.25; min-height: 2.5em; }
+	.mm-candle { position: relative; width: 100%; height: clamp(150px, 26vw, 200px); margin-bottom: 0.5rem; background: linear-gradient(#ffffff2e, #ffffff2e) center / 100% 1px no-repeat; }
+	.mm-candle i { position: absolute; left: 50%; transform: translateX(-50%); transition: top 0.55s cubic-bezier(.2,.8,.2,1), bottom 0.55s cubic-bezier(.2,.8,.2,1), background-color 0.3s, box-shadow 0.3s; }
+	.mm-candle .wick { width: 3px; border-radius: 2px; top: 46%; bottom: 46%; background: #77758a; }
+	.mm-candle .body { width: clamp(30px, 9vw, 46px); top: 49%; bottom: 49%; border-radius: 3px; background-color: #77758a; background-image: linear-gradient(100deg, #ffffff40, #ffffff00 38%, #00000059); }
+	[data-dir='1'] > .mm-candle .body { top: 13%; bottom: 50%; background-color: var(--up); box-shadow: 0 0 34px #48b79559; }
+	[data-dir='1'] > .mm-candle .wick { top: 4%; bottom: 44%; background: var(--up); }
+	[data-dir='-1'] > .mm-candle .body { top: 50%; bottom: 13%; background-color: var(--down); box-shadow: 0 0 34px #e0583f59; }
+	[data-dir='-1'] > .mm-candle .wick { top: 44%; bottom: 4%; background: var(--down); }
+	[data-dir='0'] > .mm-candle .wick { top: 14%; bottom: 14%; }
+	[data-weak] > .mm-candle .body { opacity: 0.6; box-shadow: none; }
+	.mm-scale { text-align: center; font-size: var(--sl-text-xs); color: var(--dim); margin-top: 0.75rem !important; }
+
+	.mm-why { margin-top: 1.75rem; }
+	.mm-why h3, .mm-real h3 { font-size: var(--sl-text-xl); }
+	.mm-why dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2rem; margin-top: 0.75rem; }
+	.mm-why dt { color: var(--amber); font-size: var(--sl-text-sm); font-weight: 500; }
+	.mm-why dd { margin-top: 0.2rem; line-height: 1.55; }
+	.mm-src { font-size: var(--sl-text-xs); color: var(--dim); margin-top: 0.9rem !important; line-height: 1.6; }
+
+	.mm-real { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
+	.mm-cases { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+	.mm-cases button { padding: 0.4rem 0.9rem; font-size: var(--sl-text-sm); }
+	.mm-fact { margin-top: 0.9rem !important; line-height: 1.55; }
+	.mm-fact b { font-weight: 500; }
+	.mm-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin-top: 1rem; font-size: var(--sl-text-sm); color: #d6d4df; }
+	.mm-legend i, .mm-tip i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; background: var(--c); vertical-align: middle; margin-right: 6px; }
+	.mm-chart { position: relative; height: 260px; margin-top: 0.5rem; touch-action: pan-y; }
+	.mm-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+	.mm-chart text { fill: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+	.mm-chart .grid { stroke: #ffffff1a; }
+	.mm-chart .zero { stroke: #ffffff4d; }
+	.mm-chart .event { stroke: var(--amber); }
+	.mm-chart .cross { stroke: #ffffff80; }
+	.mm-chart path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+	.mm-tip { position: absolute; top: 0; padding: 0.5rem 0.7rem; background: #0c0d14f2; border: 1px solid #3a3949; border-radius: 6px; font-size: var(--sl-text-xs); line-height: 1.6; pointer-events: none; white-space: nowrap; }
+	.mm-tip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+	.mm-tip span { color: var(--dim); }
+	.mm-scroll { overflow-x: auto; margin-top: 0.75rem; }
+	.mm-real table { width: 100%; border-collapse: collapse; font-size: var(--sl-text-sm); font-variant-numeric: tabular-nums; }
+	.mm-real :is(th, td) { text-align: right; padding: 0.5rem 0.35rem; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 300; }
+	.mm-real tbody td { font-weight: 500; }
+	.mm-real thead th { color: var(--dim); font-size: var(--sl-text-xs); }
+	.mm-real :is(th, td):first-child { text-align: left; padding-left: 0; }
+	.mm-real td em { font-style: normal; display: inline-block; width: 1.2em; margin-left: 0.15em; text-align: center; }
+	.mm-real td em[data-ok='1'] { color: var(--up); }
+	.mm-real td em[data-ok='-1'] { color: #f0836d; }
+	.mm-small { font-size: var(--sl-text-xs); color: var(--dim); margin-top: 0.6rem !important; line-height: 1.55; }
+	.mm-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: var(--sl-text-sm); }
+	.mm-foot button { padding: 0.4rem 1rem; }
+
+	.mm-all table { width: 100%; border-collapse: collapse; font-size: var(--sl-text-sm); }
+	.mm-all :is(th, td) { padding: 0.6rem 0.4rem; border-bottom: 1px solid var(--sl-color-gray-5); text-align: left; font-weight: 300; vertical-align: baseline; }
+	.mm-all thead th { color: var(--sl-color-gray-3); }
+	.mm-all th:first-child { padding-left: 0; }
+	.mm-all td b { font-weight: 600; margin-right: 0.35rem; color: var(--sl-color-gray-3); }
+	.mm-all td[data-dir='1'] b { color: #48b795; }
+	.mm-all td[data-dir='-1'] b { color: #e0583f; }
+	:root[data-theme='light'] .mm-all td[data-dir='1'] b { color: #08794f; }
+	:root[data-theme='light'] .mm-all td[data-dir='-1'] b { color: #c4213a; }
+	.mm-credit { font-size: var(--sl-text-sm); }
+	@media (max-width: 50rem) {
+		.mm-events { grid-template-columns: 1fr 1fr; }
+		.mm-events button:last-child { grid-column: 1 / -1; }
+		.mm-why dl { grid-template-columns: 1fr; }
+		.mm-chart { height: 220px; }
+		.mm-real :is(th, td) { padding-inline: 0.15rem; }
+		.mm-real :is(th, td):first-child { white-space: normal; }
+		.mm-all td span { display: block; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.mm-threads.run { animation: mm-run 0.6s ease-out; }
+		@keyframes mm-run { from { clip-path: inset(-2px -2px 100%); } to { clip-path: inset(-2px); } }
+	}
+	@media (prefers-reduced-motion: reduce) { .mm-candle i { transition: none; } }
+</style>
+
+<script>
+	import { ASSETS, CASES, EVENTS, FROM, SOURCES, TO, type Asset, type Dir } from '../data/market-map';
+	import DATA from '../data/market-cases.json';
+	const root = document.querySelector<HTMLElement>('[data-market-map]')!;
+	const o = (k: string) => root.querySelector<HTMLElement>(`[data-o=${k}]`)!;
+	const IDS = Object.keys(ASSETS) as Asset[];
+	const paths = DATA as Record<string, Record<Asset, number[]>>;
+	const el = (tag: string, text = '', attrs: Record<string, string> = {}) => {
+		const e = document.createElement(tag);
+		if (text) e.textContent = text;
+		for (const k in attrs) e.setAttribute(k, attrs[k]);
+		return e;
+	};
+	const link = (url: string, t: string) => el('a', t, { href: url, rel: 'noopener' });
+	const pct = (v: number) => (v ? (v > 0 ? '+' : '−') : '') + Math.abs(v / 100).toFixed(2).replace('.', ',') + '%';
+	/** Меньше этого (сотые доли процента) считаем, что цена почти на месте. */
+	const STILL = 5;
+
+	let ev = EVENTS[0], out = ev.outcomes[0], asset: Asset = 'usd', caseId = '';
+	const nameOf = (a: Asset) => (a === 'usd' ? 'Доллар к евро' : a === 'gold' ? 'Золото' : CASES[caseId]?.index ? 'DAX' : 'S&P 500');
+
+	function pick(key: string | null) {
+		const [e, r] = (key ?? '').split('-');
+		const found = EVENTS.find((x) => x.id === e), res = found?.outcomes.find((x) => x.id === r);
+		if (!found || !res) return false;
+		ev = found; out = res; caseId = out.cases[0] ?? '';
+		return true;
+	}
+	function render() {
+		root.querySelectorAll<HTMLElement>('[data-event]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.event === ev.id)));
+		root.querySelectorAll<HTMLElement>('[data-read]').forEach((b) => (b.hidden = b.dataset.read !== ev.id));
+		o('outs').replaceChildren(...ev.outcomes.map((x) => el('button', x.label, { type: 'button', 'data-out': x.id, 'aria-pressed': String(x === out) })));
+		o('title').textContent = out.title;
+		o('text').textContent = out.text;
+		o('link').textContent = out.link;
+		root.querySelectorAll<HTMLElement>('[data-asset]').forEach((b) => {
+			const r = out.assets?.[b.dataset.asset as Asset];
+			if (r) b.dataset.dir = String(r.dir); else delete b.dataset.dir;
+			b.toggleAttribute('data-weak', !!r?.weak);
+			b.querySelector('[data-o=dir]')!.textContent = !r ? 'сюрприза нет' : r.dir ? `${r.dir > 0 ? 'чаще вверх' : 'чаще вниз'}${r.weak ? ', но связь слабее' : ''}` : 'по-разному';
+		});
+		const th = root.querySelector('.mm-threads')!;
+		th.classList.remove('run'); void th.getBoundingClientRect(); th.classList.add('run');
+		renderWhy();
+		renderCase();
+	}
+	function renderWhy() {
+		const r = out.assets?.[asset];
+		o('why').hidden = !r;
+		root.querySelectorAll<HTMLElement>('[data-asset]').forEach((b) => { b.setAttribute('aria-pressed', String(!!r && b.dataset.asset === asset)); (b as HTMLButtonElement).disabled = !r; });
+		if (!r) return;
+		o('asset').textContent = asset === 'index' ? `Индексы, например ${ev.index}` : asset === 'usd' && ev.id === 'ecb' ? 'Доллар к евро' : ASSETS[asset].t;
+		o('reason').textContent = r.why;
+		o('but').textContent = r.but;
+		o('src').replaceChildren(...(r.src.length ? ['Откуда: ', ...r.src.flatMap((s, i) => [i ? '; ' : '', link(SOURCES[s].url, SOURCES[s].t)])] : []));
+	}
+
+	const svg = root.querySelector<SVGSVGElement>('.mm-chart svg')!, tip = root.querySelector<HTMLElement>('.mm-tip')!, box = o('chart');
+	const PAD = { l: 48, r: 10, t: 12, b: 24 };
+	let W = 0, H = 0, at: number | null = null;
+	const X = (m: number) => PAD.l + ((m - FROM) / (TO - FROM)) * (W - PAD.l - PAD.r);
+	function draw() {
+		if (!caseId) return;
+		const d = paths[caseId];
+		W = box.clientWidth; H = box.clientHeight;
+		if (!W) return;
+		svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+		const all = IDS.flatMap((a) => d[a]);
+		const step = [5, 10, 20, 50, 100, 200].find((s) => (Math.max(...all, 0) - Math.min(...all, 0)) / s <= 5) ?? 200;
+		const hi = Math.max(1, Math.ceil(Math.max(...all) / step)) * step, lo = Math.min(-1, Math.floor(Math.min(...all) / step)) * step;
+		const Y = (v: number) => PAD.t + ((hi - v) / (hi - lo)) * (H - PAD.t - PAD.b);
+		let s = '';
+		for (let v = lo; v <= hi; v += step) s += `<line class="${v ? 'grid' : 'zero'}" x1="${PAD.l}" x2="${W - PAD.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${PAD.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v ? pct(v).replace(/0%$/, '%') : '0%'}</text>`;
+		for (const [m, t] of [[-30, '−30 мин'], [0, 'новость'], [30, '30 мин'], [60, '1 час'], [120, '2 часа']] as const) if (W > 480 || m !== FROM) s += `<text x="${X(m)}" y="${H - 5}" text-anchor="${m === FROM ? 'start' : m === TO ? 'end' : 'middle'}">${t}</text>`;
+		s += `<line class="event" x1="${X(0)}" x2="${X(0)}" y1="${PAD.t}" y2="${H - PAD.b}"/>`;
+		for (const a of IDS) s += `<path style="stroke:var(--${a})" d="M${d[a].map((v, i) => `${X(FROM + i).toFixed(1)} ${Y(v).toFixed(1)}`).join('L')}"/>`;
+		if (at !== null) {
+			s += `<line class="cross" x1="${X(at)}" x2="${X(at)}" y1="${PAD.t}" y2="${H - PAD.b}"/>`;
+			for (const a of IDS) s += `<circle cx="${X(at)}" cy="${Y(d[a][at - FROM])}" r="4" style="fill:var(--${a});stroke:#11121a;stroke-width:2"/>`;
+		}
+		svg.innerHTML = s;
+		tip.hidden = at === null;
+		if (at !== null) {
+			const m = at;
+			tip.replaceChildren(el('span', m === 0 ? 'в минуту новости' : m < 0 ? `за ${-m} мин до новости` : `через ${m} мин`), ...IDS.map((a) => {
+				const r = el('div'); r.append(el('i', '', { style: `--c:var(--${a})` }), el('b', pct(d[a][m - FROM])), ' ', el('span', nameOf(a))); return r;
+			}));
+			const left = X(m) + 12;
+			tip.style.left = `${left + tip.offsetWidth > W ? Math.max(0, X(m) - 12 - tip.offsetWidth) : left}px`;
+		}
+	}
+	function renderCase() {
+		o('real').hidden = !caseId;
+		if (!caseId) return;
+		const c = CASES[caseId], d = paths[caseId];
+		o('cases').replaceChildren(...out.cases.map((id) => el('button', CASES[id].day, { type: 'button', 'data-case': id, 'aria-pressed': String(id === caseId) })));
+		o('fact').textContent = c.fact;
+		o('story').textContent = c.story;
+		o('legend').replaceChildren(...IDS.map((a) => { const s = el('span'); s.append(el('i', '', { style: `--c:var(--${a})` }), nameOf(a)); return s; }));
+		o('table').replaceChildren(...IDS.map((a) => {
+			const tr = el('tr'); tr.append(el('th', nameOf(a), { scope: 'row' }));
+			const dir: Dir = out.assets?.[a].dir ?? 0;
+			for (const m of [5, 30, 120]) {
+				const v = d[a][m - FROM], td = el('td', pct(v));
+				if (out.assets) {
+					const ok = !dir || Math.abs(v) < STILL ? 0 : Math.sign(v) === dir ? 1 : -1;
+					td.append(el('em', ok > 0 ? '✓' : ok < 0 ? '✕' : '', { 'data-ok': String(ok), ...(ok ? { 'aria-label': ok > 0 ? 'как на карте' : 'наоборот' } : {}) }));
+				}
+				tr.append(td);
+			}
+			return tr;
+		}));
+		o('key').textContent = out.assets ? '✓ пошло как на карте, ✕ вышло наоборот. Без значка: на карте нет стрелки или цена почти не сдвинулась (меньше 0,05%).' : '';
+		o('from').replaceChildren(`${c.day}, ${c.clock} по Нью-Йорку. Ноль на графике это последняя цена до новости. О новости: `, link(c.url, c.from), ...(c.also ? [', ', link(c.also.url, c.also.from)] : []), '.');
+		box.setAttribute('aria-label', `График за ${c.day}: ${IDS.map((a) => `${nameOf(a)} через 2 часа ${pct(d[a][TO - FROM])}`).join(', ')}. Стрелками можно пройти по минутам.`);
+		at = null;
+		draw();
+	}
+
+	const key = () => `${ev.id}-${out.id}`;
+	const address = () => { const u = new URL(location.href); u.searchParams.set('e', key()); u.hash = ''; return u.href; };
+	const save = () => { try { history.replaceState(null, '', address()); } catch { /* в закрытом окне адрес менять нельзя */ } };
+	root.addEventListener('click', (e) => {
+		const b = (e.target as Element).closest<HTMLElement>('button');
+		if (!b) return;
+		const { event, out: res, asset: a, case: c } = b.dataset;
+		if (event) { if (!pick(`${event}-${out.id}`)) pick(`${event}-up`); render(); save(); }
+		else if (res) { pick(`${ev.id}-${res}`); render(); save(); root.querySelector<HTMLElement>(`[data-out=${res}]`)!.focus({ preventScroll: true }); }
+		else if (a) { asset = a as Asset; renderWhy(); }
+		else if (c) { caseId = c; renderCase(); root.querySelector<HTMLElement>(`[data-case=${c}]`)!.focus({ preventScroll: true }); }
+	});
+	document.querySelectorAll<HTMLElement>('[data-go]').forEach((a) => a.addEventListener('click', (e) => {
+		if (!pick(a.dataset.go!)) return;
+		e.preventDefault(); render(); save();
+		root.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}));
+	const share = root.querySelector<HTMLButtonElement>('[data-act=share]')!, label = share.textContent!;
+	share.addEventListener('click', async () => {
+		let ok = true;
+		try { await navigator.clipboard.writeText(address()); } catch { ok = false; }
+		share.textContent = ok ? 'Ссылка скопирована' : 'Не удалось скопировать';
+		setTimeout(() => (share.textContent = label), 2000);
+	});
+
+	const clamp = (m: number) => Math.min(TO, Math.max(FROM, Math.round(m)));
+	const point = (e: PointerEvent) => { at = clamp(FROM + ((e.clientX - box.getBoundingClientRect().left - PAD.l) / (W - PAD.l - PAD.r)) * (TO - FROM)); draw(); };
+	box.addEventListener('pointermove', point);
+	box.addEventListener('pointerdown', point);
+	box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { at = null; draw(); } });
+	box.addEventListener('blur', () => { at = null; draw(); });
+	box.addEventListener('keydown', (e) => {
+		const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+		if (!d) return;
+		e.preventDefault(); at = at === null ? 0 : clamp(at + d * (e.shiftKey ? 10 : 1)); draw();
+	});
+	new ResizeObserver(draw).observe(box);
+
+	if (!pick(new URLSearchParams(location.search).get('e'))) pick('cpi-up');
+	render();
+</script>
