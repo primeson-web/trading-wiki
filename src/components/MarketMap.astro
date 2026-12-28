@@ -1,0 +1,135 @@
+---
+// Карта рынка: новость → цепочка причин → доллар, золото, индексы. Есть повтор реального дня и режим «Угадай день».
+// Данные и источники: src/data/market-map.ts, поведение: src/scripts/market-map.ts, сцена: src/scripts/market-scene.js.
+import '../styles/market-map.css';
+import { ASSETS, EVENTS, PHASES, SOURCES, type Asset, type Dir } from '../data/market-map';
+const assets = Object.entries(ASSETS) as [Asset, { t: string; href: string }][];
+const mark = (d: Dir) => (d > 0 ? '↑' : d < 0 ? '↓' : '↕');
+const word = (d: Dir) => (d > 0 ? 'чаще вверх' : d < 0 ? 'чаще вниз' : 'по-разному');
+const rows = EVENTS.flatMap((e) => e.outcomes.filter((o) => o.assets).map((o) => ({ e, o, key: `${e.id}-${o.id}` })));
+---
+
+<div class="mm not-content" data-market-map data-mode="map">
+	<div class="mm-modes" role="group" aria-label="Режим">
+		<button type="button" data-mode-to="map" aria-pressed="true">Карта</button>
+		<button type="button" data-mode-to="guess" aria-pressed="false">Угадай день</button>
+	</div>
+
+	<div class="mm-pick" data-only="map">
+		<div class="mm-events" role="group" aria-label="Что вышло">
+			{EVENTS.map((e, i) => <button type="button" data-event={e.id} aria-pressed={i === 0 ? 'true' : 'false'}><b>{e.label}</b><span>{e.hint}</span></button>)}
+		</div>
+		<div class="mm-outs" role="group" aria-label="Чем закончилось" data-o="outs"></div>
+	</div>
+
+	<div class="mm-news" aria-live="polite"><p class="mm-count" data-o="count" data-only="guess"></p><h2 data-o="title"></h2><p data-o="text"></p></div>
+	<ol class="mm-chain" data-o="chain" data-only="map"></ol>
+
+	<div class="mm-stage">
+		<div class="mm-gl" data-o="gl" aria-hidden="true"></div>
+		<svg class="mm-threads" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+			{[50, 150, 250].map((x) => <path d={`M150 0C150 34 ${x} 22 ${x} 60`} />)}
+		</svg>
+		<div class="mm-assets" role="group" aria-label="Рынки" data-only="map">
+			{assets.map(([id, a]) => (
+				<button type="button" data-asset={id} aria-pressed="false">
+					<span class="mm-candle" aria-hidden="true"><i class="wick"></i><i class="body"></i></span>
+					<b>{a.t}</b>
+					<span class="mm-dir" data-o="dir"></span>
+				</button>
+			))}
+		</div>
+		<div class="mm-guess" data-only="guess">
+			{assets.map(([id, a]) => (
+				<div data-guess={id} role="group" aria-label={a.t}>
+					<b data-o="name">{a.t}</b>
+					<div class="mm-ud"><button type="button" data-say="1" aria-label="Вырастет" aria-pressed="false">↑</button><button type="button" data-say="-1" aria-label="Упадёт" aria-pressed="false">↓</button></div>
+					<span class="mm-got" data-o="got"></span>
+				</div>
+			))}
+		</div>
+		<div class="mm-clock" data-o="clock" hidden><span></span><button type="button" data-act="stop">Вернуть карту</button></div>
+	</div>
+	<p class="mm-scale" data-o="scale"></p>
+
+	<div class="mm-go" data-only="guess">
+		<button type="button" class="mm-main" data-act="run">Запустить день</button>
+		<p data-o="verdict" aria-live="polite"></p>
+	</div>
+
+	<div class="mm-phase" data-o="phase" data-only="map">
+		<span id="mm-ph">Если экономика США</span>
+		<div role="group" aria-labelledby="mm-ph">
+			<button type="button" data-phase="any">Всё равно</button><button type="button" data-phase="grow">Растёт</button><button type="button" data-phase="slump">В спаде</button>
+		</div>
+	</div>
+
+	<div class="mm-why" data-o="why" data-only="map">
+		<h3 data-o="asset"></h3>
+		<div class="mm-pull">
+			<div data-side="1"><span>Тянет вверх</span><b data-o="up"></b></div>
+			<div data-side="-1"><span>Тянет вниз</span><b data-o="down"></b></div>
+		</div>
+		<p class="mm-win" data-o="win"></p>
+		<dl>
+			<div><dt>Почему</dt><dd data-o="reason"></dd></div>
+			<div><dt>Когда иначе</dt><dd data-o="but"></dd></div>
+		</dl>
+		<p class="mm-src" data-o="src"></p>
+	</div>
+
+	<div class="mm-real" data-o="real">
+		<h3>Как было на самом деле</h3>
+		<div class="mm-cases" data-only="map"><div role="group" aria-label="Случаи" data-o="cases"></div><button type="button" class="mm-main" data-act="play">Проиграть день</button></div>
+		<p class="mm-fact"><b data-o="fact"></b> <span data-o="story"></span></p>
+		<div class="mm-legend" data-o="legend"></div>
+		<div class="mm-chart" data-o="chart" tabindex="0" role="img"><svg></svg><div class="mm-tip" hidden></div></div>
+		<div class="mm-scroll"><table>
+			<thead><tr><th scope="col">Изменение цены</th><th scope="col">5 мин</th><th scope="col">30 мин</th><th scope="col">2 часа</th></tr></thead>
+			<tbody data-o="table"></tbody>
+		</table></div>
+		<p class="mm-small" data-o="key"></p>
+		<p class="mm-small" data-o="from"></p>
+	</div>
+
+	<div class="mm-foot" data-only="map">
+		<div class="mm-read">
+			{EVENTS.map((e, i) => <p data-read={e.id} hidden={i > 0}>Подробнее: {e.read.map((r, k) => <>{k > 0 && ', '}<a href={r.href}>{r.t}</a></>)}</p>)}
+		</div>
+		<button type="button" data-act="share">Скопировать ссылку</button>
+	</div>
+	<noscript><p class="mm-small">Без JavaScript работает только таблица ниже.</p></noscript>
+</div>
+
+<h2 id="all">Вся карта сразу</h2>
+<div class="mm-all not-content">
+	<table>
+		<thead><tr><th scope="col">Новость</th>{assets.map(([, a]) => <th scope="col">{a.t}</th>)}</tr></thead>
+		<tbody>
+			{rows.map(({ o, key }) => (
+				<tr>
+					<th scope="row"><a href={`?e=${key}`} data-go={key}>{o.title}</a></th>
+					{assets.map(([id]) => { const r = o.assets![id]; return <td data-dir={r.dir}><b aria-hidden="true">{mark(r.dir)}</b><span>{id === 'index' && !r.dir && PHASES[key] ? 'зависит от фазы' : word(r.dir)}{r.weak && ', слабее'}</span></td>; })}
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>
+
+<h2 id="read">Как читать карту</h2>
+<ul>
+	<li><b>Это не прогноз.</b> Стрелка говорит, куда рынок чаще шёл раньше. Следующий раз может стать исключением, и для сделки этого мало.</li>
+	<li><b>Важен сюрприз.</b> Рынок сравнивает новость с <a href="/wiki/analysis/economic-calendar/">прогнозом из календаря</a>, а не с прошлым месяцем.</li>
+	<li><b>Одна новость, разные времена.</b> Сильный отчёт о работе в годы роста чаще мешал акциям, а в спад помогал. Поэтому на карте есть выбор фазы.</li>
+	<li><b>В минуту новости торговать дороже.</b> <a href="/wiki/basics/spread-commission-swap/">Спред</a> расширяется, а стоп может сработать хуже, чем ты поставил.</li>
+	<li><b>Реальные дни это примеры, а не статистика.</b> Мы нарочно взяли и такие, где вышло наоборот.</li>
+</ul>
+
+<h2 id="sources">Источники</h2>
+<ul>
+	{Object.values(SOURCES).map((s) => <li><a href={s.url} rel="noopener">{s.t}</a></li>)}
+</ul>
+<p class="mm-credit">Минутные цены за 2019 год: <a href="https://doi.org/10.5281/zenodo.3886895" rel="noopener">Spring Techno, Zenodo</a>, CC BY 4.0. Это котировки CFD, у твоего брокера они могли немного отличаться.</p>
+<div class="pfx-box pfx-disclaimer">Карта сделана для обучения. Это не сигнал и не инвестиционная рекомендация. Торговля Forex и CFD связана с высоким риском потери капитала.</div>
+
+<script>import '../scripts/market-map';</script>
