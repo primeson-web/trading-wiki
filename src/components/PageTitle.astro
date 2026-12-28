@@ -7,7 +7,8 @@ import { SECTION_NAMES } from '../route-data';
 
 const { entry } = Astro.locals.starlightRoute;
 const d = entry.data;
-const look = lookOf(entry.id, d.section);
+// В календаре сразу нужен список, поэтому без предмета в шапке
+const look = entry.id === 'tools/news-calendar' ? undefined : lookOf(entry.id, d.section);
 const minutes = minutesOf(entry.body);
 ---
 

@@ -1,87 +1,69 @@
 ---
-// Календарь новостей: ближайшая публикация с отсчётом, что бывает после неё и расписание на год.
-// Даты и источники: src/lib/news-calendar.ts, поведение: src/scripts/news-calendar.ts, сцена: src/scripts/calendar-scene.js.
-// Без JavaScript видно всё расписание по местному времени ведомств.
+// Календарь новостей: неделя по дням, фильтры и пояснение по нажатию.
+// Расписание и источники: src/data/news-schedule.ts, расчёты: src/lib/news-calendar.ts, поведение: src/scripts/news-calendar.ts.
+// Без JavaScript видны важные новости года по местному времени ведомств.
 import '../styles/news-calendar.css';
-import { CHECKED, NEWS, SERIES, seriesOf } from '../lib/news-calendar';
+import { CURRENCIES, GAPS, IMPACTS, TYPES } from '../data/news-schedule';
+import { CHECKED, MAPPED, NEWS, SERIES, seriesOf } from '../lib/news-calendar';
 import { EVENTS } from '../data/market-map';
-const map = SERIES.map((s) => ({ s, e: EVENTS.find((e) => e.id === s.id)! }));
 const f = (opt: Intl.DateTimeFormatOptions) => (d: string) => new Intl.DateTimeFormat('ru', { timeZone: 'UTC', ...opt }).format(new Date(d));
-const day = f({ day: 'numeric', month: 'short' }), week = f({ weekday: 'short' }), month = f({ month: 'long' }), full = f({ day: 'numeric', month: 'long', year: 'numeric' });
-const months = [...new Set(NEWS.map((n) => n.date.slice(0, 7)))].map((m) => ({ name: month(`${m}-01`), list: NEWS.filter((n) => n.date.startsWith(m)) }));
+const day = f({ day: 'numeric', month: 'short' }), full = f({ day: 'numeric', month: 'long', year: 'numeric' });
+const main = NEWS.filter((n) => seriesOf(n.kind).impact === 3);
+const sources = [...new Map(SERIES.map((s) => [s.source.url, s.source])).values()];
 const files = '/calendar/all.ics';
+const groups = [
+	{ id: 'impact', name: 'Важность', list: Object.entries(IMPACTS).sort((a, b) => +b[0] - +a[0]) },
+	{ id: 'cur', name: 'Валюта', list: Object.keys(CURRENCIES).map((c) => [c, c]) },
+	{ id: 'type', name: 'О чём новость', list: Object.entries(TYPES).filter(([k]) => k !== 'holiday') },
+];
 ---
 
 <div class="nc not-content" data-news-calendar>
-	<div class="nc-stage">
-		<div class="nc-gl" data-o="gl" aria-hidden="true"></div>
-		<div class="nc-tags" data-o="tags" aria-hidden="true"></div>
-		<div class="nc-main">
-			<p class="nc-kick" data-o="kick"></p>
-			<h2 data-o="title" tabindex="-1"></h2>
-			<p class="nc-note" data-o="note"></p>
-			<div class="nc-count" data-o="count" role="timer" aria-label="Осталось">
-				<div><b data-o="d"></b><span data-o="dw"></span></div><div><b data-o="h"></b><span>ч</span></div><div><b data-o="m"></b><span>мин</span></div><div class="s"><b data-o="s"></b><span>с</span></div>
-			</div>
-			<p class="nc-done" data-o="done" hidden>Цифры смотри в первоисточнике: <a data-o="site" rel="noopener"></a>. Мы их здесь не показываем.</p>
-			<p class="nc-day" data-o="day"></p>
-			<p data-o="time"></p>
-			<p class="nc-dim" data-o="there"></p>
-			<p class="nc-shift" data-o="shift" hidden></p>
+	<p class="nc-next" data-o="next" hidden></p>
+	<p class="nc-stale" data-o="stale" hidden>Даты давно не сверяли. Перед сделкой проверь их на сайте ведомства.</p>
+
+	<div class="nc-bar">
+		<div class="nc-week">
+			<button type="button" data-act="prev" aria-label="Неделя раньше"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+			<h2 data-o="week" aria-live="polite"></h2>
+			<button type="button" data-act="next" aria-label="Неделя позже"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
 		</div>
-		<div class="nc-step">
-			<button type="button" data-act="prev" data-o="prev">Раньше</button>
-			<button type="button" data-act="next" data-o="next">Дальше</button>
-		</div>
+		<button type="button" data-act="now" data-o="now" hidden>К ближайшей</button>
+		<button type="button" class="nc-open" data-act="filters" data-o="open" aria-expanded="false" aria-controls="nc-filters">Фильтры</button>
 	</div>
 
-	<div class="nc-after">
-		<h3>Что бывает после</h3>
-		<p data-o="about"></p>
-		{map.map(({ s, e }) => (
-			<div data-map={s.id} hidden>
-				<div class="nc-outs">
-					{e.outcomes.map((x) => <a href={`/tools/market-map/?e=${s.id}-${x.id}`}><b>{x.label}</b><span>Открыть на карте рынка</span></a>)}
-				</div>
-				<p class="nc-dim">Прочитать: {e.read.map((r, i) => <>{i > 0 && ', '}<a href={r.href}>{r.t}</a></>)}</p>
-			</div>
+	<div class="nc-filters" id="nc-filters" data-o="filters" hidden>
+		{groups.map((g) => (
+			<fieldset>
+				<legend>{g.name}</legend>
+				<div>{g.list.map(([k, name]) => <button type="button" data-group={g.id} data-value={k} aria-pressed="false">{g.id === 'impact' && <i class={`nc-mark m${k}`} aria-hidden="true"><i /><i /><i /></i>}{name}</button>)}</div>
+			</fieldset>
 		))}
-		<p class="nc-near" data-o="near" hidden></p>
+		<div class="nc-done">
+			<button type="button" data-act="done" data-o="done">Показать</button>
+			<button type="button" data-act="reset" data-o="reset" hidden>Сбросить фильтры</button>
+		</div>
 	</div>
 
-	<div class="nc-year">
-		<h3>Расписание на 2027 год</h3>
-		<p class="nc-stale" data-o="stale" hidden>Даты давно не сверяли. Перед сделкой проверь их на сайте ведомства.</p>
-		<div class="nc-filter" role="group" aria-label="Какие новости показать">
-			<button type="button" data-filter="all" aria-pressed="true">Все</button>
-			{SERIES.map((s) => <button type="button" data-filter={s.id} aria-pressed="false">{s.short}</button>)}
-		</div>
-		<button type="button" class="nc-old" data-act="old" data-o="old" aria-expanded="false" hidden>Показать прошедшие</button>
-		<div class="nc-months">
-			{months.map((m) => (
-				<section data-month>
-					<h4>{m.name}</h4>
-					<ul>
-						{m.list.map((n) => (
-							<li><button type="button" data-row={n.key}>
-								<span class="d" data-c="day">{day(n.date).replace('.', '')}, {week(n.date)}</span>
-								<span class="t" data-c="time">{seriesOf(n.kind).time}</span>
-								<span class="n"><b>{seriesOf(n.kind).label}</b> {n.note}</span>
-								<span class="l" data-c="left">по {seriesOf(n.kind).city}</span>
-							</button></li>
-						))}
-					</ul>
-				</section>
-			))}
-		</div>
-		<button type="button" data-act="year" data-o="year" aria-expanded="false" hidden>Показать весь год</button>
+	<div class="nc-list" data-o="list">
+		<table>
+			<caption>Важные новости. Время местное для каждого ведомства.</caption>
+			<tbody>{main.map((n) => <tr><td>{day(n.date)}</td><td>{n.time}</td><td>{seriesOf(n.kind).cur}</td><td>{seriesOf(n.kind).label} {n.note}</td></tr>)}</tbody>
+		</table>
 	</div>
+	<p class="nc-zone" data-o="zone"></p>
+
+	{MAPPED.map((id) => (
+		<template data-map={id}>
+			<p class="nc-outs">Что бывает после: {EVENTS.find((e) => e.id === id)!.outcomes.map((x) => <a href={`/tools/market-map/?e=${id}-${x.id}`}>{x.label.toLowerCase()}</a>)}</p>
+		</template>
+	))}
 
 	<div class="nc-sub">
-		<h3>Чтобы не пропустить</h3>
-		<p>Подпишись, и новости появятся в календаре телефона. Если дату перенесут и мы её поправим, она обновится сама. <span class="nc-dim" data-o="what"></span></p>
+		<h3>Новости в календаре телефона</h3>
+		<p data-o="what">Подпишись на важные новости. Если дату перенесут и мы её поправим, она обновится сама.</p>
 		<div class="nc-links">
-			<a class="main" data-o="apple" href={files}>iPhone и Mac</a>
+			<a data-o="apple" href={files}>iPhone и Mac</a>
 			<a data-o="google" href={files}>Google Календарь</a>
 			<a data-o="file" href={files}>Файл .ics</a>
 		</div>
@@ -90,18 +72,21 @@ const files = '/calendar/all.ics';
 
 <h2 id="read">Как этим пользоваться</h2>
 <ul>
-	<li><b>Проверь день до сделки.</b> В минуту новости <a href="/wiki/basics/spread-commission-swap/">спред</a> расширяется, а стоп может сработать <a href="/wiki/orders/slippage-gap/">хуже, чем ты поставил</a>.</li>
-	<li><b>Сравнивай с прогнозом.</b> Рынок двигает не сама цифра, а разница с тем, чего ждали. Прогноз смотри <a href="/wiki/analysis/economic-calendar/">в календаре у брокера</a>: здесь мы его не даём.</li>
-	<li><b>Время уже твоё.</b> Страница берёт часовой пояс из телефона или компьютера. Время терминала может отличаться.</li>
+	<li><b>Проверь день до сделки.</b> В минуту важной новости <a href="/wiki/basics/spread-commission-swap/">спред</a> расширяется, а стоп может сработать <a href="/wiki/orders/slippage-gap/">хуже, чем ты поставил</a>.</li>
+	<li><b>Смотри на валюты своей пары.</b> Торгуешь EURUSD, значит, выбери в фильтре EUR и USD.</li>
+	<li><b>Сравнивай с прогнозом.</b> Рынок двигает не сама цифра, а разница с тем, чего ждали. Прогноз смотри <a href="/wiki/analysis/economic-calendar/">в календаре у брокера</a>.</li>
 	<li><b>В челлендже читай правила.</b> У части проп-фирм сделки рядом с такими новостями <a href="/wiki/prop/challenge-rules/">ограничены</a>.</li>
-	<li><b>Здесь только четыре главные новости.</b> Рынок двигают и другие публикации, речи и внезапные события.</li>
 </ul>
 
+<h2 id="gaps">Чего здесь нет</h2>
+<ul>{GAPS.map(([a, b]) => <li><b>{a}:</b> {b}</li>)}</ul>
+
 <h2 id="sources">Откуда даты</h2>
-<p>Даты взяты с сайтов самих ведомств и сверены {full(CHECKED).replace(' г.', ' года')}. ФРС считает дату предварительной, пока не подтвердит её на предыдущем заседании. Любое ведомство может перенести публикацию.</p>
-<ul>
-	{SERIES.map((s) => <li>{s.label}: <a href={s.source.url} rel="noopener">{s.source.t}</a></li>)}
-</ul>
+<p>Даты взяты с сайтов самих ведомств, последняя сверка {full(CHECKED).replace(' г.', ' года')}. Ведомство может перенести публикацию. Важность каждой новости оценили мы сами, это не оценка ведомства.</p>
+<details>
+	<summary>Все источники</summary>
+	<ul>{sources.map((s) => <li><a href={s.url} rel="noopener">{s.t}</a>: {SERIES.filter((x) => x.source.url === s.url).map((x) => x.label).join(', ')}</li>)}</ul>
+</details>
 <div class="pfx-box pfx-disclaimer">Календарь сделан для обучения. Это не сигнал и не инвестиционная рекомендация. Торговля Forex и CFD связана с высоким риском потери капитала.</div>
 
 <script>import '../scripts/news-calendar';</script>
