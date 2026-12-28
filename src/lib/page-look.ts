@@ -10,7 +10,7 @@ const LOOK: Record<string, string> = {
 	'wiki/analysis/trend-structure': 'candles', 'wiki/analysis/candlestick': 'candles', 'wiki/analysis/breakout': 'key', 'wiki/analysis/support-resistance': 'steps', 'wiki/analysis/economic-calendar': 'compass',
 	'wiki/economy/fed-ecb': 'king', 'wiki/economy/ppi': 'weights', 'wiki/economy/unemployment': 'pawn', 'wiki/why/currency-basket': 'coin', 'wiki/why/good-news-drop': 'steps', 'wiki/why/stop-hunt': 'pawn', 'wiki/why/most-traders-lose': 'galton',
 	'wiki/psychology/trading-journal': 'book', 'wiki/psychology/trading-plan': 'compass', 'wiki/psychology/demo-to-real': 'steps', 'wiki/prop/challenge-rules': 'pawn', 'wiki/prop/challenge-cost': 'coin',
-	'tools/challenge-check': 'king', 'tools/trainer': 'pawn', 'tools/prop-balance': 'scales', 'tools/position-size': 'weights', 'tools/monte-carlo': 'die', 'tools/drawdown': 'steps', 'tools/market-map': 'armillary', 'tools/mistake-cost': 'stones',
+	'tools/challenge-check': 'king', 'tools/trainer': 'pawn', 'tools/prop-balance': 'scales', 'tools/position-size': 'weights', 'tools/monte-carlo': 'die', 'tools/drawdown': 'steps', 'tools/market-map': 'armillary', 'tools/mistake-cost': 'stones', 'tools/daily-question': 'candles',
 };
 export const lookOf = (id: string, section?: string): string | undefined => LOOK[id] ?? LOOK[section ?? id.match(/^wiki\/([^/]+)/)?.[1] ?? ''];
 

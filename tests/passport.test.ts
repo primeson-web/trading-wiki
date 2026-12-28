@@ -19,7 +19,7 @@ test('пустой и испорченный браузер: первый уро
 });
 test('очки складываются, пройденная викторина засчитывает чтение один раз', () => {
 	const p = of({ 'pfx-read': { 'wiki/why/a': D, 'wiki/risk/e': D, start: D }, 'pfx-quiz': { 'wiki/why/a': [2, 2], 'wiki/why/b': [1, 2] }, 'pfx-trainer': { best: 6, rounds: 2 }, 'pfx-survive-log': [game(30, 20), game(10, 4)] });
-	assert.deepEqual(p.by, { read: 15, quiz: 15, again: 0, trainer: 30, game: 24, tools: 0 });
+	assert.deepEqual(p.by, { read: 15, quiz: 15, again: 0, trainer: 30, game: 24, tools: 0, daily: 0 });
 	assert.equal(p.level.name, 'Ученик');
 	assert.ok(Math.abs(p.part - 44 / 110) < 1e-9);
 });
@@ -102,4 +102,14 @@ test('машиночитаемые строки: ровная ширина, ла
 	for (const n of ['', '😀', 'x'.repeat(24), 'José']) for (const line of mrz(n, p, D)) assert.match(line, /^[A-Z0-9<]{30}$/);
 	assert.equal(cleanName('  a\n\u202eb'.padEnd(60, 'z')).length, 24);
 	assert.equal(saved(store({ 'pfx-passport': { name: 5, since: 'вчера', stamps: { why: '1', risk: D } } })).stamps.risk, D);
+});
+test('вопрос дня: считаются ответы в свой день, штамп за семь верных, копия берёт лучшее', () => {
+	const day = (i: number) => `2026-12-${10 + i}`, all = (n: number, ok: 0 | 1, live: 0 | 1) => Object.fromEntries(Array.from({ length: n }, (_, i) => [day(i), [0, ok, live]]));
+	const go = (d: unknown) => passport(store({ 'pfx-daily': d }), arts, secs, D, ['daily-question']);
+	assert.equal(go(all(7, 1, 1)).by.daily, 14); assert.equal(st(go(all(7, 1, 1)), 'daily-question').date, D);
+	assert.equal(st(go(all(6, 1, 1)), 'daily-question').date, null);
+	assert.equal(go(all(7, 0, 1)).by.daily, 7); assert.equal(go(all(7, 1, 0)).points, 0);
+	assert.ok(!of({ 'pfx-daily': all(7, 1, 1) }).stamps.some((s) => s.id === 'daily-question'));
+	const out = restore(store({ 'pfx-daily': { [day(1)]: [1, 0, 0] } }), backup(store({ 'pfx-daily': { [day(1)]: [0, 1, 1], [day(2)]: [2, 0, 1] } })))!;
+	assert.deepEqual(out['pfx-daily'], { [day(1)]: [0, 1, 1], [day(2)]: [2, 0, 1] });
 });

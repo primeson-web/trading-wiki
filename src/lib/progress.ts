@@ -1,5 +1,6 @@
 // Прогресс чтения: лучшие результаты викторин и дочитанные статьи. Хранится только в браузере читателя.
 import { READ, REVIEW, reviewed, reviews, saved, USED, used } from './passport.ts';
+import { answers, KEY as DAILY, type Answer } from './question.ts';
 const KEY = 'pfx-quiz';
 /** Событие на window: прогресс изменился. Его слушает паспорт (src/components/PassportStrip.astro). */
 export const CHANGED = 'pfx-progress';
@@ -52,6 +53,16 @@ export function saveUse(detail: unknown) {
 		if (d[tool].includes(step)) return;
 		d[tool].push(step);
 		localStorage.setItem(USED, JSON.stringify(d));
+	} catch { return; /* без сохранения */ }
+	dispatchEvent(new Event(CHANGED));
+}
+
+/** Ответ на вопрос дня. Засчитывается первый, второй раз не перезаписать. */
+export function saveAnswer(day: string, a: Answer) {
+	try {
+		const d = answers(localStorage);
+		if (d[day]) return;
+		localStorage.setItem(DAILY, JSON.stringify({ ...d, [day]: a }));
 	} catch { return; /* без сохранения */ }
 	dispatchEvent(new Event(CHANGED));
 }

@@ -51,8 +51,8 @@ const MODES = {
 
 export default class Stage extends World {
 	constructor(gl, low, kind) {
-		const mode = MODES[kind]; let r = 41; const rnd = () => { r = (r * 16807) % 2147483647; return (r - 1) / 2147483646; };
-		super(gl, low, 0, { sun: new T.Vector3(26, 17, -46), list: stoneList((add) => { for (const [k, heat] of mode.stones) add(0, -60, 0, 1, 1, W, k, heat); farStones((x, y, ...o) => add(x, y + 4, ...o), rnd); }) });
+		const mode = typeof kind === 'string' ? MODES[kind] : kind; let r = 41; const rnd = () => { r = (r * 16807) % 2147483647; return (r - 1) / 2147483646; };
+		super(gl, low, 0, { sun: new T.Vector3(26, 17, -46), list: stoneList((add) => { for (const [k, heat] of mode.stones) add(0, -60, 0, 1, 1, W, k, heat); if (!mode.clear) farStones((x, y, ...o) => add(x, y + 4, ...o), rnd); }) });
 		this.mode = mode; this.now3 = null; this.speed = null; this.spots = {}; this.matrix = new T.Matrix4();
 	}
 	resize(w, h) {
