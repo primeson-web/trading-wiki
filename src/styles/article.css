@@ -30,7 +30,7 @@
 .art-menu li a:hover, .art-menu li a[aria-current] { color: var(--sl-color-accent); }
 
 /* ---------- Первый экран статьи ---------- */
-.pfx-title.art-hero { position: relative; width: 100cqw; margin-inline: calc(50% - 50cqw); min-height: min(84vh, 780px); border-radius: 0; padding: calc(var(--sl-nav-height) + 24px) max(var(--gut), 50cqw - 590px) 56px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; background: linear-gradient(transparent 60%, var(--sl-color-black)), linear-gradient(90deg, #0c0d14e6, #0c0d1480 50%, transparent), url('../data/haze-far.webp') 70% 20% / cover #0c0d14; }
+.pfx-title.art-hero { position: relative; overflow: clip; width: 100cqw; margin-inline: calc(50% - 50cqw); min-height: min(84vh, 780px); border-radius: 0; padding: calc(var(--sl-nav-height) + 24px) max(var(--gut), 50cqw - 590px) 56px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; background: linear-gradient(transparent 60%, var(--sl-color-black)), linear-gradient(90deg, #0c0d14e6, #0c0d1480 50%, transparent), url('../data/haze-far.webp') 70% 20% / cover #0c0d14; }
 :root[data-theme='light'] .pfx-title.art-hero { background: linear-gradient(90deg, #0c0d14e6, #0c0d1480 50%, transparent), url('../data/haze-far.webp') 70% 20% / cover #0c0d14; }
 .art-hero h1#_top { font-size: clamp(2.5rem, 5.4vw, 5rem); font-weight: 200; line-height: 1.06; letter-spacing: -.035em; text-wrap: balance; scroll-margin-top: 50vh; }
 .art-hero .obj { margin: 0 -8% 0 0; justify-self: center; width: min(100%, 520px); }
